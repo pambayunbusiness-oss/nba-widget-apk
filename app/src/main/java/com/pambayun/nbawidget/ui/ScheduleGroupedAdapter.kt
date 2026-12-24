@@ -1,0 +1,299 @@
+package com.pambayun.nbawidget.ui
+
+import android.content.Context
+import android.content.Intent
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
+import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.RecyclerView
+import com.pambayun.nbawidget.R
+import com.pambayun.nbawidget.data.NbaPreferences
+import com.pambayun.nbawidget.data.NbaRepository
+import com.pambayun.nbawidget.data.ScheduleGame
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import java.util.Locale
+
+class ScheduleGroupedAdapter(
+    private val scope: CoroutineScope,
+    private val onFavoritesChanged: () -> Unit
+) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+
+    sealed class Row {
+        data class DayHeader(val label: String, val count: Int) : Row()
+        data class GameRow(val game: ScheduleGame) : Row()
+    }
+
+    private var rows: List<Row> = emptyList()
+    private var favorites: Set<String> = emptySet()
+
+    fun submit(games: List<ScheduleGame>, favs: Set<String>) {
+        favorites = favs
+        val built = mutableListOf<Row>()
+
+        // Split LIVE games at the top if any, then group PRE/rest by WIB date ascending
+        val liveGames = games.filter { it.status.equals("LIVE", ignoreCase = true) }
+        val nonLive = games.filterNot { it.status.equals("LIVE", ignoreCase = true) }
+
+        if (liveGames.isNotEmpty()) {
+            built.add(Row.DayHeader("LIVE SEKARANG", liveGames.size))
+            liveGames.forEach { built.add(Row.GameRow(it)) }
+        }
+
+        val grouped = LinkedHashMap<String, MutableList<ScheduleGame>>()
+        nonLive.forEach { g ->
+            val key = g.tipoffDateWib.ifBlank { g.tipoffDateShortWib.ifBlank { "TBD" } }
+            grouped.getOrPut(key) { mutableListOf() }.add(g)
+        }
+
+        grouped.values.forEach { dayGames ->
+            val first = dayGames.first()
+            val headerLabel = when {
+                first.tipoffDayWib.isNotBlank() && first.tipoffDateShortWib.isNotBlank() ->
+                    "${first.tipoffDayWib} • ${first.tipoffDateShortWib}"
+                first.tipoffDateShortWib.isNotBlank() -> first.tipoffDateShortWib
+                first.tipoffDateWib.isNotBlank() -> first.tipoffDateWib
+                else -> "Jadwal TBD"
+            }
+            built.add(Row.DayHeader(headerLabel, dayGames.size))
+            dayGames.forEach { built.add(Row.GameRow(it)) }
+        }
+
+        rows = built
+        notifyDataSetChanged()
+    }
+
+    override fun getItemViewType(position: Int): Int {
+        return when (rows[position]) {
+            is Row.DayHeader -> TYPE_HEADER
+            is Row.GameRow -> TYPE_GAME
+        }
+    }
+
+    override fun getItemCount(): Int = rows.size
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+        val inflater = LayoutInflater.from(parent.context)
+        return if (viewType == TYPE_HEADER) {
+            HeaderVH(inflater.inflate(R.layout.item_schedule_day_header, parent, false))
+        } else {
+            GameVH(inflater.inflate(R.layout.item_schedule_card, parent, false), scope, onFavoritesChanged)
+        }
+    }
+
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+        when (val row = rows[position]) {
+            is Row.DayHeader -> (holder as HeaderVH).bind(row)
+            is Row.GameRow -> (holder as GameVH).bind(row.game, favorites)
+        }
+    }
+
+    class HeaderVH(itemView: View) : RecyclerView.ViewHolder(itemView) {
+        private val label: TextView = itemView.findViewById(R.id.tv_day_header)
+        private val count: TextView = itemView.findViewById(R.id.tv_day_count)
+
+        fun bind(row: Row.DayHeader) {
+            label.text = row.label
+            count.text = "${row.count} laga"
+            val colorRes = if (row.label.startsWith("LIVE")) {
+                R.color.status_live_red
+            } else {
+                R.color.accent_favorite_green
+            }
+            label.setTextColor(ContextCompat.getColor(itemView.context, colorRes))
+        }
+    }
+
+    class GameVH(
+        itemView: View,
+        private val scope: CoroutineScope,
+        private val onFavoritesChanged: () -> Unit
+    ) : RecyclerView.ViewHolder(itemView) {
+
+        private val root: LinearLayout = itemView.findViewById(R.id.card_root)
+        private val timeText: TextView = itemView.findViewById(R.id.tv_game_time)
+        private val statusSub: TextView = itemView.findViewById(R.id.tv_game_status_sub)
+        private val awayLogo: ImageView = itemView.findViewById(R.id.iv_away_logo)
+        private val homeLogo: ImageView = itemView.findViewById(R.id.iv_home_logo)
+        private val awayCode: TextView = itemView.findViewById(R.id.tv_away_code)
+        private val homeCode: TextView = itemView.findViewById(R.id.tv_home_code)
+        private val awayName: TextView = itemView.findViewById(R.id.tv_away_name)
+        private val homeName: TextView = itemView.findViewById(R.id.tv_home_name)
+        private val awayScore: TextView = itemView.findViewById(R.id.tv_away_score)
+        private val homeScore: TextView = itemView.findViewById(R.id.tv_home_score)
+        private val meta: TextView = itemView.findViewById(R.id.tv_game_meta)
+        private val starBtn: ImageButton = itemView.findViewById(R.id.btn_fav_star)
+
+        fun bind(game: ScheduleGame, favorites: Set<String>) {
+            val ctx = itemView.context
+            val awayUpper = game.away.code.uppercase(Locale.US)
+            val homeUpper = game.home.code.uppercase(Locale.US)
+            val isAwayFav = favorites.contains(awayUpper)
+            val isHomeFav = favorites.contains(homeUpper)
+            val isFav = isAwayFav || isHomeFav
+
+            val green = ContextCompat.getColor(ctx, R.color.accent_favorite_green)
+            val red = ContextCompat.getColor(ctx, R.color.status_live_red)
+            val primary = ContextCompat.getColor(ctx, R.color.text_primary)
+            val muted = ContextCompat.getColor(ctx, R.color.text_muted)
+
+            root.setBackgroundResource(
+                if (isFav) R.drawable.widget_pill_favorite else R.drawable.widget_pill_normal
+            )
+            starBtn.setImageResource(
+                if (isFav) R.drawable.ic_star_favorite else R.drawable.ic_star_outline
+            )
+
+            // Time column on left
+            when (game.status.uppercase(Locale.US)) {
+                "LIVE" -> {
+                    timeText.text = "LIVE"
+                    timeText.setTextColor(red)
+                    statusSub.text = game.statusText.ifBlank { "Q${game.seasonType}" }
+                    statusSub.setTextColor(red)
+                    awayScore.visibility = View.VISIBLE
+                    homeScore.visibility = View.VISIBLE
+                    awayScore.text = game.away.score
+                    homeScore.text = game.home.score
+                }
+                "FINAL" -> {
+                    timeText.text = "FINAL"
+                    timeText.setTextColor(muted)
+                    statusSub.text = game.tipoffTimeShortWib.ifBlank { "WIB" }
+                    statusSub.setTextColor(muted)
+                    awayScore.visibility = View.VISIBLE
+                    homeScore.visibility = View.VISIBLE
+                    awayScore.text = game.away.score
+                    homeScore.text = game.home.score
+                }
+                else -> {
+                    timeText.text = game.tipoffTimeShortWib.ifBlank {
+                        game.tipoffTimeWib.replace("WIB", "").trim().ifBlank { "TBD" }
+                    }
+                    timeText.setTextColor(primary)
+                    statusSub.text = "WIB"
+                    statusSub.setTextColor(muted)
+                    awayScore.visibility = View.GONE
+                    homeScore.visibility = View.GONE
+                }
+            }
+
+            // AWAY on top, @ HOME below
+            awayCode.text = game.away.code
+            homeCode.text = "@ ${game.home.code}"
+            awayCode.setTextColor(if (isAwayFav) green else primary)
+            homeCode.setTextColor(if (isHomeFav) green else primary)
+
+            awayName.text = buildTeamSubtitle(game.away.shortName, game.away.record)
+            homeName.text = buildTeamSubtitle(game.home.shortName, game.home.record)
+
+            // Optional playoff series / venue / odds line
+            val metaParts = buildList {
+                if (game.seriesNote.isNotBlank()) add(game.seriesNote)
+                else if (game.seasonType == 3) add("Playoffs")
+                else if (game.seasonType == 5) add("Play-In")
+                if (game.venue.isNotBlank()) add(game.venue)
+                if (game.hasOdds) add("Odds ✓")
+            }
+            if (metaParts.isNotEmpty()) {
+                meta.visibility = View.VISIBLE
+                meta.text = metaParts.joinToString(" • ")
+            } else {
+                meta.visibility = View.GONE
+            }
+
+            // Logos with flicker-free recycling tag
+            awayLogo.setImageResource(R.drawable.ic_nba_logo_fallback)
+            homeLogo.setImageResource(R.drawable.ic_nba_logo_fallback)
+            val boundId = game.eventId
+            itemView.tag = boundId
+
+            val cachedAway = NbaRepository.getCachedLogoBitmap(ctx, game.away.code)
+            val cachedHome = NbaRepository.getCachedLogoBitmap(ctx, game.home.code)
+            if (cachedAway != null) awayLogo.setImageBitmap(cachedAway)
+            if (cachedHome != null) homeLogo.setImageBitmap(cachedHome)
+
+            if (cachedAway == null || cachedHome == null) {
+                scope.launch {
+                    val aBmp = cachedAway ?: NbaRepository.loadOrFetchLogoBitmap(ctx, game.away.code, game.away.logo)
+                    val hBmp = cachedHome ?: NbaRepository.loadOrFetchLogoBitmap(ctx, game.home.code, game.home.logo)
+                    if (itemView.tag == boundId) {
+                        aBmp?.let { awayLogo.setImageBitmap(it) }
+                        hBmp?.let { homeLogo.setImageBitmap(it) }
+                    }
+                }
+            }
+
+            // Star button lets user choose which team(s) to favorite into SharedPreferences
+            starBtn.setOnClickListener {
+                showFavoritePickerDialog(ctx, game, onFavoritesChanged)
+            }
+
+            root.setOnClickListener {
+                val intent = Intent(ctx, MatchDetailActivity::class.java).apply {
+                    putExtra(MatchDetailActivity.EXTRA_EVENT_ID, game.eventId)
+                    putExtra(MatchDetailActivity.EXTRA_AWAY_CODE, game.away.code)
+                    putExtra(MatchDetailActivity.EXTRA_AWAY_NAME, game.away.name)
+                    putExtra(MatchDetailActivity.EXTRA_AWAY_LOGO, game.away.logo)
+                    putExtra(MatchDetailActivity.EXTRA_AWAY_SCORE, game.away.score)
+                    putExtra(MatchDetailActivity.EXTRA_HOME_CODE, game.home.code)
+                    putExtra(MatchDetailActivity.EXTRA_HOME_NAME, game.home.name)
+                    putExtra(MatchDetailActivity.EXTRA_HOME_LOGO, game.home.logo)
+                    putExtra(MatchDetailActivity.EXTRA_HOME_SCORE, game.home.score)
+                    putExtra(MatchDetailActivity.EXTRA_STATUS, game.status)
+                    putExtra(MatchDetailActivity.EXTRA_STATUS_TEXT, game.statusText)
+                    putExtra(MatchDetailActivity.EXTRA_VENUE, game.venue)
+                    putExtra(MatchDetailActivity.EXTRA_DEFAULT_TAB, 0)
+                }
+                ctx.startActivity(intent)
+            }
+        }
+
+        private fun buildTeamSubtitle(shortName: String, record: String): String {
+            return if (record.isNotBlank()) "$shortName • $record" else shortName
+        }
+
+        private fun showFavoritePickerDialog(
+            context: Context,
+            game: ScheduleGame,
+            onChanged: () -> Unit
+        ) {
+            val currentFavs = NbaPreferences.getFavoriteTeams(context)
+            val awayCode = game.away.code.uppercase(Locale.US)
+            val homeCode = game.home.code.uppercase(Locale.US)
+            val labels = arrayOf(
+                "${game.away.name} ($awayCode)",
+                "${game.home.name} ($homeCode)"
+            )
+            val checked = booleanArrayOf(
+                currentFavs.contains(awayCode),
+                currentFavs.contains(homeCode)
+            )
+            AlertDialog.Builder(context)
+                .setTitle("Pilih Tim Favorit ★")
+                .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
+                    checked[which] = isChecked
+                }
+                .setPositiveButton("Simpan") { _, _ ->
+                    val updated = currentFavs.toMutableSet()
+                    if (checked[0]) updated.add(awayCode) else updated.remove(awayCode)
+                    if (checked[1]) updated.add(homeCode) else updated.remove(homeCode)
+                    NbaPreferences.saveFavoriteTeams(context, updated)
+                    onChanged()
+                }
+                .setNegativeButton("Batal", null)
+                .show()
+        }
+    }
+
+    companion object {
+        private const val TYPE_HEADER = 0
+        private const val TYPE_GAME = 1
+    }
+}

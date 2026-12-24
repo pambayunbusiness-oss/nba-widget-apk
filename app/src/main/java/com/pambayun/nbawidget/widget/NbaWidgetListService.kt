@@ -23,7 +23,7 @@ private class NbaWidgetRemoteViewsFactory(
 ) : RemoteViewsService.RemoteViewsFactory {
 
     private var games: List<ScheduleGame> = emptyList()
-    private var favorites: Set<String> = NbaPreferences.DEFAULT_FAVORITES
+    private var favorites: Set<String> = emptySet()
 
     override fun onCreate() {
         loadData()
@@ -37,7 +37,8 @@ private class NbaWidgetRemoteViewsFactory(
         favorites = NbaPreferences.getFavoriteTeams(context)
         val rowLimit = NbaPreferences.getWidgetRowCount(context)
         val cached = NbaRepository.loadCachedSchedule(context)
-        games = cached?.games.orEmpty().take(rowLimit)
+        val ordered = com.pambayun.nbawidget.data.NbaJsonParser.sortChronological(cached?.games.orEmpty())
+        games = ordered.take(rowLimit)
     }
 
     override fun onDestroy() {

@@ -9,13 +9,14 @@
 
     <!-- App Header -->
     <LinearLayout
+        android:id="@+id/main_header"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@drawable/detail_header_bg"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="16dp"
-        android:paddingTop="12dp"
+        android:paddingTop="14dp"
         android:paddingEnd="16dp"
         android:paddingBottom="12dp">
 
@@ -68,7 +69,7 @@
         android:indeterminate="true"
         android:visibility="gone" />
 
-    <!-- Tabs: Jadwal | Selesai (26/27) -->
+    <!-- Tabs: Jadwal | Playoff | Selesai (26/27) -->
     <com.google.android.material.tabs.TabLayout
         android:id="@+id/main_tab_layout"
         android:layout_width="match_parent"

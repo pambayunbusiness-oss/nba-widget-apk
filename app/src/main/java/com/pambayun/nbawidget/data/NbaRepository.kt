@@ -65,8 +65,8 @@ object NbaRepository {
             val parsed = runCatching { NbaJsonParser.parseSchedule(body, fromCache = false) }.getOrNull()
             if (parsed != null) {
                 runCatching { scheduleFile(context).writeText(body, Charsets.UTF_8) }
-                // Pre-cache logos for all widget candidate games (up to 10)
-                parsed.games.forEach { game ->
+                // Pre-cache logos for the nearest 15 widget candidate games
+                parsed.games.take(15).forEach { game ->
                     downloadAndCacheLogo(context, game.away.code, game.away.logo)
                     downloadAndCacheLogo(context, game.home.code, game.home.logo)
                 }

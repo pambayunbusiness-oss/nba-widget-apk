@@ -34,16 +34,16 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        EdgeToEdgeHelper.applySafeArea(this, binding.mainRoot)
+        EdgeToEdgeHelper.applySafeArea(this, binding.mainRoot, binding.mainHeader)
 
         binding.mainViewPager.adapter = MainPagerAdapter(this)
-        binding.mainViewPager.offscreenPageLimit = 1
+        binding.mainViewPager.offscreenPageLimit = 2
 
         TabLayoutMediator(binding.mainTabLayout, binding.mainViewPager) { tab, position ->
-            tab.text = if (position == 0) {
-                getString(R.string.tab_schedule)
-            } else {
-                getString(R.string.tab_history)
+            tab.text = when (position) {
+                0 -> getString(R.string.tab_schedule)
+                1 -> getString(R.string.tab_playoff)
+                else -> getString(R.string.tab_history)
             }
         }.attach()
 
@@ -108,9 +108,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private class MainPagerAdapter(activity: AppCompatActivity) : FragmentStateAdapter(activity) {
-        override fun getItemCount(): Int = 2
+        override fun getItemCount(): Int = 3
         override fun createFragment(position: Int): Fragment {
-            return if (position == 0) ScheduleTabFragment() else HistoryTabFragment()
+            return when (position) {
+                0 -> ScheduleTabFragment()
+                1 -> PlayoffTabFragment()
+                else -> HistoryTabFragment()
+            }
         }
     }
 }

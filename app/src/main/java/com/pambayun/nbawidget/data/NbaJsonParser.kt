@@ -2,21 +2,103 @@ package com.pambayun.nbawidget.data
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 object NbaJsonParser {
+
+    private val WIB_TZ: TimeZone = TimeZone.getTimeZone("Asia/Jakarta")
+    private val DAYS_ID = arrayOf("Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu")
 
     fun parseSchedule(jsonText: String, fromCache: Boolean): ScheduleFeed {
         val root = JSONObject(jsonText)
         val updatedAt = root.optString("updatedAt", "")
         val timezone = root.optString("timezone", "Asia/Jakarta")
+        val season = root.optString("season", "2026-27")
         val favorites = parseStringList(root.optJSONArray("favorites"))
 
-        val gamesArray = root.optJSONArray("games") ?: JSONArray()
+        val games = sortChronological(parseScheduleList(root.optJSONArray("games")))
+        val explicitPlayoffs = parseScheduleList(root.optJSONArray("playoffs"))
+        val playoffs = sortChronological(
+            if (explicitPlayoffs.isNotEmpty()) {
+                explicitPlayoffs
+            } else {
+                games.filter { it.seasonType == 3 || it.seasonType == 5 }
+            }
+        )
+
+        return ScheduleFeed(
+            updatedAt = updatedAt,
+            timezone = timezone,
+            favorites = favorites,
+            games = games,
+            playoffs = playoffs,
+            season = season,
+            totalUpcoming = root.optInt("totalUpcoming", games.size),
+            totalPlayoffs = root.optInt("totalPlayoffs", playoffs.size),
+            fromCache = fromCache
+        )
+    }
+
+    fun sortChronological(games: List<ScheduleGame>): List<ScheduleGame> {
+        return games.sortedWith(
+            compareBy<ScheduleGame>(
+                {
+                    when (it.status.uppercase(Locale.US)) {
+                        "LIVE" -> 0
+                        "PRE" -> 1
+                        else -> 2
+                    }
+                },
+                { if (it.tipoffEpoch > 0L) it.tipoffEpoch else Long.MAX_VALUE },
+                { it.eventId }
+            )
+        )
+    }
+
+    private fun parseScheduleList(arr: JSONArray?): List<ScheduleGame> {
+        if (arr == null) return emptyList()
         val games = mutableListOf<ScheduleGame>()
-        for (i in 0 until gamesArray.length()) {
-            val g = gamesArray.optJSONObject(i) ?: continue
+        for (i in 0 until arr.length()) {
+            val g = arr.optJSONObject(i) ?: continue
             val eventId = g.optString("eventId", "")
             if (eventId.isEmpty()) continue
+
+            val tipoffIso = g.optString("tipoffIso", "")
+            var epoch = g.optLong("tipoffEpoch", 0L)
+            if (epoch <= 0L && tipoffIso.isNotBlank()) {
+                epoch = parseIsoToEpochSeconds(tipoffIso)
+            }
+
+            var dateWib = g.optString("tipoffDateWib", "")
+            var dateShort = g.optString("tipoffDateShortWib", "")
+            var dayWib = g.optString("tipoffDayWib", "")
+            var timeShort = g.optString("tipoffTimeShortWib", "")
+            val timeWib = g.optString("tipoffTimeWib", g.optString("statusText", ""))
+
+            if (epoch > 0L && (dateWib.isBlank() || dateShort.isBlank() || dayWib.isBlank() || timeShort.isBlank())) {
+                val derived = formatEpochWib(epoch)
+                if (dateWib.isBlank()) dateWib = derived.dateIso
+                if (dateShort.isBlank()) dateShort = derived.dateShort
+                if (dayWib.isBlank()) dayWib = derived.dayName
+                if (timeShort.isBlank()) timeShort = derived.timeShort
+            } else if (timeShort.isBlank() && timeWib.isNotBlank()) {
+                timeShort = timeWib.replace("WIB", "").trim()
+            }
+
+            val seasonType = g.optInt("seasonType", 2)
+            val seasonTypeLabel = g.optString(
+                "seasonTypeLabel",
+                when (seasonType) {
+                    3 -> "Playoffs"
+                    5 -> "Play-In"
+                    else -> "Regular Season"
+                }
+            )
+
             games.add(
                 ScheduleGame(
                     eventId = eventId,
@@ -25,21 +107,24 @@ object NbaJsonParser {
                     status = g.optString("status", "PRE"),
                     statusText = g.optString("statusText", ""),
                     tipoffWib = g.optString("tipoffWib", ""),
-                    tipoffTimeWib = g.optString("tipoffTimeWib", g.optString("statusText", "")),
+                    tipoffTimeWib = timeWib,
+                    tipoffTimeShortWib = timeShort,
+                    tipoffDateWib = dateWib,
+                    tipoffDateShortWib = dateShort,
+                    tipoffDayWib = dayWib,
+                    tipoffIso = tipoffIso,
+                    tipoffEpoch = epoch,
                     venue = g.optString("venue", ""),
                     isFavorite = g.optBoolean("isFavorite", false),
-                    detailFile = g.optString("detailFile", "games/$eventId.json")
+                    detailFile = g.optString("detailFile", "games/$eventId.json"),
+                    seasonType = seasonType,
+                    seasonTypeLabel = seasonTypeLabel,
+                    seriesNote = g.optString("seriesNote", ""),
+                    hasOdds = g.optBoolean("hasOdds", false)
                 )
             )
         }
-
-        return ScheduleFeed(
-            updatedAt = updatedAt,
-            timezone = timezone,
-            favorites = favorites,
-            games = games.take(10),
-            fromCache = fromCache
-        )
+        return games
     }
 
     fun parseSeasonResults(jsonText: String, fromCache: Boolean): SeasonResultsFeed {
@@ -67,7 +152,8 @@ object NbaJsonParser {
                     statusText = g.optString("statusText", "Final"),
                     venue = g.optString("venue", ""),
                     hasBoxScore = g.optBoolean("hasBoxScore", false),
-                    detailFile = g.optString("detailFile", "games/$eventId.json")
+                    detailFile = g.optString("detailFile", "games/$eventId.json"),
+                    seasonType = g.optInt("seasonType", 2)
                 )
             )
         }
@@ -86,6 +172,7 @@ object NbaJsonParser {
         val root = JSONObject(jsonText)
         val statsObj = root.optJSONObject("teamStats")
         val boxObj = root.optJSONObject("boxScore")
+        val seasonType = root.optInt("seasonType", 2)
         return GameDetail(
             eventId = root.optString("eventId", ""),
             updatedAt = root.optString("updatedAt", ""),
@@ -100,8 +187,61 @@ object NbaJsonParser {
             awayBoxScore = parseBoxScoreList(boxObj?.optJSONArray("away")),
             homeBoxScore = parseBoxScoreList(boxObj?.optJSONArray("home")),
             playByPlay = parsePlayList(root.optJSONArray("playByPlay")),
+            odds = parseOdds(root.optJSONObject("odds")),
+            seasonType = seasonType,
+            seasonTypeLabel = root.optString("seasonTypeLabel", if (seasonType == 3) "Playoffs" else if (seasonType == 5) "Play-In" else "Regular Season"),
+            seriesNote = root.optString("seriesNote", ""),
+            tipoffEpoch = root.optLong("tipoffEpoch", 0L),
             fromCache = fromCache
         )
+    }
+
+    private fun parseOdds(obj: JSONObject?): GameOdds? {
+        if (obj == null) return null
+        val spreadObj = obj.optJSONObject("spread")
+        val mlObj = obj.optJSONObject("moneyline")
+        val ouObj = obj.optJSONObject("overUnder")
+
+        val odds = GameOdds(
+            provider = optCleanString(obj, "provider"),
+            details = optCleanString(obj, "details"),
+            spread = if (spreadObj != null) {
+                OddsSpread(
+                    line = optCleanString(spreadObj, "line"),
+                    away = optCleanString(spreadObj, "away"),
+                    home = optCleanString(spreadObj, "home"),
+                    awayOdds = optCleanString(spreadObj, "awayOdds"),
+                    homeOdds = optCleanString(spreadObj, "homeOdds")
+                )
+            } else OddsSpread(),
+            moneyline = if (mlObj != null) {
+                OddsMoneyline(
+                    away = optCleanString(mlObj, "away"),
+                    home = optCleanString(mlObj, "home"),
+                    awayFavorite = mlObj.optBoolean("awayFavorite", false),
+                    homeFavorite = mlObj.optBoolean("homeFavorite", false)
+                )
+            } else OddsMoneyline(),
+            overUnder = if (ouObj != null) {
+                OddsOverUnder(
+                    total = optCleanString(ouObj, "total"),
+                    overOdds = optCleanString(ouObj, "overOdds"),
+                    underOdds = optCleanString(ouObj, "underOdds")
+                )
+            } else OddsOverUnder()
+        )
+        return if (odds.hasAnyData()) odds else null
+    }
+
+    private fun optCleanString(obj: JSONObject, key: String): String {
+        if (!obj.has(key) || obj.isNull(key)) return ""
+        val raw = obj.opt(key) ?: return ""
+        val str = when (raw) {
+            is Double -> if (raw % 1.0 == 0.0) raw.toLong().toString() else raw.toString()
+            is Float -> if (raw % 1f == 0f) raw.toLong().toString() else raw.toString()
+            else -> raw.toString()
+        }.trim()
+        return if (str.equals("null", ignoreCase = true)) "" else str
     }
 
     private fun parseTeam(obj: JSONObject?): TeamInfo {
@@ -186,9 +326,47 @@ object NbaJsonParser {
         if (arr == null) return emptyList()
         val out = mutableListOf<String>()
         for (i in 0 until arr.length()) {
-            val s = arr.optString(i, "").trim().uppercase()
+            val s = arr.optString(i, "").trim().uppercase(Locale.US)
             if (s.isNotEmpty()) out.add(s)
         }
         return out
+    }
+
+    private fun parseIsoToEpochSeconds(iso: String): Long {
+        val patterns = listOf(
+            "yyyy-MM-dd'T'HH:mm:ssX",
+            "yyyy-MM-dd'T'HH:mmX",
+            "yyyy-MM-dd'T'HH:mm:ss'Z'",
+            "yyyy-MM-dd'T'HH:mm'Z'"
+        )
+        for (pattern in patterns) {
+            try {
+                val sdf = SimpleDateFormat(pattern, Locale.US).apply {
+                    timeZone = TimeZone.getTimeZone("UTC")
+                }
+                val parsed = sdf.parse(iso)
+                if (parsed != null) return parsed.time / 1000L
+            } catch (_: Exception) {
+                // try next pattern
+            }
+        }
+        return 0L
+    }
+
+    private data class WibParts(
+        val dateIso: String,
+        val dateShort: String,
+        val dayName: String,
+        val timeShort: String
+    )
+
+    private fun formatEpochWib(epochSeconds: Long): WibParts {
+        val date = Date(epochSeconds * 1000L)
+        val cal = Calendar.getInstance(WIB_TZ).apply { time = date }
+        val dayName = DAYS_ID[(cal.get(Calendar.DAY_OF_WEEK) - 1).coerceIn(0, 6)]
+        val dateIso = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = WIB_TZ }.format(date)
+        val dateShort = SimpleDateFormat("dd/MM/yy", Locale.US).apply { timeZone = WIB_TZ }.format(date)
+        val timeShort = SimpleDateFormat("HH:mm", Locale.US).apply { timeZone = WIB_TZ }.format(date)
+        return WibParts(dateIso, dateShort, dayName, timeShort)
     }
 }

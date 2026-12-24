@@ -6,37 +6,70 @@
     android:layout_height="match_parent"
     android:background="@color/bg_deep">
 
-    <ScrollView
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:fillViewport="true">
+        android:orientation="vertical"
+        android:paddingStart="12dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="12dp">
 
+        <!-- Compact Controls Header (Favorites & Widget Rows) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:background="@drawable/widget_pill_normal"
             android:orientation="vertical"
-            android:padding="14dp">
+            android:paddingStart="11dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="11dp"
+            android:paddingBottom="8dp">
 
-            <!-- Favorite Teams Config -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/widget_pill_normal"
-                android:orientation="vertical"
-                android:padding="12dp">
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:id="@+id/tv_fav_summary"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:text="@string/favorites_title"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="★ Favorit: belum dipilih (ketuk ★ pada laga)"
                     android:textColor="@color/accent_favorite_green"
-                    android:textSize="13sp"
+                    android:textSize="11sp"
                     android:textStyle="bold" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_toggle_settings"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="30dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minWidth="0dp"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="4dp"
+                    android:text="Atur ▾"
+                    android:textColor="@color/accent_purple"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <!-- Collapsible manual favorites & widget row selector -->
+            <LinearLayout
+                android:id="@+id/panel_settings"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="vertical"
+                android:visibility="gone">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
@@ -54,7 +87,7 @@
                             android:inputType="textCapCharacters"
                             android:singleLine="true"
                             android:textColor="@color/text_primary"
-                            android:textSize="13sp" />
+                            android:textSize="12sp" />
                     </com.google.android.material.textfield.TextInputLayout>
 
                     <com.google.android.material.button.MaterialButton
@@ -67,30 +100,28 @@
                         app:backgroundTint="@color/accent_favorite_green" />
                 </LinearLayout>
 
-                <!-- Widget Row Count Config -->
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="8dp"
                     android:text="@string/widget_rows_title"
                     android:textColor="@color/text_primary"
-                    android:textSize="12sp"
+                    android:textSize="11sp"
                     android:textStyle="bold" />
+            </LinearLayout>
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="1dp"
-                    android:text="Widget tetap menampilkan laga berikutnya (bisa di-scroll/resize di homescreen)."
-                    android:textColor="@color/text_muted"
-                    android:textSize="10sp" />
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:scrollbars="none">
 
                 <com.google.android.material.chip.ChipGroup
                     android:id="@+id/chip_group_rows"
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
                     app:selectionRequired="true"
+                    app:singleLine="true"
                     app:singleSelection="true">
 
                     <com.google.android.material.chip.Chip
@@ -98,7 +129,7 @@
                         style="@style/Widget.Material3.Chip.Filter"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="3 laga"
+                        android:text="Widget 3"
                         app:checkedIconTint="@color/accent_favorite_green" />
 
                     <com.google.android.material.chip.Chip
@@ -106,7 +137,7 @@
                         style="@style/Widget.Material3.Chip.Filter"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="5 laga"
+                        android:text="Widget 5"
                         app:checkedIconTint="@color/accent_favorite_green" />
 
                     <com.google.android.material.chip.Chip
@@ -114,7 +145,7 @@
                         style="@style/Widget.Material3.Chip.Filter"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="7 laga"
+                        android:text="Widget 7"
                         app:checkedIconTint="@color/accent_favorite_green" />
 
                     <com.google.android.material.chip.Chip
@@ -122,50 +153,67 @@
                         style="@style/Widget.Material3.Chip.Filter"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="10 laga"
+                        android:text="Widget 10"
+                        app:checkedIconTint="@color/accent_favorite_green" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chip_rows_15"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Widget 15"
                         app:checkedIconTint="@color/accent_favorite_green" />
                 </com.google.android.material.chip.ChipGroup>
-            </LinearLayout>
+            </HorizontalScrollView>
+        </LinearLayout>
+
+        <!-- Summary bar -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="2dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
             <TextView
                 android:id="@+id/tv_schedule_header"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:layout_marginBottom="8dp"
-                android:text="Jadwal Berikutnya (Tap untuk Detail)"
-                android:textColor="@color/text_primary"
-                android:textSize="13sp"
+                android:layout_weight="1"
+                android:text="Semua Jadwal Mendatang (WIB)"
+                android:textColor="@color/text_secondary"
+                android:textSize="11sp"
                 android:textStyle="bold" />
-
-            <LinearLayout
-                android:id="@+id/container_games"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical" />
 
             <TextView
                 android:id="@+id/tv_offline_notice"
-                android:layout_width="match_parent"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:gravity="center"
-                android:text="@string/offline_cache_notice"
+                android:text="Cache offline"
                 android:textColor="@color/accent_purple"
-                android:textSize="12sp"
+                android:textSize="10sp"
                 android:visibility="gone" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:layout_marginBottom="16dp"
-                android:background="@drawable/widget_pill_normal"
-                android:gravity="center"
-                android:padding="12dp"
-                android:text="@string/widget_tip"
-                android:textColor="@color/text_secondary"
-                android:textSize="11sp" />
         </LinearLayout>
-    </ScrollView>
+
+        <!-- Full upcoming regular-season schedule grouped by day -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rv_schedule"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clipToPadding="false"
+            android:paddingBottom="16dp" />
+
+        <TextView
+            android:id="@+id/tv_schedule_empty"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:gravity="center"
+            android:text="Belum ada data jadwal. Tarik ke bawah untuk refresh."
+            android:textColor="@color/text_secondary"
+            android:textSize="13sp"
+            android:visibility="gone" />
+    </LinearLayout>
 </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>

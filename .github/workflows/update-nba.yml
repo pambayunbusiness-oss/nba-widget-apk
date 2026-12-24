@@ -13,6 +13,14 @@ on:
         options:
           - "false"
           - "true"
+      full_schedule:
+        description: "Refresh penuh seluruh jadwal mendatang regular season & playoff dari ESPN"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
 
 permissions:
   contents: write
@@ -34,13 +42,14 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Fetch ESPN NBA schedule and 2026-27 season results
+      - name: Fetch ESPN NBA schedule, odds, playoffs and 2026-27 season results
         env:
           TZ: Asia/Jakarta
-          FAVORITE_TEAMS: "OKC,BOS"
+          FAVORITE_TEAMS: ""
           SEASON_START: "2026-10-20"
-          MAX_WIDGET_GAMES: "10"
+          MAX_DETAIL_GAMES: "20"
           BACKFILL_SEASON: ${{ github.event.inputs.backfill == 'true' && '1' || '0' }}
+          FULL_SCHEDULE: ${{ github.event.inputs.full_schedule == 'true' && '1' || '0' }}
         run: python3 scripts/fetch_nba.py
 
       - name: Commit and push updated JSON feed

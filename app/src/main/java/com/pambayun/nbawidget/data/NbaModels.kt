@@ -17,9 +17,19 @@ data class ScheduleGame(
     val statusText: String,
     val tipoffWib: String,
     val tipoffTimeWib: String,
+    val tipoffTimeShortWib: String = "",
+    val tipoffDateWib: String = "",
+    val tipoffDateShortWib: String = "",
+    val tipoffDayWib: String = "",
+    val tipoffIso: String = "",
+    val tipoffEpoch: Long = 0L,
     val venue: String,
     val isFavorite: Boolean,
-    val detailFile: String
+    val detailFile: String,
+    val seasonType: Int = 2,
+    val seasonTypeLabel: String = "Regular Season",
+    val seriesNote: String = "",
+    val hasOdds: Boolean = false
 )
 
 data class ScheduleFeed(
@@ -27,6 +37,10 @@ data class ScheduleFeed(
     val timezone: String,
     val favorites: List<String>,
     val games: List<ScheduleGame>,
+    val playoffs: List<ScheduleGame> = emptyList(),
+    val season: String = "2026-27",
+    val totalUpcoming: Int = games.size,
+    val totalPlayoffs: Int = playoffs.size,
     val fromCache: Boolean = false
 )
 
@@ -42,7 +56,8 @@ data class SeasonGameSummary(
     val statusText: String,
     val venue: String,
     val hasBoxScore: Boolean,
-    val detailFile: String
+    val detailFile: String,
+    val seasonType: Int = 2
 )
 
 data class SeasonResultsFeed(
@@ -71,6 +86,45 @@ data class TeamStats(
     fun hasAnyData(): Boolean {
         return listOf(rebounds, assists, steals, blocks, turnovers, fgPct, threePct, ftPct)
             .any { it.isNotBlank() && it != "-" }
+    }
+}
+
+data class OddsSpread(
+    val line: String = "",
+    val away: String = "",
+    val home: String = "",
+    val awayOdds: String = "",
+    val homeOdds: String = ""
+) {
+    fun hasAnyData(): Boolean = listOf(line, away, home, awayOdds, homeOdds).any { it.isNotBlank() }
+}
+
+data class OddsMoneyline(
+    val away: String = "",
+    val home: String = "",
+    val awayFavorite: Boolean = false,
+    val homeFavorite: Boolean = false
+) {
+    fun hasAnyData(): Boolean = away.isNotBlank() || home.isNotBlank()
+}
+
+data class OddsOverUnder(
+    val total: String = "",
+    val overOdds: String = "",
+    val underOdds: String = ""
+) {
+    fun hasAnyData(): Boolean = total.isNotBlank() || overOdds.isNotBlank() || underOdds.isNotBlank()
+}
+
+data class GameOdds(
+    val provider: String = "",
+    val details: String = "",
+    val spread: OddsSpread = OddsSpread(),
+    val moneyline: OddsMoneyline = OddsMoneyline(),
+    val overUnder: OddsOverUnder = OddsOverUnder()
+) {
+    fun hasAnyData(): Boolean {
+        return details.isNotBlank() || spread.hasAnyData() || moneyline.hasAnyData() || overUnder.hasAnyData()
     }
 }
 
@@ -116,5 +170,10 @@ data class GameDetail(
     val awayBoxScore: List<PlayerBoxScore>,
     val homeBoxScore: List<PlayerBoxScore>,
     val playByPlay: List<PlayEvent>,
+    val odds: GameOdds? = null,
+    val seasonType: Int = 2,
+    val seasonTypeLabel: String = "Regular Season",
+    val seriesNote: String = "",
+    val tipoffEpoch: Long = 0L,
     val fromCache: Boolean = false
 )

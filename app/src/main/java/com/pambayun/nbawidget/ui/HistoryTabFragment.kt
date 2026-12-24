@@ -37,7 +37,7 @@ class HistoryTabFragment : Fragment(), MainDataListener {
     private val binding get() = _binding!!
 
     private var allGames: List<SeasonGameSummary> = emptyList()
-    private var favorites: Set<String> = NbaPreferences.DEFAULT_FAVORITES
+    private var favorites: Set<String> = emptySet()
     private var selectedChipFilter: String = FILTER_ALL
     private var searchQuery: String = ""
     private var dateFrom: String? = null // YYYY-MM-DD

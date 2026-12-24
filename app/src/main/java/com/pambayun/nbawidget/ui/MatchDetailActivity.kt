@@ -28,7 +28,7 @@ class MatchDetailActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMatchDetailBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        EdgeToEdgeHelper.applySafeArea(this, binding.detailRoot)
+        EdgeToEdgeHelper.applySafeArea(this, binding.detailRoot, binding.detailHeader)
 
         eventId = intent.getStringExtra(EXTRA_EVENT_ID).orEmpty()
         bindHeaderFromIntent()
@@ -38,17 +38,18 @@ class MatchDetailActivity : AppCompatActivity() {
 
         val adapter = DetailPagerAdapter(this)
         binding.viewPager.adapter = adapter
-        binding.viewPager.offscreenPageLimit = 2
+        binding.viewPager.offscreenPageLimit = 3
 
         TabLayoutMediator(binding.tabLayout, binding.viewPager) { tab, position ->
             tab.text = when (position) {
                 0 -> getString(R.string.tab_team_stats)
                 1 -> getString(R.string.tab_box_score)
-                else -> getString(R.string.tab_play_by_play)
+                2 -> getString(R.string.tab_play_by_play)
+                else -> getString(R.string.tab_odds)
             }
         }.attach()
 
-        val defaultTab = intent.getIntExtra(EXTRA_DEFAULT_TAB, 0).coerceIn(0, 2)
+        val defaultTab = intent.getIntExtra(EXTRA_DEFAULT_TAB, 0).coerceIn(0, 3)
         if (defaultTab != 0) {
             binding.viewPager.setCurrentItem(defaultTab, false)
         }
@@ -158,12 +159,13 @@ class MatchDetailActivity : AppCompatActivity() {
     }
 
     private class DetailPagerAdapter(activity: AppCompatActivity) : FragmentStateAdapter(activity) {
-        override fun getItemCount(): Int = 3
+        override fun getItemCount(): Int = 4
         override fun createFragment(position: Int): Fragment {
             return when (position) {
                 0 -> TeamStatsFragment()
                 1 -> BoxScoreFragment()
-                else -> PlayByPlayFragment()
+                2 -> PlayByPlayFragment()
+                else -> OddsFragment()
             }
         }
     }

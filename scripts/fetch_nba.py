@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""Fetch NBA schedule, 2026-27 completed season history, team stats, box scores, and play-by-play.
+"""Fetch NBA full upcoming schedule, Playoffs, 2026-27 completed history, odds, and match details.
 
 Outputs:
-  - schedule.json (up to 10 prioritized LIVE/PRE games for the resizable widget)
+  - schedule.json (ALL upcoming/LIVE games sorted ascending by UTC epoch in WIB, plus playoffs array)
   - season_results.json (lightweight index of all FINAL games in the 2026-27 season, newest first)
-  - history/YYYY-MM.json (monthly chunks of completed games for lightweight inspection)
-  - games/<eventId>.json (full match detail: teamStats, boxScore, playByPlay)
+  - history/YYYY-MM.json (monthly chunks of completed games)
+  - games/<eventId>.json (full match detail: teamStats, boxScore, playByPlay, odds)
 
 Features:
-  - Incremental caching: skips re-fetching games/<eventId>.json that are already FINAL with boxScore.
-  - Safe fallback: never overwrites valid JSON caches with empty data on transient errors/429s.
+  - Reads ESPN leagues[0].calendar to fetch ALL remaining regular-season games without truncation.
+  - Checks Play-In (seasontype=5) and Playoffs (seasontype=3) automatically.
+  - Extracts odds (provider, spread/handicap, moneyline AWAY/HOME, over/under) from pickcenter/odds.
+  - Safe fallback: stores null when odds are unavailable and never wipes valid JSON caches.
   - Pure Python 3 standard library (concurrent via ThreadPoolExecutor).
 """
 
@@ -34,28 +36,47 @@ HISTORY_DIR = ROOT_DIR / "history"
 GAMES_DIR = ROOT_DIR / "games"
 
 WIB = timezone(timedelta(hours=7))
-SCOREBOARD_URL = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates={date}"
+SCOREBOARD_BASE_URL = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard"
+SCOREBOARD_URL = f"{SCOREBOARD_BASE_URL}?dates={{date}}"
+SCOREBOARD_TYPE_URL = f"{SCOREBOARD_BASE_URL}?seasontype={{stype}}&limit=200"
 SUMMARY_URL = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event={event_id}"
 
-USER_AGENT = "NBA-Widget-Feed/1.1 (+https://github.com/pambayunbusiness-oss/nba-widget-apk)"
-DEFAULT_FAVORITES = ["OKC", "BOS"]
+USER_AGENT = "NBA-Widget-Feed/2.0 (+https://github.com/pambayunbusiness-oss/nba-widget-apk)"
+DEFAULT_FAVORITES: list[str] = []
 SEASON_LABEL = "2026-27"
 SEASON_START_STR = os.getenv("SEASON_START", "2026-10-20")
-MAX_WIDGET_GAMES = int(os.getenv("MAX_WIDGET_GAMES", "10"))
-MAX_DETAIL_GAMES = int(os.getenv("MAX_DETAIL_GAMES", "15"))
+MAX_DETAIL_GAMES = int(os.getenv("MAX_DETAIL_GAMES", "20"))
 MAX_PLAYS = int(os.getenv("MAX_PLAYS", "80"))
-WORKERS = int(os.getenv("FETCH_WORKERS", "8"))
+FULL_SCHEDULE_REFRESH_HOURS = float(os.getenv("FULL_SCHEDULE_REFRESH_HOURS", "6"))
+WORKERS = int(os.getenv("FETCH_WORKERS", "10"))
 
 MONTHS_ID = {
     1: "Jan", 2: "Feb", 3: "Mar", 4: "Apr", 5: "Mei", 6: "Jun",
     7: "Jul", 8: "Agu", 9: "Sep", 10: "Okt", 11: "Nov", 12: "Des",
 }
 
+DAYS_ID = {
+    0: "Senin",
+    1: "Selasa",
+    2: "Rabu",
+    3: "Kamis",
+    4: "Jumat",
+    5: "Sabtu",
+    6: "Minggu",
+}
+
+SEASON_TYPE_LABELS = {
+    2: "Regular Season",
+    3: "Playoffs",
+    5: "Play-In",
+}
+
 
 def get_favorites() -> list[str]:
-    raw = os.getenv("FAVORITE_TEAMS", ",".join(DEFAULT_FAVORITES))
-    favs = [t.strip().upper() for t in raw.split(",") if t.strip()]
-    return favs or list(DEFAULT_FAVORITES)
+    raw = os.getenv("FAVORITE_TEAMS", "").strip()
+    if not raw:
+        return list(DEFAULT_FAVORITES)
+    return [t.strip().upper() for t in raw.split(",") if t.strip()]
 
 
 def fetch_json(url: str, retries: int = 3, timeout: int = 15) -> dict[str, Any] | None:
@@ -115,14 +136,18 @@ def parse_iso(iso_str: str | None) -> datetime | None:
         return None
 
 
-def format_tipoff_wib(dt: datetime | None) -> tuple[str, str, str]:
+def format_tipoff_wib(dt: datetime | None) -> tuple[str, str, str, str, str, str]:
+    """Return (full, time_with_wib, date_iso, date_short_ddmmyy, day_id, time_hhmm)."""
     if dt is None:
-        return "TBD WIB", "TBD", ""
+        return "TBD WIB", "TBD", "", "", "", "TBD"
     mon = MONTHS_ID.get(dt.month, dt.strftime("%b"))
-    time_part = f"{dt.strftime('%H:%M')} WIB"
+    hhmm = dt.strftime("%H:%M")
+    time_part = f"{hhmm} WIB"
     full = f"{dt.day} {mon} {time_part}"
-    date_part = dt.strftime("%Y-%m-%d")
-    return full, time_part, date_part
+    date_iso = dt.strftime("%Y-%m-%d")
+    date_short = dt.strftime("%d/%m/%y")
+    day_id = DAYS_ID.get(dt.weekday(), dt.strftime("%A"))
+    return full, time_part, date_iso, date_short, day_id, hhmm
 
 
 def normalize_status(state: str | None) -> str:
@@ -161,9 +186,198 @@ def parse_competitor(competitor: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _clean_odds_token(val: Any) -> str | None:
+    if val is None:
+        return None
+    if isinstance(val, bool):
+        return None
+    if isinstance(val, (int, float)):
+        f = float(val)
+        if f.is_integer():
+            iv = int(f)
+            return f"+{iv}" if iv > 0 else str(iv)
+        return f"+{f:g}" if f > 0 else f"{f:g}"
+    s = str(val).strip()
+    if not s or s.upper() in ("OFF", "N/A", "NONE", "NULL", "-"):
+        return None
+    return s
+
+
+def _to_float_safe(val: Any) -> float | None:
+    if val is None or isinstance(val, bool):
+        return None
+    if isinstance(val, (int, float)):
+        return float(val)
+    s = str(val).strip().lstrip("ouOU+").strip()
+    if not s or s.upper() in ("OFF", "PK", "EVEN", "N/A", "NONE", "-"):
+        return None
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+def _pick_line_value(node: Any, field: str) -> str | None:
+    if not isinstance(node, dict):
+        return None
+    for bucket in ("close", "current", "open"):
+        sub = node.get(bucket)
+        if isinstance(sub, dict):
+            cleaned = _clean_odds_token(sub.get(field))
+            if cleaned is not None:
+                return cleaned
+    return _clean_odds_token(node.get(field))
+
+
+def _format_signed_spread(value: float | None) -> str | None:
+    if value is None:
+        return None
+    if value == 0:
+        return "PK"
+    if value.is_integer():
+        iv = int(value)
+        return f"+{iv}" if iv > 0 else str(iv)
+    return f"+{value:g}" if value > 0 else f"{value:g}"
+
+
+def parse_odds_entry(entry: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not isinstance(entry, dict) or not entry:
+        return None
+
+    provider_obj = entry.get("provider") or {}
+    if isinstance(provider_obj, dict):
+        provider_name = str(provider_obj.get("displayName") or provider_obj.get("name") or "").strip() or None
+    else:
+        provider_name = str(provider_obj).strip() or None
+
+    details = str(entry.get("details") or "").strip() or None
+    away_team_odds = entry.get("awayTeamOdds") if isinstance(entry.get("awayTeamOdds"), dict) else {}
+    home_team_odds = entry.get("homeTeamOdds") if isinstance(entry.get("homeTeamOdds"), dict) else {}
+    point_spread = entry.get("pointSpread") if isinstance(entry.get("pointSpread"), dict) else {}
+    moneyline_obj = entry.get("moneyline") if isinstance(entry.get("moneyline"), dict) else {}
+    total_obj = entry.get("total") if isinstance(entry.get("total"), dict) else {}
+
+    # Spread / handicap
+    spread_num = _to_float_safe(entry.get("spread"))
+    home_spread_str = _pick_line_value(point_spread.get("home"), "line")
+    away_spread_str = _pick_line_value(point_spread.get("away"), "line")
+    home_spread_odds = _pick_line_value(point_spread.get("home"), "odds") or _clean_odds_token(
+        home_team_odds.get("spreadOdds")
+    )
+    away_spread_odds = _pick_line_value(point_spread.get("away"), "odds") or _clean_odds_token(
+        away_team_odds.get("spreadOdds")
+    )
+
+    if (away_spread_str is None or home_spread_str is None) and spread_num is not None:
+        away_fav = bool(away_team_odds.get("favorite"))
+        home_fav = bool(home_team_odds.get("favorite"))
+        abs_spread = abs(spread_num)
+        if away_fav and not home_fav:
+            away_spread_str = away_spread_str or _format_signed_spread(-abs_spread)
+            home_spread_str = home_spread_str or _format_signed_spread(abs_spread)
+        elif home_fav and not away_fav:
+            home_spread_str = home_spread_str or _format_signed_spread(-abs_spread)
+            away_spread_str = away_spread_str or _format_signed_spread(abs_spread)
+        else:
+            # ESPN summary pickcenter spread is typically from home perspective
+            home_spread_str = home_spread_str or _format_signed_spread(spread_num)
+            away_spread_str = away_spread_str or _format_signed_spread(-spread_num)
+
+    # Moneyline
+    ml_away = _clean_odds_token(away_team_odds.get("moneyLine")) or _pick_line_value(moneyline_obj.get("away"), "odds")
+    ml_home = _clean_odds_token(home_team_odds.get("moneyLine")) or _pick_line_value(moneyline_obj.get("home"), "odds")
+    away_fav_flag = bool(away_team_odds.get("favorite"))
+    home_fav_flag = bool(home_team_odds.get("favorite"))
+
+    # Over / Under total
+    ou_total = _to_float_safe(entry.get("overUnder"))
+    if ou_total is None:
+        ou_total = _to_float_safe(_pick_line_value(total_obj.get("over"), "line"))
+    over_odds = _clean_odds_token(entry.get("overOdds")) or _pick_line_value(total_obj.get("over"), "odds")
+    under_odds = _clean_odds_token(entry.get("underOdds")) or _pick_line_value(total_obj.get("under"), "odds")
+
+    has_any = any(
+        x is not None
+        for x in (
+            details,
+            spread_num,
+            away_spread_str,
+            home_spread_str,
+            ml_away,
+            ml_home,
+            ou_total,
+            over_odds,
+            under_odds,
+        )
+    )
+    if not has_any:
+        return None
+
+    return {
+        "provider": provider_name,
+        "details": details,
+        "spread": {
+            "line": spread_num,
+            "away": away_spread_str,
+            "home": home_spread_str,
+            "awayOdds": away_spread_odds,
+            "homeOdds": home_spread_odds,
+        },
+        "moneyline": {
+            "away": ml_away,
+            "home": ml_home,
+            "awayFavorite": away_fav_flag,
+            "homeFavorite": home_fav_flag,
+        },
+        "overUnder": {
+            "total": ou_total,
+            "overOdds": over_odds,
+            "underOdds": under_odds,
+        },
+    }
+
+
+def extract_odds_from_summary(summary: dict[str, Any]) -> dict[str, Any] | None:
+    for key in ("pickcenter", "odds"):
+        items = summary.get(key) or []
+        if isinstance(items, list):
+            for entry in items:
+                parsed = parse_odds_entry(entry)
+                if parsed:
+                    return parsed
+    return None
+
+
+def extract_odds_from_competition(comp: dict[str, Any]) -> dict[str, Any] | None:
+    items = comp.get("odds") or []
+    if isinstance(items, list):
+        for entry in items:
+            parsed = parse_odds_entry(entry)
+            if parsed:
+                return parsed
+    return None
+
+
+def extract_series_note(comp: dict[str, Any]) -> str:
+    series = comp.get("series") or {}
+    if isinstance(series, dict):
+        summary = str(series.get("summary") or "").strip()
+        if summary:
+            return summary
+    for note in comp.get("notes") or []:
+        headline = str(note.get("headline") or "").strip()
+        if headline:
+            return headline
+    return ""
+
+
 def parse_event(event: dict[str, Any], favorites: list[str]) -> dict[str, Any] | None:
-    # Include regular season (2), play-in (5), and playoffs (3); skip preseason (1)
-    season_type = (event.get("season") or {}).get("type")
+    # Include regular season (2), playoffs (3), and play-in (5); skip preseason (1)
+    season_type_raw = (event.get("season") or {}).get("type")
+    try:
+        season_type = int(season_type_raw) if season_type_raw is not None else 2
+    except (TypeError, ValueError):
+        season_type = 2
     if season_type == 1:
         return None
 
@@ -186,8 +400,9 @@ def parse_event(event: dict[str, Any], favorites: list[str]) -> dict[str, Any] |
     period = int(status_obj.get("period") or 0)
     clock = str(status_obj.get("displayClock") or "")
 
-    tip_dt = parse_iso(comp.get("date") or event.get("date"))
-    tipoff_wib, tipoff_time_wib, tipoff_date_wib = format_tipoff_wib(tip_dt)
+    tip_iso = str(comp.get("date") or event.get("date") or "")
+    tip_dt = parse_iso(tip_iso)
+    tipoff_wib, tipoff_time_wib, tipoff_date_wib, tipoff_date_short, tipoff_day_wib, tipoff_time_short = format_tipoff_wib(tip_dt)
 
     if status == "LIVE":
         short_detail = str(status_type.get("shortDetail") or f"Q{period} {clock}").strip()
@@ -208,39 +423,43 @@ def parse_event(event: dict[str, Any], favorites: list[str]) -> dict[str, Any] |
     if not event_id:
         return None
 
+    odds = extract_odds_from_competition(comp)
+    series_note = extract_series_note(comp)
+
     return {
         "eventId": event_id,
+        "seasonType": season_type,
+        "seasonTypeLabel": SEASON_TYPE_LABELS.get(season_type, "Regular Season"),
+        "seriesNote": series_note,
         "away": away,
         "home": home,
         "status": status,
         "statusText": status_text,
-        "tipoffIso": str(comp.get("date") or event.get("date") or ""),
+        "tipoffIso": tip_iso,
         "tipoffEpoch": int(tip_dt.timestamp()) if tip_dt else 0,
         "tipoffWib": tipoff_wib,
         "tipoffTimeWib": tipoff_time_wib,
+        "tipoffTimeShortWib": tipoff_time_short,
         "tipoffDateWib": tipoff_date_wib,
+        "tipoffDateShortWib": tipoff_date_short,
+        "tipoffDayWib": tipoff_day_wib,
         "clock": clock,
         "period": period,
         "venue": venue_name,
         "isFavorite": len(fav_teams) > 0,
         "favoriteTeams": fav_teams,
+        "hasOdds": odds is not None,
+        "odds": odds,
         "detailFile": f"games/{event_id}.json",
     }
 
 
-def sort_key_for_widget(game: dict[str, Any], now_epoch: int) -> tuple[Any, ...]:
-    """Prioritize LIVE games, then upcoming favorites/soonest games, then recent finals."""
-    status = game.get("status", "PRE")
-    is_fav = bool(game.get("isFavorite"))
+def sort_key_chronological(game: dict[str, Any]) -> tuple[Any, ...]:
+    """LIVE games first, then upcoming PRE games strictly ascending by UTC tipoffEpoch."""
+    status = str(game.get("status") or "PRE").upper()
     epoch = int(game.get("tipoffEpoch") or 0)
-
-    if status == "LIVE":
-        return (0, 0 if is_fav else 1, epoch)
-    if status == "PRE":
-        hours_away = (epoch - now_epoch) / 3600.0 if epoch else 9999.0
-        in_window = 0 if hours_away <= 48 else 1
-        return (1, in_window, 0 if is_fav else 1, epoch)
-    return (2, 0 if is_fav else 1, -epoch)
+    rank = 0 if status == "LIVE" else (1 if status == "PRE" else 2)
+    return (rank, epoch if epoch > 0 else 9_999_999_999, str(game.get("eventId") or ""))
 
 
 def pct_display(value: str | None) -> str:
@@ -422,19 +641,26 @@ def build_game_detail(base_game: dict[str, Any], summary: dict[str, Any], update
             elif c.get("homeAway") == "home" and c.get("score") is not None:
                 home["score"] = str(c["score"])
 
+    odds = extract_odds_from_summary(summary) or base_game.get("odds")
+
     return {
         "eventId": base_game["eventId"],
         "updatedAt": updated_at,
         "timezone": "Asia/Jakarta",
+        "seasonType": base_game.get("seasonType", 2),
+        "seasonTypeLabel": base_game.get("seasonTypeLabel", "Regular Season"),
+        "seriesNote": base_game.get("seriesNote", ""),
         "status": status,
         "statusText": status_text,
         "tipoffWib": base_game["tipoffWib"],
         "tipoffIso": base_game["tipoffIso"],
+        "tipoffEpoch": int(base_game.get("tipoffEpoch") or 0),
         "venue": base_game["venue"],
         "isFavorite": base_game["isFavorite"],
         "favoriteTeams": base_game["favoriteTeams"],
         "away": away,
         "home": home,
+        "odds": odds,
         "teamStats": parse_team_stats(boxscore, away["code"], home["code"]),
         "boxScore": parse_box_score(boxscore, away["code"], home["code"]),
         "playByPlay": parse_play_by_play(summary),
@@ -462,6 +688,7 @@ def is_cached_final_complete(event_id: str) -> tuple[bool, bool]:
 def build_season_entry(game: dict[str, Any], has_box_score: bool) -> dict[str, Any]:
     return {
         "eventId": game["eventId"],
+        "seasonType": int(game.get("seasonType") or 2),
         "dateWib": game.get("tipoffDateWib", ""),
         "timeWib": game.get("tipoffTimeWib", ""),
         "tipoffWib": game.get("tipoffWib", ""),
@@ -499,6 +726,10 @@ def fetch_and_save_detail(game: dict[str, Any], updated_at: str) -> tuple[str, b
 
     cached = load_json_safe(detail_path)
     if cached:
+        # Preserve cached detail safely, backfilling odds key if absent
+        if "odds" not in cached:
+            cached["odds"] = game.get("odds")
+            write_json(detail_path, cached, compact=True)
         return eid, detail_has_boxscore(cached), cached
 
     fallback = build_game_detail(game, {}, updated_at)
@@ -518,12 +749,56 @@ def load_existing_season_map() -> dict[str, dict[str, Any]]:
     return result
 
 
+def should_refresh_full_schedule(existing_schedule: dict[str, Any] | None, now_wib: datetime, force_full: bool) -> bool:
+    if force_full or not existing_schedule:
+        return True
+    games = existing_schedule.get("games") or []
+    if len(games) < 20:
+        return True
+    last_full_str = str(existing_schedule.get("fullScheduleUpdatedAt") or "")
+    last_full = parse_iso(last_full_str)
+    if last_full is None:
+        return True
+    age_hours = (now_wib - last_full).total_seconds() / 3600.0
+    return age_hours >= FULL_SCHEDULE_REFRESH_HOURS
+
+
+def extract_calendar_dates(scoreboard_data: dict[str, Any] | None) -> list[date]:
+    if not scoreboard_data:
+        return []
+    leagues = scoreboard_data.get("leagues") or []
+    if not leagues:
+        return []
+    raw_cal = leagues[0].get("calendar") or []
+    dates: list[date] = []
+    for item in raw_cal:
+        if isinstance(item, str) and len(item) >= 10:
+            try:
+                dates.append(date.fromisoformat(item[:10]))
+            except ValueError:
+                continue
+    return sorted(set(dates))
+
+
+def compact_schedule_game(game: dict[str, Any]) -> dict[str, Any]:
+    """Serialize schedule entry cleanly while keeping odds null-safe in games/<eventId>.json."""
+    out = dict(game)
+    # Keep odds in schedule only as lightweight summary flag; full odds live in games/<eventId>.json
+    out.pop("odds", None)
+    return out
+
+
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Fetch NBA schedule & 2026-27 season results")
+    parser = argparse.ArgumentParser(description="Fetch NBA full schedule, playoffs, odds & 2026-27 season results")
     parser.add_argument(
         "--backfill",
         action="store_true",
         help="Scan all dates from SEASON_START (2026-10-20) to today WIB to backfill FINAL games",
+    )
+    parser.add_argument(
+        "--full-schedule",
+        action="store_true",
+        help="Force full scan of all remaining regular-season calendar dates from ESPN",
     )
     parser.add_argument(
         "--max-backfill-details",
@@ -538,32 +813,52 @@ def main() -> int:
     args = parse_args()
     now_wib = datetime.now(WIB)
     updated_at = now_wib.isoformat(timespec="seconds")
-    now_epoch = int(now_wib.timestamp())
     favorites = get_favorites()
     GAMES_DIR.mkdir(parents=True, exist_ok=True)
     HISTORY_DIR.mkdir(parents=True, exist_ok=True)
 
-    # 1. Load existing season history so incremental runs stay super fast
+    existing_schedule = load_json_safe(SCHEDULE_PATH)
     season_map = load_existing_season_map()
     do_backfill = args.backfill or os.getenv("BACKFILL_SEASON", "0") == "1" or len(season_map) == 0
+    do_full_schedule = should_refresh_full_schedule(
+        existing_schedule, now_wib, args.full_schedule or os.getenv("FULL_SCHEDULE", "0") == "1"
+    )
 
-    # Active scoreboard window: yesterday (late US games still live in WIB morning), today, +1, +2, +3 days
-    active_dates = {(now_wib + timedelta(days=offset)).date() for offset in (-1, 0, 1, 2, 3)}
+    # Fetch default scoreboard once to read official ESPN season calendar
+    default_board = fetch_json(SCOREBOARD_BASE_URL)
+    calendar_dates = extract_calendar_dates(default_board)
+
+    # Active scoreboard window: recent 3 days through +3 days ahead (catches live/late US games & odds)
+    active_dates = {(now_wib + timedelta(days=offset)).date() for offset in (-3, -2, -1, 0, 1, 2, 3)}
+    scan_dates = set(active_dates)
+
     if do_backfill:
         start_date = date.fromisoformat(SEASON_START_STR)
-        end_date = now_wib.date()
         cur = start_date
-        scan_dates = set(active_dates)
-        while cur <= end_date:
+        while cur <= now_wib.date():
             scan_dates.add(cur)
             cur += timedelta(days=1)
-        print(f"[INFO] Full/backfill scan: {len(scan_dates)} dates ({start_date} -> {end_date} + upcoming)")
+
+    if do_full_schedule:
+        today_utc_margin = (now_wib - timedelta(days=1)).date()
+        future_cal = [d for d in calendar_dates if d >= today_utc_margin]
+        if future_cal:
+            scan_dates.update(future_cal)
+        else:
+            # Fallback: scan next 120 days if ESPN calendar was unavailable
+            for offset in range(4, 121):
+                scan_dates.add((now_wib + timedelta(days=offset)).date())
+        print(f"[INFO] Full schedule scan: {len(scan_dates)} dates (WIB {updated_at})")
     else:
-        # Normal 30-min cron: also look back 3 days to catch any late-finalized games safely
-        scan_dates = active_dates | {(now_wib - timedelta(days=d)).date() for d in (2, 3)}
         print(f"[INFO] Incremental scan: {len(scan_dates)} dates (WIB {updated_at})")
 
     events_by_id: dict[str, dict[str, Any]] = {}
+    if default_board:
+        for raw_event in default_board.get("events") or []:
+            parsed = parse_event(raw_event, favorites)
+            if parsed:
+                events_by_id[parsed["eventId"]] = parsed
+
     fetch_ok = 0
     sorted_dates = sorted(scan_dates)
 
@@ -582,22 +877,48 @@ def main() -> int:
                 if parsed:
                     events_by_id[parsed["eventId"]] = parsed
 
+    # Also check Play-In (5) and Playoffs (3) scoreboards so playoff games appear automatically
+    for stype in (5, 3):
+        p_board = fetch_json(SCOREBOARD_TYPE_URL.format(stype=stype))
+        if p_board:
+            for raw_event in p_board.get("events") or []:
+                parsed = parse_event(raw_event, favorites)
+                if parsed:
+                    events_by_id[parsed["eventId"]] = parsed
+
     if not events_by_id:
         print("[WARN] No events fetched from ESPN; preserving cached JSON files", file=sys.stderr)
         return 0 if SCHEDULE_PATH.exists() else 1
 
-    # 2. Build upcoming/LIVE schedule.json (up to MAX_WIDGET_GAMES = 10 for resizable widget)
-    live_or_pre = [g for g in events_by_id.values() if g["status"] in ("LIVE", "PRE")]
-    pool_games = live_or_pre if live_or_pre else list(events_by_id.values())
-    sorted_pool = sorted(pool_games, key=lambda g: sort_key_for_widget(g, now_epoch))
-    widget_games = sorted_pool[:MAX_WIDGET_GAMES]
+    # Merge cached future games if this was an incremental run
+    full_schedule_updated_at = updated_at if do_full_schedule else str(
+        (existing_schedule or {}).get("fullScheduleUpdatedAt") or updated_at
+    )
+    if not do_full_schedule and existing_schedule:
+        for cached_game in existing_schedule.get("games") or []:
+            eid = str(cached_game.get("eventId") or "").strip()
+            if eid and eid not in events_by_id:
+                epoch = int(cached_game.get("tipoffEpoch") or 0)
+                if epoch >= int((now_wib - timedelta(hours=6)).timestamp()):
+                    # Re-normalize favorite flags cleanly (no hardcoded defaults)
+                    fav_set = set(favorites)
+                    away_code = str((cached_game.get("away") or {}).get("code") or "").upper()
+                    home_code = str((cached_game.get("home") or {}).get("code") or "").upper()
+                    fav_teams = [c for c in (away_code, home_code) if c in fav_set]
+                    cached_game["isFavorite"] = len(fav_teams) > 0
+                    cached_game["favoriteTeams"] = fav_teams
+                    events_by_id[eid] = cached_game
 
-    # Fetch live/upcoming details for top widget games
-    detail_targets: dict[str, dict[str, Any]] = {}
-    for g in sorted_pool[:MAX_DETAIL_GAMES]:
-        detail_targets[g["eventId"]] = g
+    # Build ALL upcoming / LIVE games sorted strictly ascending by UTC tipoffEpoch
+    upcoming_games = sorted(
+        [g for g in events_by_id.values() if str(g.get("status") or "").upper() in ("LIVE", "PRE")],
+        key=sort_key_chronological,
+    )
 
+    # Fetch rich detail (teamStats, boxScore, playByPlay, odds) for top active/upcoming games
+    detail_targets = {g["eventId"]: g for g in upcoming_games[:MAX_DETAIL_GAMES]}
     if detail_targets:
+        print(f"[INFO] Refreshing detail/odds for {len(detail_targets)} active/upcoming games...")
         with ThreadPoolExecutor(max_workers=WORKERS) as pool:
             futs = [pool.submit(fetch_and_save_detail, g, updated_at) for g in detail_targets.values()]
             for fut in as_completed(futs):
@@ -607,9 +928,25 @@ def main() -> int:
                     events_by_id[eid]["statusText"] = detail["statusText"]
                     events_by_id[eid]["away"]["score"] = detail["away"]["score"]
                     events_by_id[eid]["home"]["score"] = detail["home"]["score"]
+                    events_by_id[eid]["hasOdds"] = detail.get("odds") is not None
 
-    # 3. Collect FINAL games for season_results.json and fetch missing boxScore details incrementally
-    final_events = [g for g in events_by_id.values() if g["status"] == "FINAL"]
+    # Re-filter upcoming after detail status updates (in case a game just became FINAL)
+    upcoming_games = sorted(
+        [g for g in events_by_id.values() if str(g.get("status") or "").upper() in ("LIVE", "PRE")],
+        key=sort_key_chronological,
+    )
+
+    # Separate Playoff / Play-In games (seasonType 3 or 5)
+    playoff_games = sorted(
+        [
+            g for g in events_by_id.values()
+            if int(g.get("seasonType") or 2) in (3, 5)
+        ],
+        key=sort_key_chronological,
+    )
+
+    # Collect FINAL games for season_results.json and fetch missing boxScore details incrementally
+    final_events = [g for g in events_by_id.values() if str(g.get("status") or "").upper() == "FINAL"]
     missing_final_details: list[dict[str, Any]] = []
 
     for g in final_events:
@@ -632,7 +969,7 @@ def main() -> int:
         to_fetch = missing_final_details
 
     if to_fetch:
-        print(f"[INFO] Fetching full detail/boxScore for {len(to_fetch)} FINAL games...")
+        print(f"[INFO] Fetching full detail/boxScore/odds for {len(to_fetch)} FINAL games...")
         fetched_count = 0
         with ThreadPoolExecutor(max_workers=WORKERS) as pool:
             futs = [pool.submit(fetch_and_save_detail, g, updated_at) for g in to_fetch]
@@ -646,19 +983,29 @@ def main() -> int:
                 fetched_count += 1
         print(f"[OK] Fetched {fetched_count} FINAL game details.")
 
-    # 4. Write schedule.json
-    clean_widget_games = [{k: v for k, v in g.items() if k != "tipoffEpoch"} for g in widget_games]
-    write_json(SCHEDULE_PATH, {
-        "updatedAt": updated_at,
-        "timezone": "Asia/Jakarta",
-        "favorites": favorites,
-        "stale": False,
-        "source": "espn-public-api",
-        "games": clean_widget_games,
-        "allGameIds": [g["eventId"] for g in clean_widget_games],
-    })
+    # Write schedule.json (compact for fast download, ALL upcoming games without truncation)
+    clean_upcoming = [compact_schedule_game(g) for g in upcoming_games]
+    clean_playoffs = [compact_schedule_game(g) for g in playoff_games]
+    write_json(
+        SCHEDULE_PATH,
+        {
+            "updatedAt": updated_at,
+            "fullScheduleUpdatedAt": full_schedule_updated_at,
+            "timezone": "Asia/Jakarta",
+            "season": SEASON_LABEL,
+            "favorites": favorites,
+            "stale": False,
+            "source": "espn-public-api",
+            "totalUpcoming": len(clean_upcoming),
+            "totalPlayoffs": len(clean_playoffs),
+            "games": clean_upcoming,
+            "playoffs": clean_playoffs,
+            "allGameIds": [g["eventId"] for g in clean_upcoming],
+        },
+        compact=True,
+    )
 
-    # 5. Write season_results.json (newest first) and monthly chunks history/YYYY-MM.json
+    # Write season_results.json (newest first) and monthly chunks history/YYYY-MM.json
     all_final = sorted(
         season_map.values(),
         key=lambda g: (-int(g.get("tipoffEpoch") or 0), g.get("eventId", "")),
@@ -699,7 +1046,7 @@ def main() -> int:
         )
 
     print(
-        f"[OK] Saved {len(clean_widget_games)} widget games, "
+        f"[OK] Saved {len(clean_upcoming)} upcoming games, {len(clean_playoffs)} playoff/play-in games, "
         f"{len(all_final)} FINAL season games across {len(months_sorted)} months "
         f"(scoreboards ok={fetch_ok}/{len(sorted_dates)})"
     )

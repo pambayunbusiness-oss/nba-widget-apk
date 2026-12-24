@@ -21,8 +21,8 @@ class NbaSyncWorker(
     override suspend fun doWork(): Result {
         val feed = NbaRepository.fetchSchedule(applicationContext)
         WidgetRenderer.updateAllWidgets(applicationContext, feed)
-        // Warm detail cache for upcoming/live widget games and refresh season results index
-        feed?.games?.forEach { game ->
+        // Warm detail cache only for nearest upcoming/live widget games and refresh season results index
+        feed?.games?.take(15)?.forEach { game ->
             NbaRepository.fetchGameDetail(applicationContext, game.eventId)
         }
         NbaRepository.fetchSeasonResults(applicationContext)
