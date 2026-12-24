@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-24T23:33:20+07:00",
+  "updatedAt": "2026-12-25T00:14:36+07:00",
   "timezone": "Asia/Jakarta",
   "favorites": [
     "OKC",
@@ -104,6 +104,227 @@
       "isFavorite": false,
       "favoriteTeams": [],
       "detailFile": "games/401909097.json"
+    },
+    {
+      "eventId": "401909099",
+      "away": {
+        "code": "PHI",
+        "name": "Philadelphia 76ers",
+        "shortName": "76ers",
+        "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/phi.png",
+        "score": "0",
+        "record": "19-11"
+      },
+      "home": {
+        "code": "LAL",
+        "name": "Los Angeles Lakers",
+        "shortName": "Lakers",
+        "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/lal.png",
+        "score": "0",
+        "record": "23-7"
+      },
+      "status": "PRE",
+      "statusText": "26 Des 05:00 WIB",
+      "tipoffIso": "2026-12-25T22:00Z",
+      "tipoffWib": "26 Des 05:00 WIB",
+      "tipoffTimeWib": "05:00 WIB",
+      "tipoffDateWib": "2026-12-26",
+      "clock": "0.0",
+      "period": 0,
+      "venue": "crypto.com Arena",
+      "isFavorite": false,
+      "favoriteTeams": [],
+      "detailFile": "games/401909099.json"
+    },
+    {
+      "eventId": "401909101",
+      "away": {
+        "code": "DEN",
+        "name": "Denver Nuggets",
+        "shortName": "Nuggets",
+        "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/den.png",
+        "score": "0",
+        "record": "16-12"
+      },
+      "home": {
+        "code": "GS",
+        "name": "Golden State Warriors",
+        "shortName": "Warriors",
+        "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/gs.png",
+        "score": "0",
+        "record": "15-15"
+      },
+      "status": "PRE",
+      "statusText": "26 Des 10:30 WIB",
+      "tipoffIso": "2026-12-26T03:30Z",
+      "tipoffWib": "26 Des 10:30 WIB",
+      "tipoffTimeWib": "10:30 WIB",
+      "tipoffDateWib": "2026-12-26",
+      "clock": "0.0",
+      "period": 0,
+      "venue": "Chase Center",
+      "isFavorite": false,
+      "favoriteTeams": [],
+      "detailFile": "games/401909101.json"
+    },
+    {
+      "eventId": "401910195",
+      "away": {
+        "code": "OKC",
+        "name": "Oklahoma City Thunder",
+        "shortName": "Thunder",
+        "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/okc.png",
+        "score": "0",
+        "record": "16-14"
+      },
+      "home": {
+        "code": "HOU",
+        "name": "Houston Rockets",
+        "shortName": "Rockets",
+        "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/hou.png",
+        "score": "0",
+        "record": "22-8"
+      },
+      "status": "PRE",
+      "statusText": "28 Des 03:30 WIB",
+      "tipoffIso": "2026-12-27T20:30Z",
+      "tipoffWib": "28 Des 03:30 WIB",
+      "tipoffTimeWib": "03:30 WIB",
+      "tipoffDateWib": "2026-12-28",
+      "clock": "0.0",
+      "period": 0,
+      "venue": "Toyota Center (Houston)",
+      "isFavorite": true,
+      "favoriteTeams": [
+        "OKC"
+      ],
+      "detailFile": "games/401910195.json"
+    },
+    {
+      "eventId": "401910208",
+      "away": {
+        "code": "CLE",
+        "name": "Cleveland Cavaliers",
+        "shortName": "Cavaliers",
+        "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/cle.png",
+        "score": "0",
+        "record": "14-17"
+      },
+      "home": {
+        "code": "BOS",
+        "name": "Boston Celtics",
+        "shortName": "Celtics",
+        "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/bos.png",
+        "score": "0",
+        "record": "22-8"
+      },
+      "status": "PRE",
+      "statusText": "29 Des 08:00 WIB",
+      "tipoffIso": "2026-12-29T01:00Z",
+      "tipoffWib": "29 Des 08:00 WIB",
+      "tipoffTimeWib": "08:00 WIB",
+      "tipoffDateWib": "2026-12-29",
+      "clock": "0.0",
+      "period": 0,
+      "venue": "TD Garden",
+      "isFavorite": true,
+      "favoriteTeams": [
+        "BOS"
+      ],
+      "detailFile": "games/401910208.json"
+    },
+    {
+      "eventId": "401910187",
+      "away": {
+        "code": "POR",
+        "name": "Portland Trail Blazers",
+        "shortName": "Trail Blazers",
+        "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/por.png",
+        "score": "0",
+        "record": "17-13"
+      },
+      "home": {
+        "code": "WSH",
+        "name": "Washington Wizards",
+        "shortName": "Wizards",
+        "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/wsh.png",
+        "score": "0",
+        "record": "11-20"
+      },
+      "status": "PRE",
+      "statusText": "27 Des 01:00 WIB",
+      "tipoffIso": "2026-12-26T18:00Z",
+      "tipoffWib": "27 Des 01:00 WIB",
+      "tipoffTimeWib": "01:00 WIB",
+      "tipoffDateWib": "2026-12-27",
+      "clock": "0.0",
+      "period": 0,
+      "venue": "Capital One Arena",
+      "isFavorite": false,
+      "favoriteTeams": [],
+      "detailFile": "games/401910187.json"
+    },
+    {
+      "eventId": "401910188",
+      "away": {
+        "code": "CHA",
+        "name": "Charlotte Hornets",
+        "shortName": "Hornets",
+        "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/cha.png",
+        "score": "0",
+        "record": "11-18"
+      },
+      "home": {
+        "code": "ATL",
+        "name": "Atlanta Hawks",
+        "shortName": "Hawks",
+        "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/atl.png",
+        "score": "0",
+        "record": "18-11"
+      },
+      "status": "PRE",
+      "statusText": "27 Des 03:30 WIB",
+      "tipoffIso": "2026-12-26T20:30Z",
+      "tipoffWib": "27 Des 03:30 WIB",
+      "tipoffTimeWib": "03:30 WIB",
+      "tipoffDateWib": "2026-12-27",
+      "clock": "0.0",
+      "period": 0,
+      "venue": "State Farm Arena",
+      "isFavorite": false,
+      "favoriteTeams": [],
+      "detailFile": "games/401910188.json"
+    },
+    {
+      "eventId": "401910189",
+      "away": {
+        "code": "IND",
+        "name": "Indiana Pacers",
+        "shortName": "Pacers",
+        "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/ind.png",
+        "score": "0",
+        "record": "13-17"
+      },
+      "home": {
+        "code": "UTAH",
+        "name": "Utah Jazz",
+        "shortName": "Jazz",
+        "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/utah.png",
+        "score": "0",
+        "record": "8-23"
+      },
+      "status": "PRE",
+      "statusText": "27 Des 05:00 WIB",
+      "tipoffIso": "2026-12-26T22:00Z",
+      "tipoffWib": "27 Des 05:00 WIB",
+      "tipoffTimeWib": "05:00 WIB",
+      "tipoffDateWib": "2026-12-27",
+      "clock": "0.0",
+      "period": 0,
+      "venue": "Delta Center",
+      "isFavorite": false,
+      "favoriteTeams": [],
+      "detailFile": "games/401910189.json"
     }
   ],
   "allGameIds": [
@@ -112,10 +333,10 @@
     "401909097",
     "401909099",
     "401909101",
+    "401910195",
+    "401910208",
     "401910187",
     "401910188",
-    "401910189",
-    "401910190",
-    "401910191"
+    "401910189"
   ]
 }

@@ -1,39 +1,50 @@
 #!/usr/bin/env python3
-"""Fetch NBA schedule, team stats, box scores, and play-by-play from ESPN public APIs.
+"""Fetch NBA schedule, 2026-27 completed season history, team stats, box scores, and play-by-play.
 
 Outputs:
-  - schedule.json (max 3 prioritized games for the homescreen widget)
-  - games/<eventId>.json (full match detail for active and nearest games)
+  - schedule.json (up to 10 prioritized LIVE/PRE games for the resizable widget)
+  - season_results.json (lightweight index of all FINAL games in the 2026-27 season, newest first)
+  - history/YYYY-MM.json (monthly chunks of completed games for lightweight inspection)
+  - games/<eventId>.json (full match detail: teamStats, boxScore, playByPlay)
 
-Uses safe fallback to existing cached JSON files if ESPN requests fail or are rate-limited.
-Pure Python 3 standard library (no extra pip dependencies required).
+Features:
+  - Incremental caching: skips re-fetching games/<eventId>.json that are already FINAL with boxScore.
+  - Safe fallback: never overwrites valid JSON caches with empty data on transient errors/429s.
+  - Pure Python 3 standard library (concurrent via ThreadPoolExecutor).
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import sys
 import time
 import urllib.error
 import urllib.request
-from datetime import datetime, timedelta, timezone
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 SCHEDULE_PATH = ROOT_DIR / "schedule.json"
+SEASON_RESULTS_PATH = ROOT_DIR / "season_results.json"
+HISTORY_DIR = ROOT_DIR / "history"
 GAMES_DIR = ROOT_DIR / "games"
 
 WIB = timezone(timedelta(hours=7))
 SCOREBOARD_URL = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates={date}"
 SUMMARY_URL = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event={event_id}"
 
-USER_AGENT = "NBA-Widget-Feed/1.0 (+https://github.com/pambayunbusiness-oss/nba-widget-apk)"
+USER_AGENT = "NBA-Widget-Feed/1.1 (+https://github.com/pambayunbusiness-oss/nba-widget-apk)"
 DEFAULT_FAVORITES = ["OKC", "BOS"]
-MAX_WIDGET_GAMES = int(os.getenv("MAX_WIDGET_GAMES", "3"))
-MAX_DETAIL_GAMES = int(os.getenv("MAX_DETAIL_GAMES", "10"))
+SEASON_LABEL = "2026-27"
+SEASON_START_STR = os.getenv("SEASON_START", "2026-10-20")
+MAX_WIDGET_GAMES = int(os.getenv("MAX_WIDGET_GAMES", "10"))
+MAX_DETAIL_GAMES = int(os.getenv("MAX_DETAIL_GAMES", "15"))
 MAX_PLAYS = int(os.getenv("MAX_PLAYS", "80"))
+WORKERS = int(os.getenv("FETCH_WORKERS", "8"))
 
 MONTHS_ID = {
     1: "Jan", 2: "Feb", 3: "Mar", 4: "Apr", 5: "Mei", 6: "Jun",
@@ -62,14 +73,15 @@ def fetch_json(url: str, retries: int = 3, timeout: int = 15) -> dict[str, Any] 
                 if resp.status == 200:
                     return json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
-            print(f"[WARN] HTTP {exc.code} for {url} (attempt {attempt}/{retries})", file=sys.stderr)
             if exc.code == 429 or 500 <= exc.code < 600:
                 time.sleep(min(2 ** attempt, 8))
                 continue
+            print(f"[WARN] HTTP {exc.code} for {url}", file=sys.stderr)
             return None
         except Exception as exc:  # noqa: BLE001
-            print(f"[WARN] Request failed for {url} (attempt {attempt}/{retries}): {exc}", file=sys.stderr)
-            time.sleep(min(2 ** attempt, 8))
+            if attempt == retries:
+                print(f"[WARN] Request failed for {url}: {exc}", file=sys.stderr)
+            time.sleep(min(1.5 ** attempt, 6))
     return None
 
 
@@ -85,12 +97,20 @@ def load_json_safe(path: Path) -> dict[str, Any] | None:
     return None
 
 
+def write_json(path: Path, payload: dict[str, Any], compact: bool = False) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if compact:
+        text = json.dumps(payload, separators=(",", ":"), ensure_ascii=False) + "\n"
+    else:
+        text = json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
+    path.write_text(text, encoding="utf-8")
+
+
 def parse_iso(iso_str: str | None) -> datetime | None:
     if not iso_str:
         return None
     try:
-        normalized = iso_str.replace("Z", "+00:00")
-        return datetime.fromisoformat(normalized).astimezone(WIB)
+        return datetime.fromisoformat(iso_str.replace("Z", "+00:00")).astimezone(WIB)
     except ValueError:
         return None
 
@@ -142,6 +162,11 @@ def parse_competitor(competitor: dict[str, Any]) -> dict[str, Any]:
 
 
 def parse_event(event: dict[str, Any], favorites: list[str]) -> dict[str, Any] | None:
+    # Include regular season (2), play-in (5), and playoffs (3); skip preseason (1)
+    season_type = (event.get("season") or {}).get("type")
+    if season_type == 1:
+        return None
+
     competitions = event.get("competitions") or []
     if not competitions:
         return None
@@ -212,11 +237,9 @@ def sort_key_for_widget(game: dict[str, Any], now_epoch: int) -> tuple[Any, ...]
     if status == "LIVE":
         return (0, 0 if is_fav else 1, epoch)
     if status == "PRE":
-        # Treat games within the next 48 hours as active window; boost favorites inside window
         hours_away = (epoch - now_epoch) / 3600.0 if epoch else 9999.0
         in_window = 0 if hours_away <= 48 else 1
         return (1, in_window, 0 if is_fav else 1, epoch)
-    # FINAL games come last, most recent first
     return (2, 0 if is_fav else 1, -epoch)
 
 
@@ -224,9 +247,7 @@ def pct_display(value: str | None) -> str:
     if value is None or value == "":
         return "-"
     s = str(value).strip()
-    if s.endswith("%"):
-        return s
-    return f"{s}%"
+    return s if s.endswith("%") else f"{s}%"
 
 
 def parse_team_stats(boxscore: dict[str, Any], away_code: str, home_code: str) -> dict[str, dict[str, str]]:
@@ -244,8 +265,7 @@ def parse_team_stats(boxscore: dict[str, Any], away_code: str, home_code: str) -
         "ftMadeAtt": "-",
     }
     result = {"away": dict(default_stats), "home": dict(default_stats)}
-    teams = boxscore.get("teams") or []
-    for team_entry in teams:
+    for team_entry in boxscore.get("teams") or []:
         side = str(team_entry.get("homeAway") or "").lower()
         abbr = str((team_entry.get("team") or {}).get("abbreviation") or "").upper()
         if side not in ("away", "home"):
@@ -353,7 +373,10 @@ def parse_play_by_play(summary: dict[str, Any]) -> list[dict[str, Any]]:
             continue
         period_obj = p.get("period") or {}
         period_num = int(period_obj.get("number") or 0)
-        period_label = f"Q{period_num}" if 1 <= period_num <= 4 else (f"OT{period_num - 4}" if period_num > 4 else str(period_obj.get("displayValue") or ""))
+        period_label = (
+            f"Q{period_num}" if 1 <= period_num <= 4
+            else (f"OT{period_num - 4}" if period_num > 4 else str(period_obj.get("displayValue") or ""))
+        )
         clock_val = str((p.get("clock") or {}).get("displayValue") or "")
         team_obj = p.get("team") or {}
         seq_raw = p.get("sequenceNumber")
@@ -382,7 +405,6 @@ def build_game_detail(base_game: dict[str, Any], summary: dict[str, Any], update
     home = dict(base_game["home"])
     boxscore = summary.get("boxscore") or {}
 
-    # Refresh latest scores/status from summary header if available
     header = summary.get("header") or {}
     h_comps = header.get("competitions") or []
     status = base_game["status"]
@@ -392,9 +414,7 @@ def build_game_detail(base_game: dict[str, Any], summary: dict[str, Any], update
         h_status = (hc.get("status") or {}).get("type") or {}
         if h_status.get("state"):
             status = normalize_status(h_status.get("state"))
-        if status == "LIVE" and h_status.get("shortDetail"):
-            status_text = str(h_status["shortDetail"])
-        elif status == "FINAL" and h_status.get("shortDetail"):
+        if status in ("LIVE", "FINAL") and h_status.get("shortDetail"):
             status_text = str(h_status["shortDetail"])
         for c in hc.get("competitors") or []:
             if c.get("homeAway") == "away" and c.get("score") is not None:
@@ -421,139 +441,268 @@ def build_game_detail(base_game: dict[str, Any], summary: dict[str, Any], update
     }
 
 
-def write_json(path: Path, payload: dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+def detail_has_boxscore(detail: dict[str, Any] | None) -> bool:
+    if not detail:
+        return False
+    box = detail.get("boxScore") or {}
+    return bool(box.get("away") or box.get("home"))
+
+
+def is_cached_final_complete(event_id: str) -> tuple[bool, bool]:
+    """Returns (exists_and_final, has_box_score)."""
+    path = GAMES_DIR / f"{event_id}.json"
+    cached = load_json_safe(path)
+    if not cached:
+        return False, False
+    if str(cached.get("status") or "").upper() != "FINAL":
+        return False, False
+    return True, detail_has_boxscore(cached)
+
+
+def build_season_entry(game: dict[str, Any], has_box_score: bool) -> dict[str, Any]:
+    return {
+        "eventId": game["eventId"],
+        "dateWib": game.get("tipoffDateWib", ""),
+        "timeWib": game.get("tipoffTimeWib", ""),
+        "tipoffWib": game.get("tipoffWib", ""),
+        "tipoffEpoch": int(game.get("tipoffEpoch") or 0),
+        "away": {
+            "code": game["away"]["code"],
+            "name": game["away"]["name"],
+            "shortName": game["away"]["shortName"],
+            "logo": game["away"]["logo"],
+            "score": game["away"]["score"],
+        },
+        "home": {
+            "code": game["home"]["code"],
+            "name": game["home"]["name"],
+            "shortName": game["home"]["shortName"],
+            "logo": game["home"]["logo"],
+            "score": game["home"]["score"],
+        },
+        "status": "FINAL",
+        "statusText": game.get("statusText", "Final"),
+        "venue": game.get("venue", ""),
+        "hasBoxScore": bool(has_box_score),
+        "detailFile": f"games/{game['eventId']}.json",
+    }
+
+
+def fetch_and_save_detail(game: dict[str, Any], updated_at: str) -> tuple[str, bool, dict[str, Any]]:
+    eid = game["eventId"]
+    detail_path = GAMES_DIR / f"{eid}.json"
+    summary = fetch_json(SUMMARY_URL.format(event_id=eid))
+    if summary:
+        detail = build_game_detail(game, summary, updated_at)
+        write_json(detail_path, detail, compact=True)
+        return eid, detail_has_boxscore(detail), detail
+
+    cached = load_json_safe(detail_path)
+    if cached:
+        return eid, detail_has_boxscore(cached), cached
+
+    fallback = build_game_detail(game, {}, updated_at)
+    write_json(detail_path, fallback, compact=True)
+    return eid, False, fallback
+
+
+def load_existing_season_map() -> dict[str, dict[str, Any]]:
+    existing = load_json_safe(SEASON_RESULTS_PATH)
+    result: dict[str, dict[str, Any]] = {}
+    if not existing:
+        return result
+    for g in existing.get("games") or []:
+        eid = str(g.get("eventId") or "").strip()
+        if eid:
+            result[eid] = g
+    return result
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Fetch NBA schedule & 2026-27 season results")
+    parser.add_argument(
+        "--backfill",
+        action="store_true",
+        help="Scan all dates from SEASON_START (2026-10-20) to today WIB to backfill FINAL games",
+    )
+    parser.add_argument(
+        "--max-backfill-details",
+        type=int,
+        default=int(os.getenv("MAX_BACKFILL_DETAILS", "80")),
+        help="Maximum number of missing FINAL game details to fetch in a single non-full run (0 = unlimited)",
+    )
+    return parser.parse_args()
 
 
 def main() -> int:
+    args = parse_args()
     now_wib = datetime.now(WIB)
     updated_at = now_wib.isoformat(timespec="seconds")
     now_epoch = int(now_wib.timestamp())
     favorites = get_favorites()
+    GAMES_DIR.mkdir(parents=True, exist_ok=True)
+    HISTORY_DIR.mkdir(parents=True, exist_ok=True)
 
-    # Fetch today + next 2 days in WIB. Include yesterday in case a late US game is still LIVE this WIB morning.
-    date_strings = [(now_wib + timedelta(days=offset)).strftime("%Y%m%d") for offset in (-1, 0, 1, 2)]
-    print(f"[INFO] Fetching NBA scoreboards (WIB {updated_at}) for dates: {date_strings}")
+    # 1. Load existing season history so incremental runs stay super fast
+    season_map = load_existing_season_map()
+    do_backfill = args.backfill or os.getenv("BACKFILL_SEASON", "0") == "1" or len(season_map) == 0
+
+    # Active scoreboard window: yesterday (late US games still live in WIB morning), today, +1, +2, +3 days
+    active_dates = {(now_wib + timedelta(days=offset)).date() for offset in (-1, 0, 1, 2, 3)}
+    if do_backfill:
+        start_date = date.fromisoformat(SEASON_START_STR)
+        end_date = now_wib.date()
+        cur = start_date
+        scan_dates = set(active_dates)
+        while cur <= end_date:
+            scan_dates.add(cur)
+            cur += timedelta(days=1)
+        print(f"[INFO] Full/backfill scan: {len(scan_dates)} dates ({start_date} -> {end_date} + upcoming)")
+    else:
+        # Normal 30-min cron: also look back 3 days to catch any late-finalized games safely
+        scan_dates = active_dates | {(now_wib - timedelta(days=d)).date() for d in (2, 3)}
+        print(f"[INFO] Incremental scan: {len(scan_dates)} dates (WIB {updated_at})")
 
     events_by_id: dict[str, dict[str, Any]] = {}
     fetch_ok = 0
+    sorted_dates = sorted(scan_dates)
 
-    for d_str in date_strings:
-        data = fetch_json(SCOREBOARD_URL.format(date=d_str))
-        if not data:
-            continue
-        fetch_ok += 1
-        for raw_event in data.get("events") or []:
-            parsed = parse_event(raw_event, favorites)
-            if parsed:
-                events_by_id[parsed["eventId"]] = parsed
-        time.sleep(0.2)
+    def fetch_day(d: date) -> tuple[date, dict[str, Any] | None]:
+        return d, fetch_json(SCOREBOARD_URL.format(date=d.strftime("%Y%m%d")))
 
-    existing_schedule = load_json_safe(SCHEDULE_PATH)
+    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        futures = [pool.submit(fetch_day, d) for d in sorted_dates]
+        for fut in as_completed(futures):
+            _, data = fut.result()
+            if not data:
+                continue
+            fetch_ok += 1
+            for raw_event in data.get("events") or []:
+                parsed = parse_event(raw_event, favorites)
+                if parsed:
+                    events_by_id[parsed["eventId"]] = parsed
 
     if not events_by_id:
-        print("[WARN] No events fetched from ESPN scoreboards; preserving cached schedule.json", file=sys.stderr)
-        if existing_schedule:
-            return 0
-        # Write a minimal safe placeholder only if nothing exists yet
-        write_json(SCHEDULE_PATH, {
-            "updatedAt": updated_at,
-            "timezone": "Asia/Jakarta",
-            "favorites": favorites,
-            "stale": True,
-            "games": [],
-            "allGameIds": [],
-        })
-        return 1
+        print("[WARN] No events fetched from ESPN; preserving cached JSON files", file=sys.stderr)
+        return 0 if SCHEDULE_PATH.exists() else 1
 
-    # Filter out old FINISHED games from yesterday unless there are no LIVE/PRE games
+    # 2. Build upcoming/LIVE schedule.json (up to MAX_WIDGET_GAMES = 10 for resizable widget)
     live_or_pre = [g for g in events_by_id.values() if g["status"] in ("LIVE", "PRE")]
-    pool = live_or_pre if live_or_pre else list(events_by_id.values())
-
-    sorted_pool = sorted(pool, key=lambda g: sort_key_for_widget(g, now_epoch))
+    pool_games = live_or_pre if live_or_pre else list(events_by_id.values())
+    sorted_pool = sorted(pool_games, key=lambda g: sort_key_for_widget(g, now_epoch))
     widget_games = sorted_pool[:MAX_WIDGET_GAMES]
 
-    # Detail candidates: top widget games + any extra LIVE/favorite games + recent finals as rich examples
-    detail_candidates: list[dict[str, Any]] = []
-    seen_ids: set[str] = set()
-    for g in sorted_pool:
-        if len(detail_candidates) >= MAX_DETAIL_GAMES:
-            break
-        if g["eventId"] not in seen_ids:
-            detail_candidates.append(g)
-            seen_ids.add(g["eventId"])
+    # Fetch live/upcoming details for top widget games
+    detail_targets: dict[str, dict[str, Any]] = {}
+    for g in sorted_pool[:MAX_DETAIL_GAMES]:
+        detail_targets[g["eventId"]] = g
 
-    if len(detail_candidates) < MAX_DETAIL_GAMES:
-        finals = sorted(
-            [g for g in events_by_id.values() if g["status"] == "FINAL"],
-            key=lambda g: -int(g.get("tipoffEpoch") or 0),
-        )
-        for g in finals:
-            if len(detail_candidates) >= MAX_DETAIL_GAMES:
-                break
-            if g["eventId"] not in seen_ids:
-                detail_candidates.append(g)
-                seen_ids.add(g["eventId"])
+    if detail_targets:
+        with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+            futs = [pool.submit(fetch_and_save_detail, g, updated_at) for g in detail_targets.values()]
+            for fut in as_completed(futs):
+                eid, _, detail = fut.result()
+                if eid in events_by_id:
+                    events_by_id[eid]["status"] = detail["status"]
+                    events_by_id[eid]["statusText"] = detail["statusText"]
+                    events_by_id[eid]["away"]["score"] = detail["away"]["score"]
+                    events_by_id[eid]["home"]["score"] = detail["home"]["score"]
 
-    GAMES_DIR.mkdir(parents=True, exist_ok=True)
-    saved_ids: list[str] = []
+    # 3. Collect FINAL games for season_results.json and fetch missing boxScore details incrementally
+    final_events = [g for g in events_by_id.values() if g["status"] == "FINAL"]
+    missing_final_details: list[dict[str, Any]] = []
 
-    for g in detail_candidates:
+    for g in final_events:
         eid = g["eventId"]
-        detail_path = GAMES_DIR / f"{eid}.json"
-        summary = fetch_json(SUMMARY_URL.format(event_id=eid))
-        if summary:
-            detail = build_game_detail(g, summary, updated_at)
-            write_json(detail_path, detail)
-            # Keep widget scores/status aligned with latest summary if available
-            g["status"] = detail["status"]
-            g["statusText"] = detail["statusText"]
-            g["away"]["score"] = detail["away"]["score"]
-            g["home"]["score"] = detail["home"]["score"]
-            saved_ids.append(eid)
+        is_final_cached, has_box = is_cached_final_complete(eid)
+        if is_final_cached and has_box:
+            season_map[eid] = build_season_entry(g, True)
         else:
-            cached = load_json_safe(detail_path)
-            if cached:
-                print(f"[WARN] Using cached detail for event {eid}", file=sys.stderr)
-                saved_ids.append(eid)
-            else:
-                # Fallback stub built from scoreboard event so app never hits 404
-                write_json(detail_path, build_game_detail(g, {}, updated_at))
-                saved_ids.append(eid)
-        time.sleep(0.15)
+            missing_final_details.append(g)
 
-    # Remove internal sort key before writing schedule.json
-    clean_widget_games = []
-    for g in widget_games:
-        item = {k: v for k, v in g.items() if k != "tipoffEpoch"}
-        clean_widget_games.append(item)
+    max_fetch = 0 if do_backfill else args.max_backfill_details
+    if max_fetch > 0 and len(missing_final_details) > max_fetch:
+        missing_final_details.sort(key=lambda g: -int(g.get("tipoffEpoch") or 0))
+        to_fetch = missing_final_details[:max_fetch]
+        remaining = missing_final_details[max_fetch:]
+        for g in remaining:
+            if g["eventId"] not in season_map:
+                season_map[g["eventId"]] = build_season_entry(g, False)
+    else:
+        to_fetch = missing_final_details
 
-    schedule_payload = {
+    if to_fetch:
+        print(f"[INFO] Fetching full detail/boxScore for {len(to_fetch)} FINAL games...")
+        fetched_count = 0
+        with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+            futs = [pool.submit(fetch_and_save_detail, g, updated_at) for g in to_fetch]
+            for fut in as_completed(futs):
+                eid, has_box, detail = fut.result()
+                base = events_by_id[eid]
+                base["away"]["score"] = detail["away"]["score"]
+                base["home"]["score"] = detail["home"]["score"]
+                base["statusText"] = detail["statusText"]
+                season_map[eid] = build_season_entry(base, has_box)
+                fetched_count += 1
+        print(f"[OK] Fetched {fetched_count} FINAL game details.")
+
+    # 4. Write schedule.json
+    clean_widget_games = [{k: v for k, v in g.items() if k != "tipoffEpoch"} for g in widget_games]
+    write_json(SCHEDULE_PATH, {
         "updatedAt": updated_at,
         "timezone": "Asia/Jakarta",
         "favorites": favorites,
         "stale": False,
         "source": "espn-public-api",
         "games": clean_widget_games,
-        "allGameIds": saved_ids,
-    }
-    write_json(SCHEDULE_PATH, schedule_payload)
+        "allGameIds": [g["eventId"] for g in clean_widget_games],
+    })
 
-    # Prune old detail files not in saved_ids (keep max 20 most recent files)
-    keep_set = set(saved_ids) | {g["eventId"] for g in widget_games}
-    extra_files = sorted(
-        [p for p in GAMES_DIR.glob("*.json") if p.stem not in keep_set],
-        key=lambda p: p.stat().st_mtime,
-        reverse=True,
+    # 5. Write season_results.json (newest first) and monthly chunks history/YYYY-MM.json
+    all_final = sorted(
+        season_map.values(),
+        key=lambda g: (-int(g.get("tipoffEpoch") or 0), g.get("eventId", "")),
     )
-    for stale_path in extra_files[10:]:
-        try:
-            stale_path.unlink()
-        except OSError:
-            pass
+    by_month: dict[str, list[dict[str, Any]]] = {}
+    for entry in all_final:
+        month_key = str(entry.get("dateWib") or "")[:7]
+        if len(month_key) == 7:
+            by_month.setdefault(month_key, []).append(entry)
 
-    print(f"[OK] Saved {len(clean_widget_games)} widget games and {len(saved_ids)} detail files (fetch_ok={fetch_ok}/4)")
+    months_sorted = sorted(by_month.keys(), reverse=True)
+    write_json(
+        SEASON_RESULTS_PATH,
+        {
+            "season": SEASON_LABEL,
+            "seasonStart": SEASON_START_STR,
+            "updatedAt": updated_at,
+            "timezone": "Asia/Jakarta",
+            "totalGames": len(all_final),
+            "months": months_sorted,
+            "games": all_final,
+        },
+        compact=True,
+    )
+
+    for m_key, m_games in by_month.items():
+        write_json(
+            HISTORY_DIR / f"{m_key}.json",
+            {
+                "season": SEASON_LABEL,
+                "month": m_key,
+                "updatedAt": updated_at,
+                "timezone": "Asia/Jakarta",
+                "totalGames": len(m_games),
+                "games": m_games,
+            },
+            compact=True,
+        )
+
+    print(
+        f"[OK] Saved {len(clean_widget_games)} widget games, "
+        f"{len(all_final)} FINAL season games across {len(months_sorted)} months "
+        f"(scoreboards ok={fetch_ok}/{len(sorted_dates)})"
+    )
     return 0
 
 

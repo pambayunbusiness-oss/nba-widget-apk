@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 
 class NbaWidgetProvider : AppWidgetProvider() {
 
@@ -21,6 +22,16 @@ class NbaWidgetProvider : AppWidgetProvider() {
         super.onUpdate(context, appWidgetManager, appWidgetIds)
         WidgetRenderer.updateAllWidgets(context)
         NbaSyncWorker.enqueueImmediate(context)
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        WidgetRenderer.updateAllWidgets(context)
     }
 
     override fun onReceive(context: Context, intent: Intent) {

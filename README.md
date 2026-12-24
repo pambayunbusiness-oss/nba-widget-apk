@@ -1,55 +1,29 @@
 # NBA Widget APK (Native Android)
 
-Widget homescreen NBA native (Kotlin + XML / Jetpack) dengan feed data otomatis berbasis GitHub Actions dari endpoint publik ESPN (zona waktu **Asia/Jakarta / WIB**).
+Widget homescreen NBA native (Kotlin + XML / Jetpack) dengan feed data otomatis berbasis GitHub Actions dari endpoint publik ESPN (zona waktu **Asia/Jakarta / WIB**) serta arsip lengkap hasil pertandingan musim **2026-27**.
 
 ## Fitur Utama
 
-1. **Data Feed Otomatis (`.github/workflows/update-nba.yml`)**
-   - Berjalan otomatis setiap **30 menit** dan dapat dipicu manual (`workflow_dispatch`).
-   - Mengambil jadwal harian hari ini & 1–2 hari ke depan (WIB) serta summary/boxscore/play-by-play per `eventId`.
+1. **Data Feed Otomatis & Riwayat Musim 2026-27 (`.github/workflows/update-nba.yml`)**
+   - Berjalan otomatis setiap **30 menit** dan dapat dipicu manual (`workflow_dispatch` dengan opsi `backfill`).
    - Menyimpan:
-     - `schedule.json`: maksimal 3 pertandingan teratas untuk widget (kode tim AWAY/HOME, URL logo, status LIVE/skor, waktu tip-off WIB, penanda tim favorit).
-     - `games/<eventId>.json`: detail lengkap (`teamStats`, `boxScore` pemain AWAY & HOME, `playByPlay` urutan terbaru).
-   - Dilengkapi retry/backoff dan cache/fallback aman agar file tidak pernah kosong jika request gagal atau terkena rate-limit.
+     - `schedule.json`: hingga 10 pertandingan LIVE/mendatang teratas untuk widget yang bisa diatur jumlah barisnya.
+     - `season_results.json`: indeks ringan seluruh pertandingan berstatus **FINAL** musim 2026-27 (diurutkan terbaru di atas, lengkap dengan `eventId`, tanggal & jam WIB, skor akhir, dan `hasBoxScore`).
+     - `history/YYYY-MM.json`: pecahan bulanan arsip pertandingan selesai agar ringan dan cepat.
+     - `games/<eventId>.json`: detail lengkap (`teamStats`, `boxScore` pemain AWAY & HOME, `playByPlay` urutan terbaru) yang di-cache secara inkremental.
 
-2. **Widget Homescreen 4x2 (`NbaWidgetProvider` + `widget_nba.xml`)**
-   - Sudut membulat, gradien gelap-ungu, latar luar transparan.
-   - Header **NBA** + jam **WIB** live (`TextClock`) + tombol **refresh**.
-   - Maksimal 3 baris pertandingan berbentuk pil dengan logo tim (dari cache lokal / fallback drawable bola basket).
-   - Sorotan **hijau terang + bintang** untuk tim favorit (default: `OKC` dan `BOS`, tersimpan di `SharedPreferences` dan dapat diubah lewat aplikasi).
-   - Sinkronisasi berkala dengan **WorkManager** (`NbaSyncWorker`).
+2. **Widget Homescreen Resizable (`NbaWidgetProvider` + `NbaWidgetListService`)**
+   - Menggunakan **`RemoteViewsService` + `ListView`** yang aman di-resize & di-scroll pada launcher Infinix (XOS) maupun Android lain.
+   - Sudut membulat, gradien gelap-ungu, latar luar transparan, header `NBA` + jam `WIB` live + badge jumlah laga + tombol `refresh`.
+   - Jumlah baris pertandingan bisa diatur (**3, 5, 7, atau 10 laga**) lewat tab **Jadwal** di dalam APK (`SharedPreferences`).
+   - Tetap menampilkan pertandingan berikutnya (LIVE/PRE) dengan sorotan hijau terang + bintang untuk tim favorit (default: `OKC`, `BOS`).
 
-3. **Layar Detail Pertandingan (`MatchDetailActivity`)**
-   - Tap baris pertandingan di widget atau aplikasi untuk membuka 3 tab:
-     - **Team Stats**: perbandingan statistik kedua tim (`Rebounds`, `Assists`, `Steals`, `Blocks`, `Turnovers`, `FG%`, `3P%`, `FT%`).
-     - **Box Score**: tabel statistik pemain AWAY & HOME (`MIN`, `PTS`, `REB`, `AST`, `STL`, `BLK`, `FG`).
-     - **Play-by-Play**: daftar kejadian terbaru beserta kuarter/waktu dan skor berjalan.
-   - Cache JSON & logo disimpan di penyimpanan lokal aplikasi agar tetap bisa dibuka saat offline atau koneksi lambat.
+3. **Tab "Jadwal" & "Selesai (26/27)" di Dalam APK (`MainActivity`)**
+   - **Jadwal**: atur tim favorit, pilih jumlah baris widget (`3 / 5 / 7 / 10`), dan lihat daftar laga berikutnya.
+   - **Selesai (26/27)**: cari nama/kode tim (`OKC`, `BOS`, `LAL`, `NY`, `SA`, dll.), filter chip tim favorit, dan filter tanggal WIB (`Dari` / `Sampai` / `Reset`).
+   - Tap laga selesai langsung membuka **`MatchDetailActivity`** ke tab **Box Score** pemain (dengan fallback fetch ke raw GitHub `games/<eventId>.json` bila cache lokal belum ada).
+   - Dilengkapi safe-area / display cutout inset padding (`EdgeToEdgeHelper`) untuk layar ber-notch/punch-hole.
 
 4. **Build APK Otomatis (`.github/workflows/build-apk.yml`)**
-   - Berjalan lewat `workflow_dispatch` atau saat `release` diterbitkan.
+   - Terpicu lewat `workflow_dispatch` atau `release` (`published`).
    - Mengompilasi `./gradlew assembleDebug` dan mengunggah hasilnya sebagai artifact bernama **`nba-widget-apk`**.
-
-## Struktur Proyek
-
-```text
-.
-├── .github/workflows/
-│   ├── update-nba.yml      # Cron 30 menit update JSON feed
-│   └── build-apk.yml       # Build debug APK -> artifact nba-widget-apk
-├── scripts/
-│   └── fetch_nba.py        # Script fetcher ESPN (Python stdlib)
-├── schedule.json           # Feed ringkasan max 3 laga untuk widget
-├── games/<eventId>.json    # Feed detail per laga
-├── gradlew / gradle/       # Gradle wrapper lengkap
-└── app/                    # Proyek Android native (Kotlin + XML)
-```
-
-## Cara Build Lokal
-
-```bash
-chmod +x ./gradlew
-./gradlew assembleDebug
-```
-
-APK debug akan tersedia di `app/build/outputs/apk/debug/app-debug.apk`.

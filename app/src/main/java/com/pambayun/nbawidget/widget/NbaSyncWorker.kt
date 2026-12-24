@@ -21,10 +21,11 @@ class NbaSyncWorker(
     override suspend fun doWork(): Result {
         val feed = NbaRepository.fetchSchedule(applicationContext)
         WidgetRenderer.updateAllWidgets(applicationContext, feed)
-        // Warm detail cache for top games so tapping works smoothly offline
+        // Warm detail cache for upcoming/live widget games and refresh season results index
         feed?.games?.forEach { game ->
             NbaRepository.fetchGameDetail(applicationContext, game.eventId)
         }
+        NbaRepository.fetchSeasonResults(applicationContext)
         return if (feed != null) Result.success() else Result.retry()
     }
 

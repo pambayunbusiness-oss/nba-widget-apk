@@ -37,7 +37,47 @@ object NbaJsonParser {
             updatedAt = updatedAt,
             timezone = timezone,
             favorites = favorites,
-            games = games.take(3),
+            games = games.take(10),
+            fromCache = fromCache
+        )
+    }
+
+    fun parseSeasonResults(jsonText: String, fromCache: Boolean): SeasonResultsFeed {
+        val root = JSONObject(jsonText)
+        val season = root.optString("season", "2026-27")
+        val seasonStart = root.optString("seasonStart", "2026-10-20")
+        val updatedAt = root.optString("updatedAt", "")
+        val months = parseStringList(root.optJSONArray("months"))
+        val gamesArray = root.optJSONArray("games") ?: JSONArray()
+        val games = mutableListOf<SeasonGameSummary>()
+        for (i in 0 until gamesArray.length()) {
+            val g = gamesArray.optJSONObject(i) ?: continue
+            val eventId = g.optString("eventId", "")
+            if (eventId.isEmpty()) continue
+            games.add(
+                SeasonGameSummary(
+                    eventId = eventId,
+                    dateWib = g.optString("dateWib", ""),
+                    timeWib = g.optString("timeWib", ""),
+                    tipoffWib = g.optString("tipoffWib", ""),
+                    tipoffEpoch = g.optLong("tipoffEpoch", 0L),
+                    away = parseTeam(g.optJSONObject("away")),
+                    home = parseTeam(g.optJSONObject("home")),
+                    status = g.optString("status", "FINAL"),
+                    statusText = g.optString("statusText", "Final"),
+                    venue = g.optString("venue", ""),
+                    hasBoxScore = g.optBoolean("hasBoxScore", false),
+                    detailFile = g.optString("detailFile", "games/$eventId.json")
+                )
+            )
+        }
+        return SeasonResultsFeed(
+            season = season,
+            seasonStart = seasonStart,
+            updatedAt = updatedAt,
+            totalGames = root.optInt("totalGames", games.size),
+            months = months,
+            games = games,
             fromCache = fromCache
         )
     }

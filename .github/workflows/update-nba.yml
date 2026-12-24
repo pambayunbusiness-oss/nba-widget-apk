@@ -4,6 +4,15 @@ on:
   schedule:
     - cron: "*/30 * * * *"
   workflow_dispatch:
+    inputs:
+      backfill:
+        description: "Scan ulang seluruh musim 2026-27 untuk backfill laga FINAL yang hilang"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
 
 permissions:
   contents: write
@@ -15,7 +24,7 @@ concurrency:
 jobs:
   update-feed:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -25,17 +34,20 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Fetch ESPN NBA schedule and match details
+      - name: Fetch ESPN NBA schedule and 2026-27 season results
         env:
           TZ: Asia/Jakarta
           FAVORITE_TEAMS: "OKC,BOS"
+          SEASON_START: "2026-10-20"
+          MAX_WIDGET_GAMES: "10"
+          BACKFILL_SEASON: ${{ github.event.inputs.backfill == 'true' && '1' || '0' }}
         run: python3 scripts/fetch_nba.py
 
       - name: Commit and push updated JSON feed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add schedule.json games/
+          git add schedule.json season_results.json history/ games/
           if git diff --cached --quiet; then
             echo "No NBA feed changes to commit."
           else

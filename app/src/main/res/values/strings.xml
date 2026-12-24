@@ -1,18 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">NBA Widget</string>
-    <string name="widget_name">NBA Live Widget (4x2)</string>
-    <string name="widget_description">Jadwal, skor live WIB, dan statistik detail NBA dengan sorotan tim favorit.</string>
+    <string name="widget_name">NBA Live Widget (Resizable)</string>
+    <string name="widget_description">Jadwal, skor live WIB, dan statistik detail NBA dengan jumlah baris (3/5/7/10) dan sorotan tim favorit.</string>
     <string name="nba_label">NBA</string>
     <string name="refresh">Segarkan</string>
     <string name="favorites_title">Tim Favorit</string>
     <string name="favorites_hint">Kode tim dipisah koma (mis: OKC,BOS,LAL)</string>
     <string name="save_favorites">Simpan</string>
-    <string name="sync_now">Refresh Feed</string>
-    <string name="widget_tip">Tekan lama homescreen → Widget → NBA Live Widget (4x2)</string>
+    <string name="widget_rows_title">Jumlah Baris Widget</string>
+    <string name="widget_tip">Tekan lama homescreen → Widget → NBA Live Widget (bisa ditarik/resize di XOS/Android)</string>
+    <string name="tab_schedule">Jadwal</string>
+    <string name="tab_history">Selesai (26/27)</string>
     <string name="tab_team_stats">Team Stats</string>
     <string name="tab_box_score">Box Score</string>
     <string name="tab_play_by_play">Play-by-Play</string>
+    <string name="search_team_hint">Cari tim (mis: OKC, BOS, LAL, NY, SA, Celtics)</string>
+    <string name="date_from">Dari</string>
+    <string name="date_to">Sampai</string>
+    <string name="reset_filter">Reset</string>
     <string name="offline_cache_notice">Menampilkan data cache offline</string>
     <string name="empty_stats">Statistik belum tersedia (laga belum dimulai).</string>
     <string name="empty_boxscore">Box score pemain belum tersedia.</string>

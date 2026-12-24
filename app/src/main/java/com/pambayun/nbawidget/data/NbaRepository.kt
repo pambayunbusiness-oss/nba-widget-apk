@@ -13,7 +13,7 @@ import java.net.URL
 
 object NbaRepository {
     private const val CONNECT_TIMEOUT_MS = 8000
-    private const val READ_TIMEOUT_MS = 10000
+    private const val READ_TIMEOUT_MS = 12000
     private const val LOGO_TARGET_PX = 72
 
     private fun cacheDir(context: Context): File =
@@ -28,6 +28,9 @@ object NbaRepository {
     private fun scheduleFile(context: Context): File =
         File(cacheDir(context), "schedule.json")
 
+    private fun seasonResultsFile(context: Context): File =
+        File(cacheDir(context), "season_results.json")
+
     private fun gameDetailFile(context: Context, eventId: String): File =
         File(gamesCacheDir(context), "$eventId.json")
 
@@ -36,6 +39,14 @@ object NbaRepository {
         if (!file.exists()) return null
         return runCatching {
             NbaJsonParser.parseSchedule(file.readText(Charsets.UTF_8), fromCache = true)
+        }.getOrNull()
+    }
+
+    fun loadCachedSeasonResults(context: Context): SeasonResultsFeed? {
+        val file = seasonResultsFile(context)
+        if (!file.exists()) return null
+        return runCatching {
+            NbaJsonParser.parseSeasonResults(file.readText(Charsets.UTF_8), fromCache = true)
         }.getOrNull()
     }
 
@@ -54,7 +65,7 @@ object NbaRepository {
             val parsed = runCatching { NbaJsonParser.parseSchedule(body, fromCache = false) }.getOrNull()
             if (parsed != null) {
                 runCatching { scheduleFile(context).writeText(body, Charsets.UTF_8) }
-                // Pre-cache logos for the widget rows so RemoteViews renders offline smoothly
+                // Pre-cache logos for all widget candidate games (up to 10)
                 parsed.games.forEach { game ->
                     downloadAndCacheLogo(context, game.away.code, game.away.logo)
                     downloadAndCacheLogo(context, game.home.code, game.home.logo)
@@ -63,6 +74,19 @@ object NbaRepository {
             }
         }
         loadCachedSchedule(context)
+    }
+
+    suspend fun fetchSeasonResults(context: Context): SeasonResultsFeed? = withContext(Dispatchers.IO) {
+        val url = "${BuildConfig.FEED_BASE_URL}season_results.json?t=${System.currentTimeMillis()}"
+        val body = httpGetText(url)
+        if (!body.isNullOrBlank()) {
+            val parsed = runCatching { NbaJsonParser.parseSeasonResults(body, fromCache = false) }.getOrNull()
+            if (parsed != null) {
+                runCatching { seasonResultsFile(context).writeText(body, Charsets.UTF_8) }
+                return@withContext parsed
+            }
+        }
+        loadCachedSeasonResults(context)
     }
 
     suspend fun fetchGameDetail(context: Context, eventId: String): GameDetail? = withContext(Dispatchers.IO) {
@@ -132,7 +156,7 @@ object NbaRepository {
                 connectTimeout = CONNECT_TIMEOUT_MS
                 readTimeout = READ_TIMEOUT_MS
                 useCaches = false
-                setRequestProperty("User-Agent", "NBA-Widget-Android/1.0")
+                setRequestProperty("User-Agent", "NBA-Widget-Android/1.1")
             }
             if (conn.responseCode == HttpURLConnection.HTTP_OK) {
                 conn.inputStream.use { it.readBytes() }

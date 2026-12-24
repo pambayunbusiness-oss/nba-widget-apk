@@ -16,7 +16,7 @@
         android:paddingEnd="10dp"
         android:paddingBottom="8dp">
 
-        <!-- Header: NBA + live WIB clock + refresh button -->
+        <!-- Header: NBA + live WIB clock + row count badge + refresh button -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="24dp"
@@ -44,7 +44,7 @@
                 android:id="@+id/widget_status_dot"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
+                android:layout_marginStart="5dp"
                 android:text="•"
                 android:textColor="@color/accent_favorite_green"
                 android:textSize="12sp" />
@@ -63,6 +63,21 @@
                 android:textSize="11sp"
                 android:timeZone="Asia/Jakarta" />
 
+            <TextView
+                android:id="@+id/widget_row_badge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/widget_badge_pre"
+                android:paddingStart="6dp"
+                android:paddingTop="1dp"
+                android:paddingEnd="6dp"
+                android:paddingBottom="1dp"
+                android:text="3 laga"
+                android:textColor="@color/text_secondary"
+                android:textSize="9sp"
+                android:textStyle="bold" />
+
             <ImageButton
                 android:id="@+id/widget_btn_refresh"
                 android:layout_width="24dp"
@@ -74,337 +89,27 @@
                 android:src="@drawable/ic_refresh" />
         </LinearLayout>
 
-        <!-- Empty / loading message -->
+        <!-- Resizable scrollable ListView supporting 3, 5, 7, or 10 games cleanly on XOS/Android -->
+        <ListView
+            android:id="@+id/widget_list"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="5dp"
+            android:layout_weight="1"
+            android:divider="@android:color/transparent"
+            android:dividerHeight="4dp"
+            android:scrollbars="none" />
+
+        <!-- Empty / loading view -->
         <TextView
             android:id="@+id/widget_empty"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
             android:gravity="center"
-            android:text="Memuat jadwal NBA..."
+            android:text="Tap refresh untuk memuat jadwal NBA"
             android:textColor="@color/text_secondary"
             android:textSize="12sp"
             android:visibility="gone" />
-
-        <!-- Row 1 -->
-        <LinearLayout
-            android:id="@+id/widget_row_1"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_marginTop="5dp"
-            android:layout_weight="1"
-            android:background="@drawable/widget_pill_normal"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp">
-
-            <ImageView
-                android:id="@+id/row1_fav_star"
-                android:layout_width="12dp"
-                android:layout_height="12dp"
-                android:layout_marginEnd="4dp"
-                android:contentDescription="Favorit"
-                android:src="@drawable/ic_star_favorite"
-                android:visibility="gone" />
-
-            <ImageView
-                android:id="@+id/row1_away_logo"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
-                android:contentDescription="Away Logo"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_nba_logo_fallback" />
-
-            <TextView
-                android:id="@+id/row1_away_code"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="5dp"
-                android:text="MIA"
-                android:textColor="@color/text_primary"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/row1_away_score"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="5dp"
-                android:text="0"
-                android:textColor="@color/text_primary"
-                android:textSize="13sp"
-                android:textStyle="bold"
-                android:visibility="gone" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:id="@+id/row1_status_badge"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/widget_badge_pre"
-                    android:ellipsize="end"
-                    android:paddingStart="6dp"
-                    android:paddingTop="2dp"
-                    android:paddingEnd="6dp"
-                    android:paddingBottom="2dp"
-                    android:singleLine="true"
-                    android:text="02:30 WIB"
-                    android:textColor="@color/text_primary"
-                    android:textSize="10sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <TextView
-                android:id="@+id/row1_home_score"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="5dp"
-                android:text="0"
-                android:textColor="@color/text_primary"
-                android:textSize="13sp"
-                android:textStyle="bold"
-                android:visibility="gone" />
-
-            <TextView
-                android:id="@+id/row1_home_code"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="5dp"
-                android:text="BOS"
-                android:textColor="@color/text_primary"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-
-            <ImageView
-                android:id="@+id/row1_home_logo"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
-                android:contentDescription="Home Logo"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_nba_logo_fallback" />
-        </LinearLayout>
-
-        <!-- Row 2 -->
-        <LinearLayout
-            android:id="@+id/widget_row_2"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_marginTop="4dp"
-            android:layout_weight="1"
-            android:background="@drawable/widget_pill_normal"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp">
-
-            <ImageView
-                android:id="@+id/row2_fav_star"
-                android:layout_width="12dp"
-                android:layout_height="12dp"
-                android:layout_marginEnd="4dp"
-                android:contentDescription="Favorit"
-                android:src="@drawable/ic_star_favorite"
-                android:visibility="gone" />
-
-            <ImageView
-                android:id="@+id/row2_away_logo"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
-                android:contentDescription="Away Logo"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_nba_logo_fallback" />
-
-            <TextView
-                android:id="@+id/row2_away_code"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="5dp"
-                android:text="OKC"
-                android:textColor="@color/text_primary"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/row2_away_score"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="5dp"
-                android:text="0"
-                android:textColor="@color/text_primary"
-                android:textSize="13sp"
-                android:textStyle="bold"
-                android:visibility="gone" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:id="@+id/row2_status_badge"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/widget_badge_pre"
-                    android:ellipsize="end"
-                    android:paddingStart="6dp"
-                    android:paddingTop="2dp"
-                    android:paddingEnd="6dp"
-                    android:paddingBottom="2dp"
-                    android:singleLine="true"
-                    android:text="08:00 WIB"
-                    android:textColor="@color/text_primary"
-                    android:textSize="10sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <TextView
-                android:id="@+id/row2_home_score"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="5dp"
-                android:text="0"
-                android:textColor="@color/text_primary"
-                android:textSize="13sp"
-                android:textStyle="bold"
-                android:visibility="gone" />
-
-            <TextView
-                android:id="@+id/row2_home_code"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="5dp"
-                android:text="MIN"
-                android:textColor="@color/text_primary"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-
-            <ImageView
-                android:id="@+id/row2_home_logo"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
-                android:contentDescription="Home Logo"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_nba_logo_fallback" />
-        </LinearLayout>
-
-        <!-- Row 3 -->
-        <LinearLayout
-            android:id="@+id/widget_row_3"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_marginTop="4dp"
-            android:layout_weight="1"
-            android:background="@drawable/widget_pill_normal"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp">
-
-            <ImageView
-                android:id="@+id/row3_fav_star"
-                android:layout_width="12dp"
-                android:layout_height="12dp"
-                android:layout_marginEnd="4dp"
-                android:contentDescription="Favorit"
-                android:src="@drawable/ic_star_favorite"
-                android:visibility="gone" />
-
-            <ImageView
-                android:id="@+id/row3_away_logo"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
-                android:contentDescription="Away Logo"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_nba_logo_fallback" />
-
-            <TextView
-                android:id="@+id/row3_away_code"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="5dp"
-                android:text="PHI"
-                android:textColor="@color/text_primary"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/row3_away_score"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="5dp"
-                android:text="0"
-                android:textColor="@color/text_primary"
-                android:textSize="13sp"
-                android:textStyle="bold"
-                android:visibility="gone" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:id="@+id/row3_status_badge"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/widget_badge_pre"
-                    android:ellipsize="end"
-                    android:paddingStart="6dp"
-                    android:paddingTop="2dp"
-                    android:paddingEnd="6dp"
-                    android:paddingBottom="2dp"
-                    android:singleLine="true"
-                    android:text="05:00 WIB"
-                    android:textColor="@color/text_primary"
-                    android:textSize="10sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <TextView
-                android:id="@+id/row3_home_score"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="5dp"
-                android:text="0"
-                android:textColor="@color/text_primary"
-                android:textSize="13sp"
-                android:textStyle="bold"
-                android:visibility="gone" />
-
-            <TextView
-                android:id="@+id/row3_home_code"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="5dp"
-                android:text="LAL"
-                android:textColor="@color/text_primary"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-
-            <ImageView
-                android:id="@+id/row3_home_logo"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
-                android:contentDescription="Home Logo"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_nba_logo_fallback" />
-        </LinearLayout>
     </LinearLayout>
 </FrameLayout>

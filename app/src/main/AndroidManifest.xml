@@ -42,6 +42,11 @@
                 android:resource="@xml/nba_widget_info" />
         </receiver>
 
+        <service
+            android:name=".widget.NbaWidgetListService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+
     </application>
 
 </manifest>

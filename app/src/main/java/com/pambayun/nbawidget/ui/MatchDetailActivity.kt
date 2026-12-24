@@ -28,6 +28,7 @@ class MatchDetailActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMatchDetailBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        EdgeToEdgeHelper.applySafeArea(this, binding.detailRoot)
 
         eventId = intent.getStringExtra(EXTRA_EVENT_ID).orEmpty()
         bindHeaderFromIntent()
@@ -46,6 +47,11 @@ class MatchDetailActivity : AppCompatActivity() {
                 else -> getString(R.string.tab_play_by_play)
             }
         }.attach()
+
+        val defaultTab = intent.getIntExtra(EXTRA_DEFAULT_TAB, 0).coerceIn(0, 2)
+        if (defaultTab != 0) {
+            binding.viewPager.setCurrentItem(defaultTab, false)
+        }
 
         // Load cached JSON immediately for instant offline viewing
         if (eventId.isNotEmpty()) {
@@ -175,5 +181,6 @@ class MatchDetailActivity : AppCompatActivity() {
         const val EXTRA_STATUS = "extra_status"
         const val EXTRA_STATUS_TEXT = "extra_status_text"
         const val EXTRA_VENUE = "extra_venue"
+        const val EXTRA_DEFAULT_TAB = "extra_default_tab"
     }
 }

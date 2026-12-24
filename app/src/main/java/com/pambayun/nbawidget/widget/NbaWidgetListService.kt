@@ -1,0 +1,142 @@
+package com.pambayun.nbawidget.widget
+
+import android.content.Context
+import android.content.Intent
+import android.view.View
+import android.widget.RemoteViews
+import android.widget.RemoteViewsService
+import androidx.core.content.ContextCompat
+import com.pambayun.nbawidget.R
+import com.pambayun.nbawidget.data.NbaPreferences
+import com.pambayun.nbawidget.data.NbaRepository
+import com.pambayun.nbawidget.data.ScheduleGame
+import com.pambayun.nbawidget.ui.MatchDetailActivity
+
+class NbaWidgetListService : RemoteViewsService() {
+    override fun onGetViewFactory(intent: Intent): RemoteViewsFactory {
+        return NbaWidgetRemoteViewsFactory(applicationContext)
+    }
+}
+
+private class NbaWidgetRemoteViewsFactory(
+    private val context: Context
+) : RemoteViewsService.RemoteViewsFactory {
+
+    private var games: List<ScheduleGame> = emptyList()
+    private var favorites: Set<String> = NbaPreferences.DEFAULT_FAVORITES
+
+    override fun onCreate() {
+        loadData()
+    }
+
+    override fun onDataSetChanged() {
+        loadData()
+    }
+
+    private fun loadData() {
+        favorites = NbaPreferences.getFavoriteTeams(context)
+        val rowLimit = NbaPreferences.getWidgetRowCount(context)
+        val cached = NbaRepository.loadCachedSchedule(context)
+        games = cached?.games.orEmpty().take(rowLimit)
+    }
+
+    override fun onDestroy() {
+        games = emptyList()
+    }
+
+    override fun getCount(): Int = games.size
+
+    override fun getViewAt(position: Int): RemoteViews? {
+        val game = games.getOrNull(position) ?: return null
+        val views = RemoteViews(context.packageName, R.layout.item_widget_game)
+
+        val greenColor = ContextCompat.getColor(context, R.color.accent_favorite_green)
+        val whiteColor = ContextCompat.getColor(context, R.color.text_primary)
+        val isAwayFav = favorites.contains(game.away.code.uppercase())
+        val isHomeFav = favorites.contains(game.home.code.uppercase())
+        val isFavRow = isAwayFav || isHomeFav
+
+        views.setInt(
+            R.id.widget_item_root,
+            "setBackgroundResource",
+            if (isFavRow) R.drawable.widget_pill_favorite else R.drawable.widget_pill_normal
+        )
+        views.setViewVisibility(R.id.item_fav_star, if (isFavRow) View.VISIBLE else View.GONE)
+
+        views.setTextViewText(R.id.item_away_code, game.away.code)
+        views.setTextViewText(R.id.item_home_code, game.home.code)
+        views.setTextColor(R.id.item_away_code, if (isAwayFav) greenColor else whiteColor)
+        views.setTextColor(R.id.item_home_code, if (isHomeFav) greenColor else whiteColor)
+
+        val awayBitmap = NbaRepository.getCachedLogoBitmap(context, game.away.code)
+        if (awayBitmap != null) {
+            views.setImageViewBitmap(R.id.item_away_logo, awayBitmap)
+        } else {
+            views.setImageViewResource(R.id.item_away_logo, R.drawable.ic_nba_logo_fallback)
+        }
+
+        val homeBitmap = NbaRepository.getCachedLogoBitmap(context, game.home.code)
+        if (homeBitmap != null) {
+            views.setImageViewBitmap(R.id.item_home_logo, homeBitmap)
+        } else {
+            views.setImageViewResource(R.id.item_home_logo, R.drawable.ic_nba_logo_fallback)
+        }
+
+        when (game.status.uppercase()) {
+            "LIVE" -> {
+                views.setViewVisibility(R.id.item_away_score, View.VISIBLE)
+                views.setViewVisibility(R.id.item_home_score, View.VISIBLE)
+                views.setTextViewText(R.id.item_away_score, game.away.score)
+                views.setTextViewText(R.id.item_home_score, game.home.score)
+                views.setTextViewText(
+                    R.id.item_status_badge,
+                    if (game.statusText.isNotBlank()) "LIVE • ${game.statusText}" else "LIVE"
+                )
+                views.setInt(R.id.item_status_badge, "setBackgroundResource", R.drawable.widget_badge_live)
+            }
+            "FINAL" -> {
+                views.setViewVisibility(R.id.item_away_score, View.VISIBLE)
+                views.setViewVisibility(R.id.item_home_score, View.VISIBLE)
+                views.setTextViewText(R.id.item_away_score, game.away.score)
+                views.setTextViewText(R.id.item_home_score, game.home.score)
+                views.setTextViewText(R.id.item_status_badge, "FINAL")
+                views.setInt(R.id.item_status_badge, "setBackgroundResource", R.drawable.widget_badge_final)
+            }
+            else -> {
+                views.setViewVisibility(R.id.item_away_score, View.GONE)
+                views.setViewVisibility(R.id.item_home_score, View.GONE)
+                views.setTextViewText(
+                    R.id.item_status_badge,
+                    game.tipoffWib.ifBlank { game.tipoffTimeWib }
+                )
+                views.setInt(R.id.item_status_badge, "setBackgroundResource", R.drawable.widget_badge_pre)
+            }
+        }
+
+        val fillInIntent = Intent().apply {
+            putExtra(MatchDetailActivity.EXTRA_EVENT_ID, game.eventId)
+            putExtra(MatchDetailActivity.EXTRA_AWAY_CODE, game.away.code)
+            putExtra(MatchDetailActivity.EXTRA_AWAY_NAME, game.away.name)
+            putExtra(MatchDetailActivity.EXTRA_AWAY_LOGO, game.away.logo)
+            putExtra(MatchDetailActivity.EXTRA_AWAY_SCORE, game.away.score)
+            putExtra(MatchDetailActivity.EXTRA_HOME_CODE, game.home.code)
+            putExtra(MatchDetailActivity.EXTRA_HOME_NAME, game.home.name)
+            putExtra(MatchDetailActivity.EXTRA_HOME_LOGO, game.home.logo)
+            putExtra(MatchDetailActivity.EXTRA_HOME_SCORE, game.home.score)
+            putExtra(MatchDetailActivity.EXTRA_STATUS, game.status)
+            putExtra(MatchDetailActivity.EXTRA_STATUS_TEXT, game.statusText)
+            putExtra(MatchDetailActivity.EXTRA_VENUE, game.venue)
+            putExtra(MatchDetailActivity.EXTRA_DEFAULT_TAB, 0)
+        }
+        views.setOnClickFillInIntent(R.id.widget_item_root, fillInIntent)
+        return views
+    }
+
+    override fun getLoadingView(): RemoteViews? = null
+
+    override fun getViewTypeCount(): Int = 1
+
+    override fun getItemId(position: Int): Long = position.toLong()
+
+    override fun hasStableIds(): Boolean = false
+}

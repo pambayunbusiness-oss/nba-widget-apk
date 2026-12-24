@@ -30,6 +30,31 @@ data class ScheduleFeed(
     val fromCache: Boolean = false
 )
 
+data class SeasonGameSummary(
+    val eventId: String,
+    val dateWib: String, // YYYY-MM-DD
+    val timeWib: String, // HH:mm WIB
+    val tipoffWib: String,
+    val tipoffEpoch: Long,
+    val away: TeamInfo,
+    val home: TeamInfo,
+    val status: String,
+    val statusText: String,
+    val venue: String,
+    val hasBoxScore: Boolean,
+    val detailFile: String
+)
+
+data class SeasonResultsFeed(
+    val season: String,
+    val seasonStart: String,
+    val updatedAt: String,
+    val totalGames: Int,
+    val months: List<String>,
+    val games: List<SeasonGameSummary>,
+    val fromCache: Boolean = false
+)
+
 data class TeamStats(
     val rebounds: String = "-",
     val assists: String = "-",
