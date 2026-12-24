@@ -1,0 +1,121 @@
+{
+  "updatedAt": "2026-12-24T23:33:20+07:00",
+  "timezone": "Asia/Jakarta",
+  "favorites": [
+    "OKC",
+    "BOS"
+  ],
+  "stale": false,
+  "source": "espn-public-api",
+  "games": [
+    {
+      "eventId": "401909098",
+      "away": {
+        "code": "MIA",
+        "name": "Miami Heat",
+        "shortName": "Heat",
+        "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/mia.png",
+        "score": "0",
+        "record": "20-10"
+      },
+      "home": {
+        "code": "BOS",
+        "name": "Boston Celtics",
+        "shortName": "Celtics",
+        "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/bos.png",
+        "score": "0",
+        "record": "22-8"
+      },
+      "status": "PRE",
+      "statusText": "26 Des 02:30 WIB",
+      "tipoffIso": "2026-12-25T19:30Z",
+      "tipoffWib": "26 Des 02:30 WIB",
+      "tipoffTimeWib": "02:30 WIB",
+      "tipoffDateWib": "2026-12-26",
+      "clock": "0.0",
+      "period": 0,
+      "venue": "TD Garden",
+      "isFavorite": true,
+      "favoriteTeams": [
+        "BOS"
+      ],
+      "detailFile": "games/401909098.json"
+    },
+    {
+      "eventId": "401909100",
+      "away": {
+        "code": "OKC",
+        "name": "Oklahoma City Thunder",
+        "shortName": "Thunder",
+        "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/okc.png",
+        "score": "0",
+        "record": "16-14"
+      },
+      "home": {
+        "code": "MIN",
+        "name": "Minnesota Timberwolves",
+        "shortName": "Timberwolves",
+        "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/min.png",
+        "score": "0",
+        "record": "21-10"
+      },
+      "status": "PRE",
+      "statusText": "26 Des 08:00 WIB",
+      "tipoffIso": "2026-12-26T01:00Z",
+      "tipoffWib": "26 Des 08:00 WIB",
+      "tipoffTimeWib": "08:00 WIB",
+      "tipoffDateWib": "2026-12-26",
+      "clock": "0.0",
+      "period": 0,
+      "venue": "Target Center",
+      "isFavorite": true,
+      "favoriteTeams": [
+        "OKC"
+      ],
+      "detailFile": "games/401909100.json"
+    },
+    {
+      "eventId": "401909097",
+      "away": {
+        "code": "SA",
+        "name": "San Antonio Spurs",
+        "shortName": "Spurs",
+        "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/sa.png",
+        "score": "0",
+        "record": "26-6"
+      },
+      "home": {
+        "code": "NY",
+        "name": "New York Knicks",
+        "shortName": "Knicks",
+        "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/ny.png",
+        "score": "0",
+        "record": "15-15"
+      },
+      "status": "PRE",
+      "statusText": "26 Des 00:00 WIB",
+      "tipoffIso": "2026-12-25T17:00Z",
+      "tipoffWib": "26 Des 00:00 WIB",
+      "tipoffTimeWib": "00:00 WIB",
+      "tipoffDateWib": "2026-12-26",
+      "clock": "0.0",
+      "period": 0,
+      "venue": "Madison Square Garden",
+      "isFavorite": false,
+      "favoriteTeams": [],
+      "detailFile": "games/401909097.json"
+    }
+  ],
+  "allGameIds": [
+    "401909098",
+    "401909100",
+    "401909097",
+    "401909099",
+    "401909101",
+    "401910187",
+    "401910188",
+    "401910189",
+    "401910190",
+    "401910191"
+  ]
+}

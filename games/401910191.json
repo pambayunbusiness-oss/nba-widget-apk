@@ -1,0 +1,61 @@
+{
+  "eventId": "401910191",
+  "updatedAt": "2026-12-24T23:33:20+07:00",
+  "timezone": "Asia/Jakarta",
+  "status": "PRE",
+  "statusText": "27 Des 07:00 WIB",
+  "tipoffWib": "27 Des 07:00 WIB",
+  "tipoffIso": "2026-12-27T00:00Z",
+  "venue": "Kia Center",
+  "isFavorite": false,
+  "favoriteTeams": [],
+  "away": {
+    "code": "TOR",
+    "name": "Toronto Raptors",
+    "shortName": "Raptors",
+    "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/tor.png",
+    "score": "0",
+    "record": "12-18"
+  },
+  "home": {
+    "code": "ORL",
+    "name": "Orlando Magic",
+    "shortName": "Magic",
+    "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/orl.png",
+    "score": "0",
+    "record": "15-14"
+  },
+  "teamStats": {
+    "away": {
+      "rebounds": "-",
+      "assists": "-",
+      "steals": "-",
+      "blocks": "-",
+      "turnovers": "-",
+      "fgPct": "45%",
+      "threePct": "34%",
+      "ftPct": "-",
+      "fgMadeAtt": "-",
+      "threeMadeAtt": "-",
+      "ftMadeAtt": "-"
+    },
+    "home": {
+      "rebounds": "-",
+      "assists": "-",
+      "steals": "-",
+      "blocks": "-",
+      "turnovers": "-",
+      "fgPct": "46%",
+      "threePct": "37%",
+      "ftPct": "-",
+      "fgMadeAtt": "-",
+      "threeMadeAtt": "-",
+      "ftMadeAtt": "-"
+    }
+  },
+  "boxScore": {
+    "away": [],
+    "home": []
+  },
+  "playByPlay": []
+}

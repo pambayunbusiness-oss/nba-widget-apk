@@ -1,0 +1,63 @@
+{
+  "eventId": "401909098",
+  "updatedAt": "2026-12-24T23:33:20+07:00",
+  "timezone": "Asia/Jakarta",
+  "status": "PRE",
+  "statusText": "26 Des 02:30 WIB",
+  "tipoffWib": "26 Des 02:30 WIB",
+  "tipoffIso": "2026-12-25T19:30Z",
+  "venue": "TD Garden",
+  "isFavorite": true,
+  "favoriteTeams": [
+    "BOS"
+  ],
+  "away": {
+    "code": "MIA",
+    "name": "Miami Heat",
+    "shortName": "Heat",
+    "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/mia.png",
+    "score": "0",
+    "record": "20-10"
+  },
+  "home": {
+    "code": "BOS",
+    "name": "Boston Celtics",
+    "shortName": "Celtics",
+    "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/bos.png",
+    "score": "0",
+    "record": "22-8"
+  },
+  "teamStats": {
+    "away": {
+      "rebounds": "-",
+      "assists": "-",
+      "steals": "-",
+      "blocks": "-",
+      "turnovers": "-",
+      "fgPct": "47%",
+      "threePct": "35%",
+      "ftPct": "-",
+      "fgMadeAtt": "-",
+      "threeMadeAtt": "-",
+      "ftMadeAtt": "-"
+    },
+    "home": {
+      "rebounds": "-",
+      "assists": "-",
+      "steals": "-",
+      "blocks": "-",
+      "turnovers": "-",
+      "fgPct": "45%",
+      "threePct": "37%",
+      "ftPct": "-",
+      "fgMadeAtt": "-",
+      "threeMadeAtt": "-",
+      "ftMadeAtt": "-"
+    }
+  },
+  "boxScore": {
+    "away": [],
+    "home": []
+  },
+  "playByPlay": []
+}

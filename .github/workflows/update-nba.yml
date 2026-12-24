@@ -1,0 +1,44 @@
+name: Update NBA Data Feed
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-nba-feed
+  cancel-in-progress: false
+
+jobs:
+  update-feed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch ESPN NBA schedule and match details
+        env:
+          TZ: Asia/Jakarta
+          FAVORITE_TEAMS: "OKC,BOS"
+        run: python3 scripts/fetch_nba.py
+
+      - name: Commit and push updated JSON feed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add schedule.json games/
+          if git diff --cached --quiet; then
+            echo "No NBA feed changes to commit."
+          else
+            git commit -m "chore(data): update NBA feed $(TZ=Asia/Jakarta date '+%Y-%m-%d %H:%M WIB') [skip ci]"
+            git push origin HEAD:main
+          fi
