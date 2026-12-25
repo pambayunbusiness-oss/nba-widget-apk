@@ -99,6 +99,7 @@ object FootballJsonParser {
             root.optInt("attendance").takeIf { it > 0 }
         } else null
 
+        val keyEvents = parseKeyEvents(root.optJSONArray("keyEvents"))
         return FootballGameDetail(
             eventId = optCleanString(root, "eventId"),
             league = optCleanString(root, "league").ifBlank { fallbackLeague.slug },
@@ -130,10 +131,10 @@ object FootballJsonParser {
             away = parseTeam(root.optJSONObject("away")),
             homeStats = parseTeamStats(statsObj?.optJSONObject("home")),
             awayStats = parseTeamStats(statsObj?.optJSONObject("away")),
-            lineups = parseLineups(root.optJSONObject("lineups")),
+            lineups = parseLineups(root.optJSONObject("lineups"), keyEvents),
             odds = parseOdds(root.optJSONObject("odds")),
             h2h = parseH2h(root.optJSONObject("h2h")),
-            keyEvents = parseKeyEvents(root.optJSONArray("keyEvents")),
+            keyEvents = keyEvents,
             fromCache = fromCache
         )
     }
@@ -330,45 +331,62 @@ object FootballJsonParser {
         )
     }
 
-    private fun parseLineups(obj: JSONObject?): FootballLineups {
+    private fun parseLineups(obj: JSONObject?, keyEvents: List<FootballKeyEvent> = emptyList()): FootballLineups {
         if (obj == null) return FootballLineups()
+        val subClockByName = buildSubClockByPlayerName(keyEvents)
         return FootballLineups(
             available = obj.optBoolean("available", false),
-            home = parseTeamLineup(obj.optJSONObject("home")),
-            away = parseTeamLineup(obj.optJSONObject("away"))
+            home = parseTeamLineup(obj.optJSONObject("home"), subClockByName),
+            away = parseTeamLineup(obj.optJSONObject("away"), subClockByName)
         )
     }
 
-    private fun parseTeamLineup(obj: JSONObject?): FootballTeamLineup? {
+    private fun parseTeamLineup(
+        obj: JSONObject?,
+        subClockByName: Map<String, String>
+    ): FootballTeamLineup? {
         if (obj == null) return null
+        val starters = parseLineupPlayers(obj.optJSONArray("starters"), subClockByName)
+        val substitutes = parseLineupPlayers(obj.optJSONArray("substitutes"), subClockByName)
         return FootballTeamLineup(
             teamCode = optCleanString(obj, "teamCode"),
             teamName = optCleanString(obj, "teamName"),
             formation = optNullableString(obj, "formation"),
             manager = optNullableString(obj, "manager"),
-            starters = parseLineupPlayers(obj.optJSONArray("starters")),
-            substitutes = parseLineupPlayers(obj.optJSONArray("substitutes"))
+            starters = starters,
+            substitutes = substitutes
         )
     }
 
-    private fun parseLineupPlayers(arr: JSONArray?): List<FootballLineupPlayer> {
+    private fun parseLineupPlayers(
+        arr: JSONArray?,
+        subClockByName: Map<String, String>
+    ): List<FootballLineupPlayer> {
         if (arr == null) return emptyList()
         val list = mutableListOf<FootballLineupPlayer>()
         for (i in 0 until arr.length()) {
             val p = arr.optJSONObject(i) ?: continue
             val st = p.optJSONObject("stats")
+            val name = optCleanString(p, "name")
+            val shortName = optCleanString(p, "shortName").ifBlank { name }
+            val subbedIn = p.optBoolean("subbedIn", false)
+            var subMinute = extractSubMinuteFromPlayerJson(p)
+            if (subbedIn && subMinute.isNullOrBlank()) {
+                subMinute = findSubClockFallback(name, shortName, subClockByName)
+            }
             list.add(
                 FootballLineupPlayer(
                     athleteId = optNullableString(p, "athlete_id"),
-                    name = optCleanString(p, "name"),
-                    shortName = optCleanString(p, "shortName").ifBlank { optCleanString(p, "name") },
+                    name = name,
+                    shortName = shortName,
                     jersey = optCleanString(p, "jersey"),
                     position = optCleanString(p, "position"),
                     positionName = optCleanString(p, "positionName"),
                     starter = p.optBoolean("starter", false),
                     active = p.optBoolean("active", false),
-                    subbedIn = p.optBoolean("subbedIn", false),
+                    subbedIn = subbedIn,
                     subbedOut = p.optBoolean("subbedOut", false),
+                    subMinute = subMinute,
                     formationPlace = if (p.has("formationPlace") && !p.isNull("formationPlace")) p.optInt("formationPlace") else null,
                     coordX = optNullableFloat(p, "coordX"),
                     coordY = optNullableFloat(p, "coordY"),
@@ -392,6 +410,85 @@ object FootballJsonParser {
             )
         }
         return list
+    }
+
+    private fun extractSubMinuteFromPlayerJson(p: JSONObject): String? {
+        for (key in listOf("subMinute", "subClock", "subbedInMinute", "substitutionMinute", "substitutionClock")) {
+            val raw = optCleanString(p, key)
+            if (raw.isNotBlank()) return normalizeSubClock(raw)
+        }
+        val plays = p.optJSONArray("plays") ?: return null
+        for (i in 0 until plays.length()) {
+            val pl = plays.optJSONObject(i) ?: continue
+            if (!pl.optBoolean("substitution", false)) continue
+            val clockObj = pl.optJSONObject("clock")
+            val raw = clockObj?.let { optCleanString(it, "displayValue") }
+                ?: optCleanString(pl, "clock")
+            if (raw.isNotBlank()) return normalizeSubClock(raw)
+        }
+        return null
+    }
+
+    private fun buildSubClockByPlayerName(keyEvents: List<FootballKeyEvent>): Map<String, String> {
+        val map = mutableMapOf<String, String>()
+        val regex = Regex("""substitution[^.]*\.\s*(.+?)\s+replaces\s+""", RegexOption.IGNORE_CASE)
+        keyEvents.forEach { ev ->
+            val clock = normalizeSubClock(ev.clock)
+            if (clock.isBlank()) return@forEach
+            val isSub = ev.type.contains("sub", ignoreCase = true) ||
+                ev.text.contains("substitution", ignoreCase = true)
+            if (!isSub) return@forEach
+            val match = regex.find(ev.text) ?: return@forEach
+            val normIn = normalizePlayerToken(match.groupValues[1])
+            if (normIn.isNotBlank()) {
+                map.putIfAbsent(normIn, clock)
+            }
+        }
+        return map
+    }
+
+    private fun findSubClockFallback(
+        name: String,
+        shortName: String,
+        subClockByName: Map<String, String>
+    ): String? {
+        if (subClockByName.isEmpty()) return null
+        val normFull = normalizePlayerToken(name)
+        if (normFull.isNotBlank()) {
+            subClockByName[normFull]?.let { return it }
+            val parts = normFull.split(" ")
+            val last = parts.lastOrNull().orEmpty()
+            if (last.length >= 4) {
+                val lastMatches = subClockByName.entries.filter { (k, _) ->
+                    val kParts = k.split(" ")
+                    kParts.lastOrNull() == last && (
+                        parts.size < 2 || kParts.isEmpty() ||
+                            kParts.first().firstOrNull() == parts.first().firstOrNull()
+                        )
+                }
+                if (lastMatches.size == 1) return lastMatches.first().value
+            }
+        }
+        val normShort = normalizePlayerToken(shortName)
+        if (normShort.isNotBlank()) {
+            subClockByName[normShort]?.let { return it }
+        }
+        return null
+    }
+
+    private fun normalizeSubClock(raw: String): String {
+        val clean = raw.trim()
+        if (clean.isEmpty()) return ""
+        return if (clean.all { it.isDigit() }) "${clean}'" else clean
+    }
+
+    private fun normalizePlayerToken(raw: String): String {
+        val decomposed = java.text.Normalizer.normalize(raw.trim().lowercase(Locale.US), java.text.Normalizer.Form.NFD)
+        return decomposed
+            .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+            .replace(Regex("[^a-z0-9\\s]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
     }
 
     private fun parseOdds(obj: JSONObject?): FootballOdds? {

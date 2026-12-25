@@ -19,6 +19,7 @@ import os
 import re
 import sys
 import time
+import unicodedata
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -626,6 +627,263 @@ def _to_int_stat(stats_map: dict[str, Any], *keys: str) -> int:
     return 0
 
 
+# Active 2026-27 season managers (as of Dec 2026) used as fallback when ESPN omits coach/manager
+MANAGER_FALLBACK_BY_CODE: dict[str, str] = {
+    # Premier League (20)
+    "ARS": "Mikel Arteta",
+    "AVL": "Unai Emery",
+    "BHA": "Fabian Hürzeler",
+    "BOU": "Marco Rose",
+    "BRE": "Keith Andrews",
+    "CHE": "Xabi Alonso",
+    "COV": "Frank Lampard",
+    "CRY": "Thomas Frank",
+    "EVE": "David Moyes",
+    "FUL": "Álvaro Arbeloa",
+    "HUL": "Sergej Jakirović",
+    "IPS": "Gary O'Neil",
+    "LEE": "Daniel Farke",
+    "LIV": "Andoni Iraola",
+    "MAN": "Mauricio Pochettino",
+    "MNC": "Enzo Maresca",
+    "MCI": "Enzo Maresca",
+    "NEW": "Matthias Jaissle",
+    "NFO": "Oliver Glasner",
+    "SUN": "Régis Le Bris",
+    "TOT": "Roberto De Zerbi",
+    # Serie A (20)
+    "ATA": "Maurizio Sarri",
+    "BOL": "Raffaele Palladino",
+    "CAG": "Fabio Pisacane",
+    "COMO": "Cesc Fàbregas",
+    "FIO": "Paolo Vanoli",
+    "FRO": "Massimiliano Alvini",
+    "GEN": "Daniele De Rossi",
+    "INT": "Cristian Chivu",
+    "JUV": "Luciano Spalletti",
+    "LAZ": "Gennaro Gattuso",
+    "LEC": "Eusebio Di Francesco",
+    "MIL": "Rúben Amorim",
+    "MON": "Ivan Jurić",
+    "NAP": "Massimiliano Allegri",
+    "PAR": "Alberto Gilardino",
+    "ROMA": "Gian Piero Gasperini",
+    "SAS": "Roberto D'Aversa",
+    "TOR": "Ignazio Abate",
+    "UDI": "Paolo Zanetti",
+    "VEN": "Davide Nicola",
+    # UEFA Champions League additional clubs (27)
+    "AEK": "Marko Nikolić",
+    "ATM": "Diego Simeone",
+    "BAR": "Hansi Flick",
+    "BET": "Manuel Pellegrini",
+    "BODO": "Kjetil Knutsen",
+    "BRU": "Ivan Leko",
+    "DOR": "Niko Kovač",
+    "FCP": "Francesco Farioli",
+    "FEN": "Emre Belözoğlu",
+    "FEY": "Sipke Hulshoff",
+    "GAL": "Okan Buruk",
+    "LAS": "Dietmar Kühbauer",
+    "LILL": "Davide Ancelotti",
+    "MUN": "Vincent Kompany",
+    "PSG": "Luis Enrique",
+    "PSV": "Peter Bosz",
+    "RBL": "Martín Demichelis",
+    "RCL": "Didier Digard",
+    "RMA": "José Mourinho",
+    "SAB": "Valdas Dambrauskas",
+    "SCP": "Paulo Fonseca",
+    "SHK": "Arda Turan",
+    "SLB": "Yaya Touré",
+    "SLP": "Jindřich Trpišovský",
+    "VFB": "Sebastian Hoeneß",
+    "VFK": "Morten Jensen & Bjarte Lunde Aarsheim",
+    "VIL": "Íñigo Pérez",
+}
+
+MANAGER_FALLBACK_BY_NAME: dict[str, str] = {
+    "sunderland": "Régis Le Bris",
+    "crystal palace": "Thomas Frank",
+    "manchester united": "Mauricio Pochettino",
+    "manchester city": "Enzo Maresca",
+    "arsenal": "Mikel Arteta",
+    "liverpool": "Andoni Iraola",
+    "chelsea": "Xabi Alonso",
+    "tottenham": "Roberto De Zerbi",
+    "aston villa": "Unai Emery",
+    "newcastle": "Matthias Jaissle",
+    "brighton": "Fabian Hürzeler",
+    "bournemouth": "Marco Rose",
+    "brentford": "Keith Andrews",
+    "coventry": "Frank Lampard",
+    "everton": "David Moyes",
+    "fulham": "Álvaro Arbeloa",
+    "hull city": "Sergej Jakirović",
+    "ipswich": "Gary O'Neil",
+    "leeds": "Daniel Farke",
+    "nottingham forest": "Oliver Glasner",
+    "internazionale": "Cristian Chivu",
+    "inter milan": "Cristian Chivu",
+    "ac milan": "Rúben Amorim",
+    "juventus": "Luciano Spalletti",
+    "napoli": "Massimiliano Allegri",
+    "as roma": "Gian Piero Gasperini",
+    "lazio": "Gennaro Gattuso",
+    "atalanta": "Maurizio Sarri",
+    "bologna": "Raffaele Palladino",
+    "fiorentina": "Paolo Vanoli",
+    "como": "Cesc Fàbregas",
+    "torino": "Ignazio Abate",
+    "monza": "Ivan Jurić",
+    "cagliari": "Fabio Pisacane",
+    "genoa": "Daniele De Rossi",
+    "frosinone": "Massimiliano Alvini",
+    "lecce": "Eusebio Di Francesco",
+    "parma": "Alberto Gilardino",
+    "sassuolo": "Roberto D'Aversa",
+    "udinese": "Paolo Zanetti",
+    "venezia": "Davide Nicola",
+    "real madrid": "José Mourinho",
+    "barcelona": "Hansi Flick",
+    "paris saint-germain": "Luis Enrique",
+    "bayern munich": "Vincent Kompany",
+    "borussia dortmund": "Niko Kovač",
+    "atletico madrid": "Diego Simeone",
+    "sporting cp": "Paulo Fonseca",
+    "fc porto": "Francesco Farioli",
+    "real betis": "Manuel Pellegrini",
+    "villarreal": "Íñigo Pérez",
+    "rb leipzig": "Martín Demichelis",
+    "vfb stuttgart": "Sebastian Hoeneß",
+    "galatasaray": "Okan Buruk",
+    "fenerbahce": "Emre Belözoğlu",
+    "feyenoord": "Sipke Hulshoff",
+    "psv eindhoven": "Peter Bosz",
+    "club brugge": "Ivan Leko",
+    "lille": "Davide Ancelotti",
+    "lens": "Didier Digard",
+    "shakhtar": "Arda Turan",
+    "slavia prague": "Jindřich Trpišovský",
+    "slovan bratislava": "Yaya Touré",
+    "bodo/glimt": "Kjetil Knutsen",
+    "lask": "Dietmar Kühbauer",
+    "viking": "Morten Jensen & Bjarte Lunde Aarsheim",
+    "aek athens": "Marko Nikolić",
+    "sabah": "Valdas Dambrauskas",
+}
+
+
+def _normalize_player_token(raw: str | None) -> str:
+    if not raw:
+        return ""
+    decomposed = unicodedata.normalize("NFD", str(raw).strip().lower())
+    stripped = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
+    cleaned = re.sub(r"[^a-z0-9\s]", " ", stripped)
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def _normalize_clock(raw: Any) -> str | None:
+    if raw is None or isinstance(raw, bool):
+        return None
+    if isinstance(raw, dict):
+        raw = raw.get("displayValue")
+    s = str(raw or "").strip()
+    if not s or s.lower() == "null":
+        return None
+    return f"{s}'" if s.isdigit() else s
+
+
+def resolve_manager_fallback(team_code: str, team_name: str) -> str | None:
+    code = (team_code or "").strip().upper()
+    if code in MANAGER_FALLBACK_BY_CODE:
+        return MANAGER_FALLBACK_BY_CODE[code]
+    norm_name = _normalize_player_token(team_name)
+    for k, mgr in MANAGER_FALLBACK_BY_NAME.items():
+        nk = _normalize_player_token(k)
+        if nk and (norm_name == nk or nk in norm_name):
+            return mgr
+    return None
+
+
+def _build_sub_clock_lookup(
+    key_events_raw: list[dict[str, Any]] | None,
+) -> tuple[dict[str, str], dict[str, str], dict[str, str]]:
+    """Build (by_athlete_in_id, by_athlete_out_id, by_norm_name_in) clock maps from ESPN keyEvents."""
+    by_in_id: dict[str, str] = {}
+    by_out_id: dict[str, str] = {}
+    by_name_in: dict[str, str] = {}
+    sub_text_re = re.compile(r"substitution[^.]*\.\s*(.+?)\s+replaces\s+", re.IGNORECASE)
+
+    for ev in key_events_raw or []:
+        if not isinstance(ev, dict):
+            continue
+        type_obj = ev.get("type") or {}
+        raw_type = str(type_obj.get("type") or type_obj.get("text") or "").lower()
+        text = str(ev.get("text") or ev.get("shortText") or "").strip()
+        if "sub" not in raw_type and "substitution" not in text.lower():
+            continue
+        clock = _normalize_clock(ev.get("clock"))
+        if not clock:
+            continue
+        participants = ev.get("participants") or []
+        if isinstance(participants, list) and participants:
+            p_in = participants[0] if isinstance(participants[0], dict) else {}
+            a_in = p_in.get("athlete") if isinstance(p_in.get("athlete"), dict) else {}
+            a_in_id = str(a_in.get("id") or "").strip()
+            if a_in_id:
+                by_in_id.setdefault(a_in_id, clock)
+            a_in_name = _normalize_player_token(a_in.get("displayName") or a_in.get("fullName"))
+            if a_in_name:
+                by_name_in.setdefault(a_in_name, clock)
+            if len(participants) >= 2 and isinstance(participants[1], dict):
+                a_out = participants[1].get("athlete") if isinstance(participants[1].get("athlete"), dict) else {}
+                a_out_id = str(a_out.get("id") or "").strip()
+                if a_out_id:
+                    by_out_id.setdefault(a_out_id, clock)
+        m = sub_text_re.search(text)
+        if m:
+            norm_in = _normalize_player_token(m.group(1))
+            if norm_in:
+                by_name_in.setdefault(norm_in, clock)
+    return by_in_id, by_out_id, by_name_in
+
+
+def _extract_sub_minute(
+    entry: dict[str, Any],
+    athlete_id: str | None,
+    name: str,
+    short_name: str,
+    is_subbed_in: bool,
+    is_subbed_out: bool,
+    by_in_id: dict[str, str],
+    by_out_id: dict[str, str],
+    by_name_in: dict[str, str],
+) -> str | None:
+    """Extract substitution clock from roster.plays, direct fields, or keyEvents fallback."""
+    for pl in entry.get("plays") or []:
+        if not isinstance(pl, dict):
+            continue
+        if pl.get("substitution"):
+            clk = _normalize_clock(pl.get("clock"))
+            if clk:
+                return clk
+    for key in ("subMinute", "subClock", "subbedInMinute", "substitutionMinute", "substitutionClock"):
+        clk = _normalize_clock(entry.get(key))
+        if clk:
+            return clk
+    if is_subbed_in:
+        if athlete_id and athlete_id in by_in_id:
+            return by_in_id[athlete_id]
+        for candidate in (name, short_name):
+            norm = _normalize_player_token(candidate)
+            if norm and norm in by_name_in:
+                return by_name_in[norm]
+    if is_subbed_out and athlete_id and athlete_id in by_out_id:
+        return by_out_id[athlete_id]
+    return None
+
+
 def _extract_manager_name(roster_obj: dict[str, Any]) -> str | None:
     """Safely extract coach/manager display name if present in ESPN roster/team payload."""
     for key in ("manager", "coach", "headCoach"):
@@ -656,12 +914,16 @@ def _extract_manager_name(roster_obj: dict[str, Any]) -> str | None:
     return None
 
 
-def parse_lineups(rosters: list[dict[str, Any]] | None) -> dict[str, Any]:
-    """Extract home/away lineups with formation, coordinates, rating, manager, and player metadata."""
+def parse_lineups(
+    rosters: list[dict[str, Any]] | None,
+    key_events_raw: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Extract home/away lineups with formation, coords, rating, manager, subMinute, and player metadata."""
     result: dict[str, Any] = {"available": False, "home": None, "away": None}
     if not isinstance(rosters, list) or not rosters:
         return result
 
+    by_in_id, by_out_id, by_name_in = _build_sub_clock_lookup(key_events_raw)
     any_players = False
     for r in rosters:
         if not isinstance(r, dict):
@@ -670,8 +932,10 @@ def parse_lineups(rosters: list[dict[str, Any]] | None) -> dict[str, Any]:
         if side not in ("home", "away"):
             continue
         team = r.get("team") or {}
+        team_code = str(team.get("abbreviation") or "").upper()
+        team_name = str(team.get("displayName") or "")
         formation = str(r.get("formation") or "").strip() or None
-        manager_name = _extract_manager_name(r)
+        manager_name = _extract_manager_name(r) or resolve_manager_fallback(team_code, team_name)
         starters: list[dict[str, Any]] = []
         substitutes: list[dict[str, Any]] = []
 
@@ -689,6 +953,20 @@ def parse_lineups(rosters: list[dict[str, Any]] | None) -> dict[str, Any]:
             pos_name = str(pos_obj.get("displayName") or pos_obj.get("name") or pos_abbr).strip()
 
             is_starter = bool(entry.get("starter", False))
+            is_subbed_in = bool(entry.get("subbedIn", False))
+            is_subbed_out = bool(entry.get("subbedOut", False))
+            sub_minute = _extract_sub_minute(
+                entry=entry,
+                athlete_id=athlete_id,
+                name=name,
+                short_name=short_name,
+                is_subbed_in=is_subbed_in,
+                is_subbed_out=is_subbed_out,
+                by_in_id=by_in_id,
+                by_out_id=by_out_id,
+                by_name_in=by_name_in,
+            )
+
             raw_fp = entry.get("formationPlace")
             fp_int: int | None = None
             if raw_fp is not None and str(raw_fp).strip().isdigit():
@@ -732,8 +1010,9 @@ def parse_lineups(rosters: list[dict[str, Any]] | None) -> dict[str, Any]:
                 "positionName": pos_name,
                 "starter": is_starter,
                 "active": bool(entry.get("active", False)),
-                "subbedIn": bool(entry.get("subbedIn", False)),
-                "subbedOut": bool(entry.get("subbedOut", False)),
+                "subbedIn": is_subbed_in,
+                "subbedOut": is_subbed_out,
+                "subMinute": sub_minute,
                 "formationPlace": fp_int,
                 "coordX": coord_x,
                 "coordY": coord_y,
@@ -761,8 +1040,8 @@ def parse_lineups(rosters: list[dict[str, Any]] | None) -> dict[str, Any]:
         if starters or substitutes:
             any_players = True
         result[side] = {
-            "teamCode": str(team.get("abbreviation") or "").upper(),
-            "teamName": str(team.get("displayName") or ""),
+            "teamCode": team_code,
+            "teamName": team_name,
             "formation": formation,
             "manager": manager_name,
             "starters": starters,
@@ -896,8 +1175,12 @@ def parse_h2h(
     }
 
 
-def parse_key_events(summary: dict[str, Any]) -> list[dict[str, Any]]:
+def parse_key_events(
+    summary: dict[str, Any],
+    team_id_to_code: dict[str, str] | None = None,
+) -> list[dict[str, Any]]:
     raw_events = summary.get("keyEvents") or []
+    id_map = team_id_to_code or {}
     out: list[dict[str, Any]] = []
     for idx, ev in enumerate(raw_events[:MAX_KEY_EVENTS], start=1):
         if not isinstance(ev, dict):
@@ -906,6 +1189,11 @@ def parse_key_events(summary: dict[str, Any]) -> list[dict[str, Any]]:
         clock_obj = ev.get("clock") or {}
         period_obj = ev.get("period") or {}
         team_obj = ev.get("team") or {}
+        team_code = str(team_obj.get("abbreviation") or "").upper()
+        if not team_code:
+            team_id = str(team_obj.get("id") or "").strip()
+            if team_id and team_id in id_map:
+                team_code = id_map[team_id]
         out.append({
             "sequence": idx,
             "period": int(period_obj.get("number") or 0),
@@ -913,7 +1201,7 @@ def parse_key_events(summary: dict[str, Any]) -> list[dict[str, Any]]:
             "type": str(type_obj.get("type") or type_obj.get("text") or "").strip().lower(),
             "text": str(ev.get("text") or ev.get("shortText") or "").strip(),
             "scoringPlay": bool(ev.get("scoringPlay", False)),
-            "team": str(team_obj.get("abbreviation") or "").upper(),
+            "team": team_code,
         })
     return out
 
@@ -1120,10 +1408,26 @@ def build_game_detail(
         if odds_parsed is not None:
             break
 
-    lineups = parse_lineups(summary.get("rosters"))
+    team_id_to_code: dict[str, str] = {}
+    for c in competitors:
+        if isinstance(c, dict):
+            t = c.get("team") or {}
+            tid = str(t.get("id") or "").strip()
+            tcode = str(t.get("abbreviation") or "").strip().upper()
+            if tid and tcode:
+                team_id_to_code[tid] = tcode
+    for r in summary.get("rosters") or []:
+        if isinstance(r, dict):
+            t = r.get("team") or {}
+            tid = str(t.get("id") or "").strip()
+            tcode = str(t.get("abbreviation") or "").strip().upper()
+            if tid and tcode:
+                team_id_to_code.setdefault(tid, tcode)
+
+    lineups = parse_lineups(summary.get("rosters"), summary.get("keyEvents"))
     team_stats = parse_team_stats(summary)
     h2h = parse_h2h(summary, home_info["code"], away_info["code"])
-    key_events = parse_key_events(summary)
+    key_events = parse_key_events(summary, team_id_to_code)
 
     game_info = summary.get("gameInfo") or {}
     venue_obj = game_info.get("venue") or {}

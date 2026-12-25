@@ -78,6 +78,7 @@ class FootballLineupsFragment : Fragment(), FootballMatchDetailListener {
         populateSubsList(
             container = binding.listSubsHome,
             teamCode = detail.home.code,
+            teamName = detail.home.name,
             managerName = lu.home?.manager,
             subs = homeSubs,
             isHome = true
@@ -85,6 +86,7 @@ class FootballLineupsFragment : Fragment(), FootballMatchDetailListener {
         populateSubsList(
             container = binding.listSubsAway,
             teamCode = detail.away.code,
+            teamName = detail.away.name,
             managerName = lu.away?.manager,
             subs = awaySubs,
             isHome = false
@@ -94,6 +96,7 @@ class FootballLineupsFragment : Fragment(), FootballMatchDetailListener {
     private fun populateSubsList(
         container: LinearLayout,
         teamCode: String,
+        teamName: String,
         managerName: String?,
         subs: List<FootballLineupPlayer>,
         isHome: Boolean
@@ -115,10 +118,10 @@ class FootballLineupsFragment : Fragment(), FootballMatchDetailListener {
         }
         container.addView(header)
 
-        // Manager label directly above each team's bench list (fallback "Manager: -")
+        // Manager label directly above each team's bench list (payload first, fallback to 2026-27 active manager map)
         val tvManager = TextView(ctx).apply {
-            val cleanManager = managerName?.trim().orEmpty().ifBlank { "-" }
-            text = "Manager: $cleanManager"
+            val resolved = resolveManagerName(teamCode, teamName, managerName)
+            text = "Manager: $resolved"
             setTextColor(ContextCompat.getColor(ctx, R.color.text_secondary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
             setPadding(0, 0, 0, dp(6))
@@ -191,7 +194,10 @@ class FootballLineupsFragment : Fragment(), FootballMatchDetailListener {
             val tvSubMeta = TextView(ctx).apply {
                 val parts = mutableListOf<String>()
                 if (player.position.isNotBlank()) parts.add(player.position)
-                if (player.subbedIn) parts.add("▲ Masuk")
+                if (player.subbedIn) {
+                    val minLabel = formatSubMinute(player.subMinute)
+                    parts.add(if (minLabel.isNotBlank()) "▲ Masuk $minLabel" else "▲ Masuk")
+                }
                 text = parts.joinToString(" • ").ifBlank { "-" }
                 setTextColor(
                     ContextCompat.getColor(
@@ -209,6 +215,26 @@ class FootballLineupsFragment : Fragment(), FootballMatchDetailListener {
         }
     }
 
+    private fun formatSubMinute(raw: String?): String {
+        val clean = raw?.trim().orEmpty()
+        if (clean.isEmpty()) return ""
+        return if (clean.all { it.isDigit() }) "${clean}'" else clean
+    }
+
+    private fun resolveManagerName(teamCode: String, teamName: String, payloadManager: String?): String {
+        val fromPayload = payloadManager?.trim().orEmpty()
+        if (fromPayload.isNotEmpty() && !fromPayload.equals("null", ignoreCase = true) && fromPayload != "-") {
+            return fromPayload
+        }
+        val codeKey = teamCode.trim().uppercase()
+        DEFAULT_MANAGER_BY_CODE[codeKey]?.let { return it }
+        val lowerName = teamName.trim().lowercase()
+        DEFAULT_MANAGER_BY_NAME.entries.firstOrNull { (k, _) ->
+            lowerName == k || lowerName.contains(k)
+        }?.let { return it.value }
+        return "-"
+    }
+
     private fun dp(value: Int): Int = TypedValue.applyDimension(
         TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), resources.displayMetrics
     ).toInt()
@@ -216,5 +242,154 @@ class FootballLineupsFragment : Fragment(), FootballMatchDetailListener {
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+    }
+
+    companion object {
+        // Active 2026-27 season managers (as of Dec 2026) used as fallback when ESPN payload omits coach/manager
+        private val DEFAULT_MANAGER_BY_CODE = mapOf(
+            // Premier League (20)
+            "ARS" to "Mikel Arteta",
+            "AVL" to "Unai Emery",
+            "BHA" to "Fabian Hürzeler",
+            "BOU" to "Marco Rose",
+            "BRE" to "Keith Andrews",
+            "CHE" to "Xabi Alonso",
+            "COV" to "Frank Lampard",
+            "CRY" to "Thomas Frank",
+            "EVE" to "David Moyes",
+            "FUL" to "Álvaro Arbeloa",
+            "HUL" to "Sergej Jakirović",
+            "IPS" to "Gary O'Neil",
+            "LEE" to "Daniel Farke",
+            "LIV" to "Andoni Iraola",
+            "MAN" to "Mauricio Pochettino",
+            "MNC" to "Enzo Maresca",
+            "MCI" to "Enzo Maresca",
+            "NEW" to "Matthias Jaissle",
+            "NFO" to "Oliver Glasner",
+            "SUN" to "Régis Le Bris",
+            "TOT" to "Roberto De Zerbi",
+            // Serie A (20)
+            "ATA" to "Maurizio Sarri",
+            "BOL" to "Raffaele Palladino",
+            "CAG" to "Fabio Pisacane",
+            "COMO" to "Cesc Fàbregas",
+            "FIO" to "Paolo Vanoli",
+            "FRO" to "Massimiliano Alvini",
+            "GEN" to "Daniele De Rossi",
+            "INT" to "Cristian Chivu",
+            "JUV" to "Luciano Spalletti",
+            "LAZ" to "Gennaro Gattuso",
+            "LEC" to "Eusebio Di Francesco",
+            "MIL" to "Rúben Amorim",
+            "MON" to "Ivan Jurić",
+            "NAP" to "Massimiliano Allegri",
+            "PAR" to "Alberto Gilardino",
+            "ROMA" to "Gian Piero Gasperini",
+            "SAS" to "Roberto D'Aversa",
+            "TOR" to "Ignazio Abate",
+            "UDI" to "Paolo Zanetti",
+            "VEN" to "Davide Nicola",
+            // UEFA Champions League additional clubs (27)
+            "AEK" to "Marko Nikolić",
+            "ATM" to "Diego Simeone",
+            "BAR" to "Hansi Flick",
+            "BET" to "Manuel Pellegrini",
+            "BODO" to "Kjetil Knutsen",
+            "BRU" to "Ivan Leko",
+            "DOR" to "Niko Kovač",
+            "FCP" to "Francesco Farioli",
+            "FEN" to "Emre Belözoğlu",
+            "FEY" to "Sipke Hulshoff",
+            "GAL" to "Okan Buruk",
+            "LAS" to "Dietmar Kühbauer",
+            "LILL" to "Davide Ancelotti",
+            "MUN" to "Vincent Kompany",
+            "PSG" to "Luis Enrique",
+            "PSV" to "Peter Bosz",
+            "RBL" to "Martín Demichelis",
+            "RCL" to "Didier Digard",
+            "RMA" to "José Mourinho",
+            "SAB" to "Valdas Dambrauskas",
+            "SCP" to "Paulo Fonseca",
+            "SHK" to "Arda Turan",
+            "SLB" to "Yaya Touré",
+            "SLP" to "Jindřich Trpišovský",
+            "VFB" to "Sebastian Hoeneß",
+            "VFK" to "Morten Jensen & Bjarte Lunde Aarsheim",
+            "VIL" to "Íñigo Pérez"
+        )
+
+        private val DEFAULT_MANAGER_BY_NAME = mapOf(
+            "sunderland" to "Régis Le Bris",
+            "crystal palace" to "Thomas Frank",
+            "manchester united" to "Mauricio Pochettino",
+            "manchester city" to "Enzo Maresca",
+            "arsenal" to "Mikel Arteta",
+            "liverpool" to "Andoni Iraola",
+            "chelsea" to "Xabi Alonso",
+            "tottenham" to "Roberto De Zerbi",
+            "aston villa" to "Unai Emery",
+            "newcastle" to "Matthias Jaissle",
+            "brighton" to "Fabian Hürzeler",
+            "bournemouth" to "Marco Rose",
+            "brentford" to "Keith Andrews",
+            "coventry" to "Frank Lampard",
+            "everton" to "David Moyes",
+            "fulham" to "Álvaro Arbeloa",
+            "hull city" to "Sergej Jakirović",
+            "ipswich" to "Gary O'Neil",
+            "leeds" to "Daniel Farke",
+            "nottingham forest" to "Oliver Glasner",
+            "internazionale" to "Cristian Chivu",
+            "inter milan" to "Cristian Chivu",
+            "ac milan" to "Rúben Amorim",
+            "juventus" to "Luciano Spalletti",
+            "napoli" to "Massimiliano Allegri",
+            "as roma" to "Gian Piero Gasperini",
+            "lazio" to "Gennaro Gattuso",
+            "atalanta" to "Maurizio Sarri",
+            "bologna" to "Raffaele Palladino",
+            "fiorentina" to "Paolo Vanoli",
+            "como" to "Cesc Fàbregas",
+            "torino" to "Ignazio Abate",
+            "monza" to "Ivan Jurić",
+            "cagliari" to "Fabio Pisacane",
+            "genoa" to "Daniele De Rossi",
+            "frosinone" to "Massimiliano Alvini",
+            "lecce" to "Eusebio Di Francesco",
+            "parma" to "Alberto Gilardino",
+            "sassuolo" to "Roberto D'Aversa",
+            "udinese" to "Paolo Zanetti",
+            "venezia" to "Davide Nicola",
+            "real madrid" to "José Mourinho",
+            "barcelona" to "Hansi Flick",
+            "paris saint-germain" to "Luis Enrique",
+            "bayern munich" to "Vincent Kompany",
+            "borussia dortmund" to "Niko Kovač",
+            "atlético madrid" to "Diego Simeone",
+            "atletico madrid" to "Diego Simeone",
+            "sporting cp" to "Paulo Fonseca",
+            "fc porto" to "Francesco Farioli",
+            "real betis" to "Manuel Pellegrini",
+            "villarreal" to "Íñigo Pérez",
+            "rb leipzig" to "Martín Demichelis",
+            "vfb stuttgart" to "Sebastian Hoeneß",
+            "galatasaray" to "Okan Buruk",
+            "fenerbahce" to "Emre Belözoğlu",
+            "feyenoord" to "Sipke Hulshoff",
+            "psv eindhoven" to "Peter Bosz",
+            "club brugge" to "Ivan Leko",
+            "lille" to "Davide Ancelotti",
+            "lens" to "Didier Digard",
+            "shakhtar" to "Arda Turan",
+            "slavia prague" to "Jindřich Trpišovský",
+            "slovan bratislava" to "Yaya Touré",
+            "bodo/glimt" to "Kjetil Knutsen",
+            "lask" to "Dietmar Kühbauer",
+            "viking" to "Morten Jensen & Bjarte Lunde Aarsheim",
+            "aek athens" to "Marko Nikolić",
+            "sabah" to "Valdas Dambrauskas"
+        )
     }
 }

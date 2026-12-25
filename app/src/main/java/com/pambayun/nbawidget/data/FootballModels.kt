@@ -173,6 +173,7 @@ data class FootballLineupPlayer(
     val active: Boolean,
     val subbedIn: Boolean,
     val subbedOut: Boolean,
+    val subMinute: String? = null,
     val formationPlace: Int?,
     val coordX: Float?,
     val coordY: Float?,

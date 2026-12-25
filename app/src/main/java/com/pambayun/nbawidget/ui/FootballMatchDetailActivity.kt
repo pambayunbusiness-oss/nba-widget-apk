@@ -61,7 +61,7 @@ class FootballMatchDetailActivity : AppCompatActivity() {
         }
     }
 
-    private fun applyLeagueHeaderLogo(league: FootballLeague, logoUrl: String) {
+    private fun applyLeagueHeaderLogo(league: FootballLeague, logoUrl: String, logoDarkUrl: String = "") {
         if (league == FootballLeague.UCL) {
             binding.ivDetailLeagueLogo.setImageResource(R.drawable.ic_league_ucl)
             androidx.core.widget.ImageViewCompat.setImageTintList(
@@ -72,9 +72,34 @@ class FootballMatchDetailActivity : AppCompatActivity() {
         }
         androidx.core.widget.ImageViewCompat.setImageTintList(binding.ivDetailLeagueLogo, null)
         binding.ivDetailLeagueLogo.setImageResource(FootballWidgetRenderer.fallbackLogoResFor(league))
+
+        val darkUrl = logoDarkUrl.ifBlank { league.defaultLogoDarkUrl }
+        val useDarkVariant = darkUrl.isNotBlank() && league != FootballLeague.UCL
+        val targetUrl = if (useDarkVariant) darkUrl else logoUrl.ifBlank { league.defaultLogoUrl }
+        val cacheKey = if (useDarkVariant) "league_dark_${league.key}" else "league_${league.key}"
+        val expectedLeague = league
+
         lifecycleScope.launch {
-            FootballRepository.loadOrFetchLogoBitmap(this@FootballMatchDetailActivity, "league_${league.key}", logoUrl)
-                ?.let { binding.ivDetailLeagueLogo.setImageBitmap(it) }
+            val bmp = FootballRepository.loadOrFetchLogoBitmap(
+                this@FootballMatchDetailActivity,
+                cacheKey,
+                targetUrl
+            )
+            if (bmp != null && !isFinishing && !isDestroyed) {
+                val activeLeague = latestDetail?.let { FootballLeague.fromKey(it.leagueKey) }
+                    ?: FootballLeague.fromKey(leagueKey)
+                if (activeLeague == expectedLeague) {
+                    binding.ivDetailLeagueLogo.setImageBitmap(bmp)
+                    if (expectedLeague == FootballLeague.EPL) {
+                        androidx.core.widget.ImageViewCompat.setImageTintList(
+                            binding.ivDetailLeagueLogo,
+                            android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE)
+                        )
+                    } else {
+                        androidx.core.widget.ImageViewCompat.setImageTintList(binding.ivDetailLeagueLogo, null)
+                    }
+                }
+            }
         }
     }
 
@@ -96,7 +121,7 @@ class FootballMatchDetailActivity : AppCompatActivity() {
         val round = intent.getStringExtra(EXTRA_ROUND).orEmpty()
 
         binding.tvDetailLeagueName.text = leagueName
-        applyLeagueHeaderLogo(league, leagueLogoUrl)
+        applyLeagueHeaderLogo(league, leagueLogoUrl, league.defaultLogoDarkUrl)
         binding.tvDetailVenue.text = listOf(round, venue).filter { it.isNotBlank() }.joinToString(" • ")
 
         binding.tvDetailHomeCode.text = homeCode
@@ -129,7 +154,7 @@ class FootballMatchDetailActivity : AppCompatActivity() {
         latestDetail = detail
         val league = FootballLeague.fromKey(detail.leagueKey)
         binding.tvDetailLeagueName.text = detail.leagueName.ifBlank { league.displayName }
-        applyLeagueHeaderLogo(league, detail.leagueLogoUrl)
+        applyLeagueHeaderLogo(league, detail.leagueLogoUrl, detail.leagueLogoDarkUrl)
         binding.tvDetailVenue.text = listOf(detail.round, detail.venue).filter { it.isNotBlank() }.joinToString(" • ")
         binding.tvDetailHomeCode.text = detail.home.code
         binding.tvDetailHomeName.text = detail.home.name
