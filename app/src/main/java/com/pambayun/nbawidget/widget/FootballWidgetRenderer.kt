@@ -44,7 +44,9 @@ object FootballWidgetRenderer {
             views.setTextViewText(R.id.widget_title, shortTitle)
             views.setTextViewText(R.id.widget_row_badge, "$rowLimit laga")
 
-            if (leagueLogoBitmap != null) {
+            if (league == FootballLeague.UCL) {
+                views.setImageViewResource(R.id.widget_league_logo, R.drawable.ic_league_ucl)
+            } else if (leagueLogoBitmap != null) {
                 views.setImageViewBitmap(R.id.widget_league_logo, leagueLogoBitmap)
             } else {
                 views.setImageViewResource(R.id.widget_league_logo, fallbackLogoRes)

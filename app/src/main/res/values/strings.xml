@@ -43,6 +43,7 @@
     <string name="widget_ucl_title">UCL</string>
     <string name="widget_ucl_description">Jadwal, skor live WIB, dan favorit klub UEFA Champions League dengan warna &amp; transparansi kustom.</string>
     <string name="tab_standings">Standings</string>
+    <string name="tab_knockout">Knockout</string>
     <string name="tab_lineups">Lineups</string>
     <string name="tab_h2h">H2H</string>
     <string name="lineup_unavailable">Lineup belum diumumkan</string>

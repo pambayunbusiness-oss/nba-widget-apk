@@ -49,6 +49,9 @@ object FootballRepository {
     private fun gameDetailFile(context: Context, eventId: String): File =
         File(gamesCacheDir(context), "$eventId.json")
 
+    private fun uclKnockoutFile(context: Context): File =
+        File(cacheDir(context), "ucl_knockout.json")
+
     fun loadCachedSchedule(context: Context, league: FootballLeague): FootballScheduleFeed? {
         val file = scheduleFile(context, league)
         if (!file.exists()) return null
@@ -70,6 +73,14 @@ object FootballRepository {
         if (!file.exists()) return null
         return runCatching {
             FootballJsonParser.parseGameDetail(file.readText(Charsets.UTF_8), fromCache = true)
+        }.getOrNull()
+    }
+
+    fun loadCachedUclKnockout(context: Context): UclKnockoutFeed? {
+        val file = uclKnockoutFile(context)
+        if (!file.exists()) return null
+        return runCatching {
+            FootballJsonParser.parseUclKnockout(file.readText(Charsets.UTF_8), fromCache = true)
         }.getOrNull()
     }
 
@@ -109,6 +120,25 @@ object FootballRepository {
             }
         }
         loadCachedStandings(context, league)
+    }
+
+    suspend fun fetchUclKnockout(context: Context): UclKnockoutFeed? = withContext(Dispatchers.IO) {
+        val url = "${BuildConfig.FEED_BASE_URL}ucl_knockout.json?t=${System.currentTimeMillis()}"
+        val body = httpGetText(url)
+        if (!body.isNullOrBlank()) {
+            val parsed = runCatching { FootballJsonParser.parseUclKnockout(body, fromCache = false) }.getOrNull()
+            if (parsed != null) {
+                runCatching { uclKnockoutFile(context).writeText(body, Charsets.UTF_8) }
+                val allTies = parsed.rounds.playoffs + parsed.rounds.roundOf16 +
+                    parsed.rounds.quarterFinals + parsed.rounds.semiFinals + parsed.rounds.finalTie
+                allTies.forEach { tie ->
+                    downloadAndCacheLogo(context, "ucl_${tie.home.code}", tie.home.logo)
+                    downloadAndCacheLogo(context, "ucl_${tie.away.code}", tie.away.logo)
+                }
+                return@withContext parsed
+            }
+        }
+        loadCachedUclKnockout(context)
     }
 
     suspend fun fetchGameDetail(

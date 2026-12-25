@@ -4,9 +4,9 @@
 Outputs:
   - football_epl_schedule.json / football_epl_standings.json
   - football_seriea_schedule.json / football_seriea_standings.json
-  - football_ucl_schedule.json / football_ucl_standings.json
-  - football_games/<eventId>.json (lineups, formation + pitch coords, rating, headshot/jersey URLs,
-    decimal odds, H2H history, team stats, key events)
+  - football_ucl_schedule.json / football_ucl_standings.json / ucl_knockout.json
+  - football_games/<eventId>.json (lineups, formation + pitch coords, rating, manager,
+    decimal odds, H2H history, team stats, key events, knockout metadata)
 
 Uses only Python 3 standard library. Safe fallbacks (null / empty lists) when data is unavailable.
 """
@@ -28,6 +28,7 @@ from typing import Any
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 FOOTBALL_GAMES_DIR = ROOT_DIR / "football_games"
+UCL_KNOCKOUT_FILE = ROOT_DIR / "ucl_knockout.json"
 
 WIB = timezone(timedelta(hours=7))
 USER_AGENT = "NBA-Football-Widget-Feed/1.0 (+https://github.com/pambayunbusiness-oss/nba-widget-apk)"
@@ -59,9 +60,9 @@ LEAGUES: dict[str, dict[str, Any]] = {
 
 SEASON_LABEL = os.getenv("FOOTBALL_SEASON", "2026-27")
 LOOKBACK_DAYS = int(os.getenv("FOOTBALL_LOOKBACK_DAYS", "10"))
-LOOKAHEAD_DAYS = int(os.getenv("FOOTBALL_LOOKAHEAD_DAYS", "35"))
-MAX_RECENT_RESULTS = int(os.getenv("FOOTBALL_MAX_RECENT", "20"))
-MAX_UPCOMING_GAMES = int(os.getenv("FOOTBALL_MAX_UPCOMING", "40"))
+LOOKAHEAD_DAYS = int(os.getenv("FOOTBALL_LOOKAHEAD_DAYS", "180"))
+MAX_RECENT_RESULTS = int(os.getenv("FOOTBALL_MAX_RECENT", "40"))
+MAX_UPCOMING_GAMES = int(os.getenv("FOOTBALL_MAX_UPCOMING", "250"))
 MAX_DETAIL_PER_LEAGUE = int(os.getenv("FOOTBALL_MAX_DETAIL_PER_LEAGUE", "16"))
 MAX_KEY_EVENTS = int(os.getenv("FOOTBALL_MAX_KEY_EVENTS", "60"))
 WORKERS = int(os.getenv("FETCH_WORKERS", "8"))
@@ -359,6 +360,65 @@ def parse_team(competitor: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _opt_int_score(val: Any) -> int | None:
+    if val is None or isinstance(val, bool):
+        return None
+    try:
+        return int(round(float(val)))
+    except (TypeError, ValueError):
+        return None
+
+
+def _normalize_knockout_stage(raw: str | None) -> str:
+    s = (raw or "").strip().lower()
+    if not s:
+        return ""
+    if "league-phase" in s or "league phase" in s:
+        return "league-phase"
+    if "playoff" in s:
+        return "knockout-round-playoffs"
+    if "round-of-16" in s or "round of 16" in s or "rd of 16" in s or "r16" == s:
+        return "round-of-16"
+    if "quarterfinal" in s or "quarter-final" in s or "qf" == s:
+        return "quarterfinals"
+    if "semifinal" in s or "semi-final" in s or "sf" == s:
+        return "semifinals"
+    if s == "final" or s.endswith("-final") or "championship" in s:
+        return "final"
+    return s
+
+
+def _extract_event_note(comp: dict[str, Any]) -> str:
+    notes = comp.get("notes") or []
+    for n in notes:
+        if isinstance(n, dict):
+            txt = str(n.get("headline") or n.get("text") or "").strip()
+            if txt:
+                return txt
+    alt = str(comp.get("altGameNote") or "").strip()
+    return alt
+
+
+def format_knockout_display_score(
+    home_score: str | None,
+    away_score: str | None,
+    agg_home: int | None,
+    agg_away: int | None,
+    pen_home: int | None,
+    pen_away: int | None,
+    is_two_leg: bool,
+) -> str:
+    if pen_home is not None and pen_away is not None:
+        hs = home_score if (home_score is not None and str(home_score) != "") else str(agg_home or 0)
+        as_ = away_score if (away_score is not None and str(away_score) != "") else str(agg_away or 0)
+        return f"{hs} ({pen_home}) : {as_} ({pen_away})"
+    if is_two_leg and agg_home is not None and agg_away is not None:
+        return f"{agg_home} : {agg_away}"
+    if home_score is not None and away_score is not None and str(home_score) != "" and str(away_score) != "":
+        return f"{home_score} : {away_score}"
+    return "VS"
+
+
 def parse_event_to_summary(
     event: dict[str, Any],
     league_key: str,
@@ -393,23 +453,61 @@ def parse_event_to_summary(
     venue = str(venue_obj.get("fullName") or venue_obj.get("displayName") or "").strip()
 
     season_obj = event.get("season") or {}
-    round_name = str(
+    series_obj = comp.get("series") if isinstance(comp.get("series"), dict) else None
+    raw_round = str(
         (comp.get("round") or {}).get("name")
+        or (series_obj or {}).get("title")
         or season_obj.get("slug")
         or ""
     ).strip()
+    knockout_stage = _normalize_knockout_stage(season_obj.get("slug") or raw_round)
+    note_text = _extract_event_note(comp)
+
+    leg_obj = comp.get("leg") if isinstance(comp.get("leg"), dict) else {}
+    leg_num = _opt_int_score(leg_obj.get("value"))
+
+    home_info = parse_team(home_comp)
+    away_info = parse_team(away_comp)
+    home_id = str((home_comp.get("team") or {}).get("id") or "")
+    away_id = str((away_comp.get("team") or {}).get("id") or "")
+
+    agg_home = _opt_int_score(home_comp.get("aggregateScore"))
+    agg_away = _opt_int_score(away_comp.get("aggregateScore"))
+    pen_home = _opt_int_score(home_comp.get("shootoutScore"))
+    pen_away = _opt_int_score(away_comp.get("shootoutScore"))
+    winner_code = ""
+    if bool(home_comp.get("winner")):
+        winner_code = home_info["code"]
+    elif bool(away_comp.get("winner")):
+        winner_code = away_info["code"]
+
+    if series_obj:
+        for sc in series_obj.get("competitors") or []:
+            if not isinstance(sc, dict):
+                continue
+            sc_id = str(sc.get("id") or "")
+            if sc_id and sc_id == home_id:
+                if agg_home is None:
+                    agg_home = _opt_int_score(sc.get("aggregateScore"))
+                if not winner_code and bool(sc.get("winner")):
+                    winner_code = home_info["code"]
+            elif sc_id and sc_id == away_id:
+                if agg_away is None:
+                    agg_away = _opt_int_score(sc.get("aggregateScore"))
+                if not winner_code and bool(sc.get("winner")):
+                    winner_code = away_info["code"]
 
     odds_list = comp.get("odds") or []
     has_odds = bool(odds_list and any(isinstance(o, dict) and o for o in odds_list))
 
-    return {
+    summary_obj: dict[str, Any] = {
         "eventId": event_id,
         "league": league_slug,
         "league_key": league_key,
         "league_name": league_name,
         "league_logo_url": league_logo_url,
-        "home": parse_team(home_comp),
-        "away": parse_team(away_comp),
+        "home": home_info,
+        "away": away_info,
         "status": status,
         "statusText": status_text,
         "matchClock": match_clock,
@@ -422,11 +520,33 @@ def parse_event_to_summary(
         "kickoffIso": str(comp.get("date") or event.get("date") or ""),
         "kickoffEpoch": epoch,
         "venue": venue,
-        "round": round_name,
+        "round": raw_round,
         "detailFile": f"football_games/{event_id}.json",
         "hasOdds": has_odds,
         "hasLineup": False,
     }
+    if knockout_stage and knockout_stage != "league-phase":
+        is_two_leg = bool(leg_num is not None or (series_obj and int(series_obj.get("totalCompetitions") or 0) >= 2))
+        summary_obj.update({
+            "knockoutStage": knockout_stage,
+            "leg": leg_num,
+            "aggHome": agg_home,
+            "aggAway": agg_away,
+            "penHome": pen_home,
+            "penAway": pen_away,
+            "winnerCode": winner_code or None,
+            "note": note_text or None,
+            "displayScore": format_knockout_display_score(
+                home_info["score"] if status != "PRE" else None,
+                away_info["score"] if status != "PRE" else None,
+                agg_home,
+                agg_away,
+                pen_home,
+                pen_away,
+                is_two_leg,
+            ),
+        })
+    return summary_obj
 
 
 def _parse_formation_lines(formation: str) -> list[int]:
@@ -506,8 +626,38 @@ def _to_int_stat(stats_map: dict[str, Any], *keys: str) -> int:
     return 0
 
 
+def _extract_manager_name(roster_obj: dict[str, Any]) -> str | None:
+    """Safely extract coach/manager display name if present in ESPN roster/team payload."""
+    for key in ("manager", "coach", "headCoach"):
+        val = roster_obj.get(key)
+        if isinstance(val, str) and val.strip():
+            return val.strip()
+        if isinstance(val, dict):
+            name = str(val.get("displayName") or val.get("fullName") or val.get("name") or "").strip()
+            if name:
+                return name
+    for container in (roster_obj, roster_obj.get("team") or {}):
+        if not isinstance(container, dict):
+            continue
+        coaches = container.get("coaches") or []
+        if isinstance(coaches, list) and coaches:
+            first = coaches[0]
+            if isinstance(first, str) and first.strip():
+                return first.strip()
+            if isinstance(first, dict):
+                name = str(
+                    first.get("displayName")
+                    or first.get("fullName")
+                    or first.get("name")
+                    or f"{first.get('firstName', '')} {first.get('lastName', '')}".strip()
+                ).strip()
+                if name:
+                    return name
+    return None
+
+
 def parse_lineups(rosters: list[dict[str, Any]] | None) -> dict[str, Any]:
-    """Extract home/away lineups with formation, coordinates, rating, headshot/jersey URLs."""
+    """Extract home/away lineups with formation, coordinates, rating, manager, and player metadata."""
     result: dict[str, Any] = {"available": False, "home": None, "away": None}
     if not isinstance(rosters, list) or not rosters:
         return result
@@ -521,6 +671,7 @@ def parse_lineups(rosters: list[dict[str, Any]] | None) -> dict[str, Any]:
             continue
         team = r.get("team") or {}
         formation = str(r.get("formation") or "").strip() or None
+        manager_name = _extract_manager_name(r)
         starters: list[dict[str, Any]] = []
         substitutes: list[dict[str, Any]] = []
 
@@ -613,6 +764,7 @@ def parse_lineups(rosters: list[dict[str, Any]] | None) -> dict[str, Any]:
             "teamCode": str(team.get("abbreviation") or "").upper(),
             "teamName": str(team.get("displayName") or ""),
             "formation": formation,
+            "manager": manager_name,
             "starters": starters,
             "substitutes": substitutes,
         }
@@ -771,7 +923,7 @@ def _extract_calendar_dates(
     league_key: str,
     now_wib: datetime,
 ) -> list[str]:
-    """Return YYYYMMDD date list to fetch for recent results + upcoming schedule."""
+    """Return YYYYMMDD date list to fetch for recent results + full remaining season schedule."""
     start_dt = (now_wib - timedelta(days=LOOKBACK_DAYS)).date()
     end_dt = (now_wib + timedelta(days=LOOKAHEAD_DAYS)).date()
     dates: set[str] = set()
@@ -785,12 +937,45 @@ def _extract_calendar_dates(
                 d = dt.date()
                 if start_dt <= d <= end_dt:
                     dates.add(d.strftime("%Y%m%d"))
-        # Always include today & tomorrow WIB in case of timezone shift
         dates.add(now_wib.strftime("%Y%m%d"))
         dates.add((now_wib + timedelta(days=1)).strftime("%Y%m%d"))
         return sorted(dates)
 
-    # For tournament calendars (e.g. UCL), scan midweek dates (Tue/Wed/Thu) + surrounding days
+    # Tournament calendar (e.g. UCL): nested dict with stage entries (League Phase .. Final)
+    dict_entries: list[dict[str, Any]] = []
+    for item in calendar:
+        if isinstance(item, dict):
+            nested = item.get("entries")
+            if isinstance(nested, list):
+                dict_entries.extend([e for e in nested if isinstance(e, dict)])
+            elif item.get("startDate") and item.get("endDate"):
+                dict_entries.append(item)
+
+    if league_key == "ucl" and dict_entries:
+        lookback = max(LOOKBACK_DAYS, 18)
+        win_start = (now_wib - timedelta(days=lookback)).date()
+        # Allow scanning through the UCL Final even if LOOKAHEAD_DAYS is slightly shorter
+        for entry in dict_entries:
+            label = str(entry.get("label") or "").lower()
+            s_dt = parse_iso(entry.get("startDate"))
+            e_dt = parse_iso(entry.get("endDate"))
+            if s_dt is None or e_dt is None:
+                continue
+            cur = max(s_dt.date(), win_start)
+            stop = min(e_dt.date(), end_dt)
+            is_final = "final" in label and "quarter" not in label and "semi" not in label
+            while cur <= stop:
+                if is_final or cur.weekday() in (1, 2, 3, 5, 6):
+                    if is_final and cur.weekday() in (4, 5, 6):
+                        dates.add(cur.strftime("%Y%m%d"))
+                    elif not is_final and cur.weekday() in (1, 2, 3):
+                        dates.add(cur.strftime("%Y%m%d"))
+                cur += timedelta(days=1)
+        dates.add(now_wib.strftime("%Y%m%d"))
+        dates.add((now_wib + timedelta(days=1)).strftime("%Y%m%d"))
+        return sorted(dates)
+
+    # Fallback scan for any tournament/league without explicit date list
     lookback = max(LOOKBACK_DAYS, 18) if league_key == "ucl" else LOOKBACK_DAYS
     cur = (now_wib - timedelta(days=lookback)).date()
     while cur <= end_dt:
@@ -945,7 +1130,7 @@ def build_game_detail(
     venue = str(venue_obj.get("fullName") or game_summary.get("venue") or "").strip()
     attendance = game_info.get("attendance")
 
-    return {
+    detail_obj: dict[str, Any] = {
         "eventId": game_summary["eventId"],
         "league": game_summary["league"],
         "league_key": game_summary["league_key"],
@@ -971,6 +1156,10 @@ def build_game_detail(
         "h2h": h2h,
         "keyEvents": key_events,
     }
+    for k in ("knockoutStage", "leg", "aggHome", "aggAway", "penHome", "penAway", "winnerCode", "note", "displayScore"):
+        if k in game_summary:
+            detail_obj[k] = game_summary[k]
+    return detail_obj
 
 
 def fetch_detail_task(
@@ -1008,6 +1197,193 @@ def sort_recent_results(games: list[dict[str, Any]]) -> list[dict[str, Any]]:
     )
 
 
+def _build_knockout_ties(stage_key: str, events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Group leg-1 and leg-2 events between the same club pair into a single bracket tie."""
+    grouped: dict[tuple[str, ...], list[dict[str, Any]]] = {}
+    for ev in events:
+        h_code = (ev.get("home") or {}).get("code") or ""
+        a_code = (ev.get("away") or {}).get("code") or ""
+        pair_key = tuple(sorted([h_code, a_code])) if (h_code and a_code) else (ev["eventId"],)
+        grouped.setdefault(pair_key, []).append(ev)
+
+    ties: list[dict[str, Any]] = []
+    for idx, (pair_key, leg_events) in enumerate(
+        sorted(grouped.items(), key=lambda kv: min(e.get("kickoffEpoch") or 0 for e in kv[1])),
+        start=1,
+    ):
+        leg_events.sort(key=lambda e: (e.get("leg") or 9, e.get("kickoffEpoch") or 0, e["eventId"]))
+        # Anchor team order on the latest leg (or first leg if only one)
+        anchor = leg_events[-1]
+        home_team = dict(anchor["home"])
+        away_team = dict(anchor["away"])
+        h_code = home_team["code"]
+        a_code = away_team["code"]
+
+        is_final = stage_key == "final"
+        is_two_leg = not is_final and (len(leg_events) > 1 or any(e.get("leg") is not None for e in leg_events))
+
+        agg_home = anchor.get("aggHome")
+        agg_away = anchor.get("aggAway")
+        pen_home = anchor.get("penHome")
+        pen_away = anchor.get("penAway")
+        winner_code = anchor.get("winnerCode") or ""
+        note_text = anchor.get("note") or ""
+
+        legs_out: list[dict[str, Any]] = []
+        calc_h = 0
+        calc_a = 0
+        played_legs = 0
+        for leg_ev in leg_events:
+            lh = leg_ev["home"]
+            la = leg_ev["away"]
+            if leg_ev["status"] in ("LIVE", "FINAL"):
+                played_legs += 1
+                hs_i = _opt_int_score(lh.get("score"))
+                as_i = _opt_int_score(la.get("score"))
+                if hs_i is not None and as_i is not None:
+                    if lh["code"] == h_code:
+                        calc_h += hs_i
+                        calc_a += as_i
+                    else:
+                        calc_h += as_i
+                        calc_a += hs_i
+            if pen_home is None and leg_ev.get("penHome") is not None:
+                if lh["code"] == h_code:
+                    pen_home = leg_ev.get("penHome")
+                    pen_away = leg_ev.get("penAway")
+                else:
+                    pen_home = leg_ev.get("penAway")
+                    pen_away = leg_ev.get("penHome")
+            if not winner_code and leg_ev.get("winnerCode"):
+                winner_code = leg_ev["winnerCode"]
+            if not note_text and leg_ev.get("note"):
+                note_text = leg_ev["note"]
+            legs_out.append({
+                "eventId": leg_ev["eventId"],
+                "leg": leg_ev.get("leg"),
+                "homeCode": lh["code"],
+                "awayCode": la["code"],
+                "homeScore": lh["score"],
+                "awayScore": la["score"],
+                "status": leg_ev["status"],
+                "statusText": leg_ev["statusText"],
+                "kickoffWib": leg_ev["kickoffWib"],
+            })
+
+        if is_two_leg and played_legs > 0 and (agg_home is None or agg_away is None):
+            agg_home = calc_h
+            agg_away = calc_a
+
+        statuses = {e["status"] for e in leg_events}
+        if "LIVE" in statuses:
+            tie_status = "LIVE"
+        elif winner_code or (statuses == {"FINAL"} and (not is_two_leg or len(leg_events) >= 2)):
+            tie_status = "FINAL"
+        elif "FINAL" in statuses:
+            tie_status = "IN_PROGRESS"
+        else:
+            tie_status = "PRE"
+
+        display_score = format_knockout_display_score(
+            home_team["score"] if tie_status != "PRE" else None,
+            away_team["score"] if tie_status != "PRE" else None,
+            agg_home,
+            agg_away,
+            pen_home,
+            pen_away,
+            is_two_leg,
+        )
+
+        ties.append({
+            "tieId": f"{stage_key}_{idx}_{h_code}_{a_code}",
+            "eventId": anchor["eventId"],
+            "round": stage_key,
+            "slot": idx,
+            "home": home_team,
+            "away": away_team,
+            "isTwoLeg": is_two_leg,
+            "aggHome": agg_home,
+            "aggAway": agg_away,
+            "penHome": pen_home,
+            "penAway": pen_away,
+            "displayScore": display_score,
+            "status": tie_status,
+            "statusText": anchor.get("statusText", ""),
+            "winnerCode": winner_code or None,
+            "note": note_text or None,
+            "kickoffWib": anchor.get("kickoffWib", ""),
+            "legs": legs_out,
+        })
+    return ties
+
+
+def build_ucl_knockout_payload(
+    all_events: list[dict[str, Any]],
+    logo_light: str,
+    logo_dark: str,
+    updated_at: str,
+) -> dict[str, Any]:
+    buckets: dict[str, list[dict[str, Any]]] = {
+        "knockout-round-playoffs": [],
+        "round-of-16": [],
+        "quarterfinals": [],
+        "semifinals": [],
+        "final": [],
+    }
+    for ev in all_events:
+        st = ev.get("knockoutStage") or ""
+        if st in buckets:
+            buckets[st].append(ev)
+
+    playoffs = _build_knockout_ties("knockout-round-playoffs", buckets["knockout-round-playoffs"])
+    r16 = _build_knockout_ties("round-of-16", buckets["round-of-16"])
+    qf = _build_knockout_ties("quarterfinals", buckets["quarterfinals"])
+    sf = _build_knockout_ties("semifinals", buckets["semifinals"])
+    final = _build_knockout_ties("final", buckets["final"])
+
+    has_r16_plus = bool(r16 or qf or sf or final)
+    if final:
+        stage = "final"
+    elif sf:
+        stage = "semifinals"
+    elif qf:
+        stage = "quarterfinals"
+    elif r16:
+        stage = "round-of-16"
+    elif playoffs:
+        stage = "knockout-round-playoffs"
+    else:
+        stage = "league-phase"
+
+    if has_r16_plus:
+        msg = "Bracket fase gugur UEFA Champions League aktif."
+    elif playoffs:
+        msg = "Playoff fase gugur berlangsung. Bracket utama 16 Besar aktif setelah drawing R16."
+    else:
+        msg = "Masih League Phase. Bracket fase gugur aktif mulai babak 16 Besar (Round of 16)."
+
+    return {
+        "league": "uefa.champions",
+        "league_key": "ucl",
+        "league_name": "UEFA Champions League",
+        "league_logo_url": logo_light,
+        "league_logo_dark_url": logo_dark,
+        "updatedAt": updated_at,
+        "season": SEASON_LABEL,
+        "stage": stage,
+        "active": has_r16_plus,
+        "hasPlayoffs": bool(playoffs),
+        "message": msg,
+        "rounds": {
+            "playoffs": playoffs,
+            "roundOf16": r16,
+            "quarterFinals": qf,
+            "semiFinals": sf,
+            "final": final,
+        },
+    }
+
+
 def process_league(league_key: str, cfg: dict[str, Any], updated_at: str, skip_details: bool) -> dict[str, Any]:
     slug = cfg["slug"]
     schedule_path = ROOT_DIR / f"football_{league_key}_schedule.json"
@@ -1018,6 +1394,8 @@ def process_league(league_key: str, cfg: dict[str, Any], updated_at: str, skip_d
         cached = load_json_safe(schedule_path)
         if cached:
             print(f"[WARN] No events fetched for {league_key}; keeping cached {schedule_path.name}")
+            if league_key == "ucl" and not UCL_KNOCKOUT_FILE.exists():
+                write_json(UCL_KNOCKOUT_FILE, build_ucl_knockout_payload([], logo_light, logo_dark, updated_at))
             return {"league": league_key, "games": len(cached.get("games", [])), "recent": len(cached.get("recentResults", [])), "details": 0}
 
     upcoming = sort_upcoming_games([e for e in all_events if e["status"] in ("LIVE", "PRE")])[:MAX_UPCOMING_GAMES]
@@ -1065,6 +1443,10 @@ def process_league(league_key: str, cfg: dict[str, Any], updated_at: str, skip_d
         "recentResults": recent,
     }
     write_json(schedule_path, schedule_payload)
+
+    if league_key == "ucl":
+        knockout_payload = build_ucl_knockout_payload(all_events, logo_light, logo_dark, updated_at)
+        write_json(UCL_KNOCKOUT_FILE, knockout_payload)
 
     standings_payload = fetch_standings(league_key, cfg, logo_light, logo_dark, updated_at)
     if standings_payload and standings_payload.get("groups"):

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp"
+    android:height="36dp"
+    android:viewportWidth="36"
+    android:viewportHeight="36">
+    <!-- Classic soccer jersey silhouette (Goalkeeper: Amber Gold) -->
+    <path
+        android:fillColor="#D97706"
+        android:pathData="M11.5,5.5L5.2,9.2L2.5,14.8L7.2,17.2L9.5,13.6L9.5,30.5L26.5,30.5L26.5,13.6L28.8,17.2L33.5,14.8L30.8,9.2L24.5,5.5L22.2,6.5C21.2,8.4 19.8,9.3 18,9.3C16.2,9.3 14.8,8.4 13.8,6.5L11.5,5.5Z"
+        android:strokeColor="#FDE68A"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.4" />
+    <!-- Collar accent -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M13.8,6.5C14.8,8.4 16.2,9.3 18,9.3C19.8,9.3 21.2,8.4 22.2,6.5"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.1" />
+</vector>

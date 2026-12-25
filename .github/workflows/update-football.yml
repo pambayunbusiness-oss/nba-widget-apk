@@ -21,7 +21,7 @@ concurrency:
 jobs:
   update-football:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -31,11 +31,13 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Fetch ESPN Football (EPL, Serie A, UCL) schedules, standings, and match details
+      - name: Fetch ESPN Football (EPL, Serie A, UCL) schedules, standings, knockout bracket, and match details
         env:
           TZ: Asia/Jakarta
           FOOTBALL_LOOKBACK_DAYS: "10"
-          FOOTBALL_LOOKAHEAD_DAYS: "35"
+          FOOTBALL_LOOKAHEAD_DAYS: "180"
+          FOOTBALL_MAX_UPCOMING: "250"
+          FOOTBALL_MAX_RECENT: "40"
           FOOTBALL_MAX_DETAIL_PER_LEAGUE: "16"
         run: python3 scripts/fetch_football.py --leagues "${{ github.event.inputs.leagues || 'epl,seriea,ucl' }}"
 
@@ -45,7 +47,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add football_epl_schedule.json football_seriea_schedule.json football_ucl_schedule.json \
                   football_epl_standings.json football_seriea_standings.json football_ucl_standings.json \
-                  football_games/
+                  ucl_knockout.json football_games/
           if git diff --cached --quiet; then
             echo "No Football feed changes to commit."
           else

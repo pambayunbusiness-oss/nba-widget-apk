@@ -1,13 +1,13 @@
 package com.pambayun.nbawidget.ui
 
-import android.graphics.Outline
+import android.graphics.Color
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.ViewOutlineProvider
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -17,9 +17,7 @@ import androidx.lifecycle.lifecycleScope
 import com.pambayun.nbawidget.R
 import com.pambayun.nbawidget.data.FootballGameDetail
 import com.pambayun.nbawidget.data.FootballLineupPlayer
-import com.pambayun.nbawidget.data.FootballRepository
 import com.pambayun.nbawidget.databinding.FragmentFootballLineupsBinding
-import kotlinx.coroutines.launch
 
 class FootballLineupsFragment : Fragment(), FootballMatchDetailListener {
 
@@ -76,18 +74,27 @@ class FootballLineupsFragment : Fragment(), FootballMatchDetailListener {
 
         val homeSubs = lu.home?.substitutes.orEmpty()
         val awaySubs = lu.away?.substitutes.orEmpty()
-        if (homeSubs.isEmpty() && awaySubs.isEmpty()) {
-            binding.benchContainer.visibility = View.GONE
-        } else {
-            binding.benchContainer.visibility = View.VISIBLE
-            populateSubsList(binding.listSubsHome, detail.home.code, homeSubs, isHome = true)
-            populateSubsList(binding.listSubsAway, detail.away.code, awaySubs, isHome = false)
-        }
+        binding.benchContainer.visibility = View.VISIBLE
+        populateSubsList(
+            container = binding.listSubsHome,
+            teamCode = detail.home.code,
+            managerName = lu.home?.manager,
+            subs = homeSubs,
+            isHome = true
+        )
+        populateSubsList(
+            container = binding.listSubsAway,
+            teamCode = detail.away.code,
+            managerName = lu.away?.manager,
+            subs = awaySubs,
+            isHome = false
+        )
     }
 
     private fun populateSubsList(
         container: LinearLayout,
         teamCode: String,
+        managerName: String?,
         subs: List<FootballLineupPlayer>,
         isHome: Boolean
     ) {
@@ -104,9 +111,30 @@ class FootballLineupsFragment : Fragment(), FootballMatchDetailListener {
             )
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             paint.isFakeBoldText = true
-            setPadding(0, 0, 0, dp(6))
+            setPadding(0, 0, 0, dp(2))
         }
         container.addView(header)
+
+        // Manager label directly above each team's bench list (fallback "Manager: -")
+        val tvManager = TextView(ctx).apply {
+            val cleanManager = managerName?.trim().orEmpty().ifBlank { "-" }
+            text = "Manager: $cleanManager"
+            setTextColor(ContextCompat.getColor(ctx, R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
+            setPadding(0, 0, 0, dp(6))
+        }
+        container.addView(tvManager)
+
+        if (subs.isEmpty()) {
+            container.addView(
+                TextView(ctx).apply {
+                    text = "-"
+                    setTextColor(ContextCompat.getColor(ctx, R.color.text_muted))
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+                }
+            )
+            return
+        }
 
         subs.forEach { player ->
             val row = LinearLayout(ctx).apply {
@@ -114,24 +142,39 @@ class FootballLineupsFragment : Fragment(), FootballMatchDetailListener {
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(0, dp(4), 0, dp(4))
             }
-            val iv = ImageView(ctx).apply {
-                layoutParams = LinearLayout.LayoutParams(dp(24), dp(24))
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                setImageResource(R.drawable.ic_player_placeholder)
-                outlineProvider = object : ViewOutlineProvider() {
-                    override fun getOutline(view: View, outline: android.graphics.Outline) {
-                        outline.setOval(0, 0, view.width, view.height)
+
+            // Jersey shirt icon + centered jersey number (no miniface headshots)
+            val jerseyFrame = FrameLayout(ctx).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(28), dp(26))
+            }
+            val isGk = player.position.equals("G", ignoreCase = true) ||
+                player.position.equals("GK", ignoreCase = true)
+            val ivJersey = ImageView(ctx).apply {
+                layoutParams = FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setImageResource(
+                    when {
+                        isGk -> R.drawable.ic_jersey_gk
+                        isHome -> R.drawable.ic_jersey_home
+                        else -> R.drawable.ic_jersey_away
                     }
-                }
-                clipToOutline = true
-                tag = player.cacheKey
+                )
             }
-            viewLifecycleOwner.lifecycleScope.launch {
-                val bmp = FootballRepository.loadOrFetchMinifaceForPlayer(ctx, player)
-                if (bmp != null && _binding != null && iv.tag == player.cacheKey) {
-                    iv.setImageBitmap(bmp)
-                }
+            val tvNum = TextView(ctx).apply {
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.CENTER
+                ).apply { topMargin = dp(1) }
+                text = player.jersey.ifBlank { "-" }
+                setTextColor(Color.WHITE)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f)
+                paint.isFakeBoldText = true
+                includeFontPadding = false
+                setShadowLayer(2f, 0f, 1f, Color.parseColor("#B3000000"))
             }
+            jerseyFrame.addView(ivJersey)
+            jerseyFrame.addView(tvNum)
 
             val textCol = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
@@ -140,8 +183,7 @@ class FootballLineupsFragment : Fragment(), FootballMatchDetailListener {
                 }
             }
             val tvName = TextView(ctx).apply {
-                val jerseyPrefix = if (player.jersey.isNotBlank()) "#${player.jersey} " else ""
-                text = "$jerseyPrefix${player.shortName.ifBlank { player.name }}"
+                text = player.shortName.ifBlank { player.name }
                 setTextColor(ContextCompat.getColor(ctx, R.color.text_primary))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
                 maxLines = 1
@@ -161,7 +203,7 @@ class FootballLineupsFragment : Fragment(), FootballMatchDetailListener {
             }
             textCol.addView(tvName)
             textCol.addView(tvSubMeta)
-            row.addView(iv)
+            row.addView(jerseyFrame)
             row.addView(textCol)
             container.addView(row)
         }

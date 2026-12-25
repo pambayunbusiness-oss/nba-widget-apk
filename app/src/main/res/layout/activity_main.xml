@@ -22,11 +22,11 @@
 
         <ImageView
             android:id="@+id/iv_app_header_logo"
-            android:layout_width="16dp"
+            android:layout_width="34dp"
             android:layout_height="34dp"
-            android:contentDescription="@string/nba_label"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_nba_logo" />
+            android:contentDescription="@string/app_name"
+            android:scaleType="centerCrop"
+            android:src="@drawable/ic_app_header_logo" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -38,7 +38,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="NBA Widget Live"
+                android:text="Kontol Balado"
                 android:textColor="@color/text_primary"
                 android:textSize="17sp"
                 android:textStyle="bold" />

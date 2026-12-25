@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Subtle halo glow -->
+    <path
+        android:fillColor="#26F5C542"
+        android:pathData="M24,4a18,18 0,1 0,0 36a18,18 0,1 0,0 -36z" />
+    <!-- Handles -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M14,12C9.5,12 8,16 8,19.5C8,23.5 11,26 15.5,26.5M34,12C38.5,12 40,16 40,19.5C40,23.5 37,26 32.5,26.5"
+        android:strokeColor="#E8EEF8"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.4" />
+    <!-- Cup bowl -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M14,10h20v11c0,6.2 -4.2,11 -10,11s-10,-4.8 -10,-11V10z" />
+    <!-- Inner subtle shine -->
+    <path
+        android:fillColor="#CBD5E1"
+        android:pathData="M24,10h10v11c0,6.2 -4.2,11 -10,11V10z" />
+    <!-- Stem & pedestal base -->
+    <path
+        android:fillColor="#E2E8F0"
+        android:pathData="M21,31h6v5h-6z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M16,36h16l2,4H14l2,-4z" />
+    <!-- Center star accent -->
+    <path
+        android:fillColor="#F5C542"
+        android:pathData="M24,15l1.4,3.1 3.3,0.4 -2.5,2.3 0.7,3.3 -2.9,-1.7 -2.9,1.7 0.7,-3.3 -2.5,-2.3 3.3,-0.4z" />
+</vector>

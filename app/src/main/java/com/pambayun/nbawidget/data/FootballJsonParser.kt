@@ -117,6 +117,15 @@ object FootballJsonParser {
             venue = optCleanString(root, "venue"),
             attendance = attendance,
             round = optCleanString(root, "round"),
+            knockoutStage = optCleanString(root, "knockoutStage"),
+            leg = optNullableInt(root, "leg"),
+            aggHome = optNullableInt(root, "aggHome"),
+            aggAway = optNullableInt(root, "aggAway"),
+            penHome = optNullableInt(root, "penHome"),
+            penAway = optNullableInt(root, "penAway"),
+            winnerCode = optNullableString(root, "winnerCode"),
+            note = optNullableString(root, "note"),
+            displayScore = optNullableString(root, "displayScore"),
             home = parseTeam(root.optJSONObject("home")),
             away = parseTeam(root.optJSONObject("away")),
             homeStats = parseTeamStats(statsObj?.optJSONObject("home")),
@@ -127,6 +136,84 @@ object FootballJsonParser {
             keyEvents = parseKeyEvents(root.optJSONArray("keyEvents")),
             fromCache = fromCache
         )
+    }
+
+    fun parseUclKnockout(jsonText: String, fromCache: Boolean): UclKnockoutFeed {
+        val root = JSONObject(jsonText)
+        val roundsObj = root.optJSONObject("rounds")
+        val rounds = UclKnockoutRounds(
+            playoffs = parseKnockoutTies(roundsObj?.optJSONArray("playoffs"), "knockout-round-playoffs"),
+            roundOf16 = parseKnockoutTies(roundsObj?.optJSONArray("roundOf16"), "round-of-16"),
+            quarterFinals = parseKnockoutTies(roundsObj?.optJSONArray("quarterFinals"), "quarterfinals"),
+            semiFinals = parseKnockoutTies(roundsObj?.optJSONArray("semiFinals"), "semifinals"),
+            finalTie = parseKnockoutTies(roundsObj?.optJSONArray("final"), "final")
+        )
+        return UclKnockoutFeed(
+            league = optCleanString(root, "league").ifBlank { "uefa.champions" },
+            leagueKey = optCleanString(root, "league_key").ifBlank { "ucl" },
+            leagueName = optCleanString(root, "league_name").ifBlank { "UEFA Champions League" },
+            updatedAt = optCleanString(root, "updatedAt"),
+            season = optCleanString(root, "season").ifBlank { "2026-27" },
+            stage = optCleanString(root, "stage").ifBlank { "league-phase" },
+            active = root.optBoolean("active", rounds.hasMainBracket()),
+            hasPlayoffs = root.optBoolean("hasPlayoffs", rounds.playoffs.isNotEmpty()),
+            message = optCleanString(root, "message").ifBlank {
+                "Masih League Phase. Bracket fase gugur aktif mulai babak 16 Besar (Round of 16)."
+            },
+            rounds = rounds,
+            fromCache = fromCache
+        )
+    }
+
+    private fun parseKnockoutTies(arr: JSONArray?, defaultRound: String): List<UclKnockoutTie> {
+        if (arr == null) return emptyList()
+        val list = mutableListOf<UclKnockoutTie>()
+        for (i in 0 until arr.length()) {
+            val t = arr.optJSONObject(i) ?: continue
+            val legsArr = t.optJSONArray("legs")
+            val legs = mutableListOf<UclKnockoutLeg>()
+            if (legsArr != null) {
+                for (j in 0 until legsArr.length()) {
+                    val l = legsArr.optJSONObject(j) ?: continue
+                    legs.add(
+                        UclKnockoutLeg(
+                            eventId = optCleanString(l, "eventId"),
+                            leg = optNullableInt(l, "leg"),
+                            homeCode = optCleanString(l, "homeCode"),
+                            awayCode = optCleanString(l, "awayCode"),
+                            homeScore = optCleanString(l, "homeScore").ifBlank { "0" },
+                            awayScore = optCleanString(l, "awayScore").ifBlank { "0" },
+                            status = optCleanString(l, "status").ifBlank { "PRE" },
+                            statusText = optCleanString(l, "statusText"),
+                            kickoffWib = optCleanString(l, "kickoffWib")
+                        )
+                    )
+                }
+            }
+            list.add(
+                UclKnockoutTie(
+                    tieId = optCleanString(t, "tieId").ifBlank { "${defaultRound}_${i + 1}" },
+                    eventId = optCleanString(t, "eventId"),
+                    round = optCleanString(t, "round").ifBlank { defaultRound },
+                    slot = t.optInt("slot", i + 1),
+                    home = parseTeam(t.optJSONObject("home")),
+                    away = parseTeam(t.optJSONObject("away")),
+                    isTwoLeg = t.optBoolean("isTwoLeg", defaultRound != "final"),
+                    aggHome = optNullableInt(t, "aggHome"),
+                    aggAway = optNullableInt(t, "aggAway"),
+                    penHome = optNullableInt(t, "penHome"),
+                    penAway = optNullableInt(t, "penAway"),
+                    displayScore = optCleanString(t, "displayScore").ifBlank { "VS" },
+                    status = optCleanString(t, "status").ifBlank { "PRE" },
+                    statusText = optCleanString(t, "statusText"),
+                    winnerCode = optNullableString(t, "winnerCode"),
+                    note = optNullableString(t, "note"),
+                    kickoffWib = optCleanString(t, "kickoffWib"),
+                    legs = legs
+                )
+            )
+        }
+        return list.sortedBy { it.slot }
     }
 
     fun sortUpcoming(games: List<FootballGame>): List<FootballGame> {
@@ -258,6 +345,7 @@ object FootballJsonParser {
             teamCode = optCleanString(obj, "teamCode"),
             teamName = optCleanString(obj, "teamName"),
             formation = optNullableString(obj, "formation"),
+            manager = optNullableString(obj, "manager"),
             starters = parseLineupPlayers(obj.optJSONArray("starters")),
             substitutes = parseLineupPlayers(obj.optJSONArray("substitutes"))
         )
@@ -415,6 +503,12 @@ object FootballJsonParser {
 
     private fun optNullableString(obj: JSONObject, key: String): String? {
         return optCleanString(obj, key).ifBlank { null }
+    }
+
+    private fun optNullableInt(obj: JSONObject, key: String): Int? {
+        if (!obj.has(key) || obj.isNull(key)) return null
+        val s = optCleanString(obj, key)
+        return s.toIntOrNull() ?: s.toDoubleOrNull()?.toInt()
     }
 
     private fun optNullableFloat(obj: JSONObject, key: String): Float? {

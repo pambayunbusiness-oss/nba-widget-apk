@@ -3,24 +3,20 @@ package com.pambayun.nbawidget.ui
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.RectF
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import com.pambayun.nbawidget.R
 import com.pambayun.nbawidget.data.FootballLineupPlayer
-import com.pambayun.nbawidget.data.FootballRepository
 import com.pambayun.nbawidget.data.FootballTeamLineup
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import java.util.Locale
 
 class FootballPitchView @JvmOverloads constructor(
@@ -111,30 +107,21 @@ class FootballPitchView @JvmOverloads constructor(
         starters.forEachIndexed { idx, player ->
             val (nx, ny) = coords[idx]
             val node = inflater.inflate(R.layout.item_pitch_player, this, false)
-            val ivFace = node.findViewById<ImageView>(R.id.iv_pitch_miniface)
+            val ivJersey = node.findViewById<ImageView>(R.id.iv_pitch_jersey)
+            val tvJerseyNum = node.findViewById<TextView>(R.id.tv_pitch_jersey_num)
             val tvRating = node.findViewById<TextView>(R.id.tv_pitch_rating)
             val tvLabel = node.findViewById<TextView>(R.id.tv_pitch_label)
 
-            ivFace.setBackgroundResource(
-                if (isHome) R.drawable.bg_miniface_ring_home else R.drawable.bg_miniface_ring_away
-            )
-            // Circular clip for clean miniface rendering
-            ivFace.outlineProvider = object : ViewOutlineProvider() {
-                override fun getOutline(view: View, outline: Outline) {
-                    outline.setOval(0, 0, view.width, view.height)
-                }
+            val isGk = player.formationPlace == 1 ||
+                player.position.equals("G", ignoreCase = true) ||
+                player.position.equals("GK", ignoreCase = true)
+            val jerseyRes = when {
+                isGk -> R.drawable.ic_jersey_gk
+                isHome -> R.drawable.ic_jersey_home
+                else -> R.drawable.ic_jersey_away
             }
-            ivFace.clipToOutline = true
-
-            // Safe placeholder until cached/network miniface finishes loading
-            ivFace.setImageResource(R.drawable.ic_player_placeholder)
-            ivFace.tag = player.cacheKey
-            scope.launch {
-                val bmp = FootballRepository.loadOrFetchMinifaceForPlayer(context, player)
-                if (bmp != null && ivFace.tag == player.cacheKey) {
-                    ivFace.setImageBitmap(bmp)
-                }
-            }
+            ivJersey.setImageResource(jerseyRes)
+            tvJerseyNum.text = player.jersey.ifBlank { "-" }
 
             // Hide rating badge cleanly when rating is absent in feed
             val rating = player.rating
@@ -145,10 +132,8 @@ class FootballPitchView @JvmOverloads constructor(
                 tvRating.visibility = View.GONE
             }
 
-            // Number + compact short surname
-            val shortToken = formatCompactName(player.shortName.ifBlank { player.name })
-            val labelText = if (player.jersey.isNotBlank()) "${player.jersey} $shortToken" else shortToken
-            tvLabel.text = labelText
+            // Compact short surname below jersey
+            tvLabel.text = formatCompactName(player.shortName.ifBlank { player.name })
 
             node.setOnClickListener {
                 showPlayerDialog(player, team.teamName.ifBlank { team.teamCode })

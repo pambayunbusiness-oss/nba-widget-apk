@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/bracket_tie_root"
+    android:layout_width="118dp"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_bracket_card"
+    android:clickable="true"
+    android:focusable="true"
+    android:orientation="vertical"
+    android:paddingStart="7dp"
+    android:paddingTop="6dp"
+    android:paddingEnd="7dp"
+    android:paddingBottom="6dp">
+
+    <!-- Status / Round micro pill -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/tv_tie_meta"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="TBD"
+            android:textColor="@color/text_muted"
+            android:textSize="8.5sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tv_tie_status"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="PRE"
+            android:textColor="@color/accent_purple"
+            android:textSize="8sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Home team row -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/iv_tie_home_logo"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:contentDescription="Home"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_football_team_fallback" />
+
+        <TextView
+            android:id="@+id/tv_tie_home_code"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="5dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="TBD"
+            android:textColor="@color/text_primary"
+            android:textSize="10.5sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tv_tie_home_score"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="-"
+            android:textColor="@color/text_primary"
+            android:textSize="10.5sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Subtle divider -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="0.8dp"
+        android:layout_marginTop="3dp"
+        android:layout_marginBottom="3dp"
+        android:background="#26FFFFFF" />
+
+    <!-- Away team row -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/iv_tie_away_logo"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:contentDescription="Away"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_football_team_fallback" />
+
+        <TextView
+            android:id="@+id/tv_tie_away_code"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="5dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="TBD"
+            android:textColor="@color/text_primary"
+            android:textSize="10.5sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tv_tie_away_score"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="-"
+            android:textColor="@color/text_primary"
+            android:textSize="10.5sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Aggregate / penalty score pill e.g. "1 (4) : 1 (3)" -->
+    <TextView
+        android:id="@+id/tv_tie_display_score"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:background="#1AFFFFFF"
+        android:gravity="center"
+        android:paddingTop="1.5dp"
+        android:paddingBottom="1.5dp"
+        android:text="1 (4) : 1 (3)"
+        android:textColor="@color/accent_gold"
+        android:textSize="8.5sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+</LinearLayout>

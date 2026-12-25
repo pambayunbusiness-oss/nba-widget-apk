@@ -44,19 +44,37 @@ class FootballMatchDetailActivity : AppCompatActivity() {
         binding.btnDetailRefresh.setOnClickListener { fetchLatestDetail() }
 
         binding.viewPager.adapter = FootballDetailPagerAdapter(this)
-        binding.viewPager.offscreenPageLimit = 2
+        binding.viewPager.offscreenPageLimit = 3
 
         TabLayoutMediator(binding.tabLayout, binding.viewPager) { tab, position ->
             tab.text = when (position) {
                 0 -> getString(R.string.tab_lineups)
                 1 -> getString(R.string.tab_odds)
-                else -> getString(R.string.tab_h2h)
+                2 -> getString(R.string.tab_h2h)
+                else -> getString(R.string.tab_standings)
             }
         }.attach()
 
         if (eventId.isNotEmpty()) {
             FootballRepository.loadCachedGameDetail(this, eventId)?.let { applyDetail(it) }
             fetchLatestDetail()
+        }
+    }
+
+    private fun applyLeagueHeaderLogo(league: FootballLeague, logoUrl: String) {
+        if (league == FootballLeague.UCL) {
+            binding.ivDetailLeagueLogo.setImageResource(R.drawable.ic_league_ucl)
+            androidx.core.widget.ImageViewCompat.setImageTintList(
+                binding.ivDetailLeagueLogo,
+                android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE)
+            )
+            return
+        }
+        androidx.core.widget.ImageViewCompat.setImageTintList(binding.ivDetailLeagueLogo, null)
+        binding.ivDetailLeagueLogo.setImageResource(FootballWidgetRenderer.fallbackLogoResFor(league))
+        lifecycleScope.launch {
+            FootballRepository.loadOrFetchLogoBitmap(this@FootballMatchDetailActivity, "league_${league.key}", logoUrl)
+                ?.let { binding.ivDetailLeagueLogo.setImageBitmap(it) }
         }
     }
 
@@ -78,7 +96,7 @@ class FootballMatchDetailActivity : AppCompatActivity() {
         val round = intent.getStringExtra(EXTRA_ROUND).orEmpty()
 
         binding.tvDetailLeagueName.text = leagueName
-        binding.ivDetailLeagueLogo.setImageResource(FootballWidgetRenderer.fallbackLogoResFor(league))
+        applyLeagueHeaderLogo(league, leagueLogoUrl)
         binding.tvDetailVenue.text = listOf(round, venue).filter { it.isNotBlank() }.joinToString(" • ")
 
         binding.tvDetailHomeCode.text = homeCode
@@ -88,8 +106,6 @@ class FootballMatchDetailActivity : AppCompatActivity() {
         updateScoreAndStatus(status, statusText, homeScore, awayScore)
 
         lifecycleScope.launch {
-            FootballRepository.loadOrFetchLogoBitmap(this@FootballMatchDetailActivity, "league_${league.key}", leagueLogoUrl)
-                ?.let { binding.ivDetailLeagueLogo.setImageBitmap(it) }
             FootballRepository.loadOrFetchLogoBitmap(this@FootballMatchDetailActivity, "${league.key}_$homeCode", homeLogo)
                 ?.let { binding.ivDetailHomeLogo.setImageBitmap(it) }
             FootballRepository.loadOrFetchLogoBitmap(this@FootballMatchDetailActivity, "${league.key}_$awayCode", awayLogo)
@@ -113,6 +129,7 @@ class FootballMatchDetailActivity : AppCompatActivity() {
         latestDetail = detail
         val league = FootballLeague.fromKey(detail.leagueKey)
         binding.tvDetailLeagueName.text = detail.leagueName.ifBlank { league.displayName }
+        applyLeagueHeaderLogo(league, detail.leagueLogoUrl)
         binding.tvDetailVenue.text = listOf(detail.round, detail.venue).filter { it.isNotBlank() }.joinToString(" • ")
         binding.tvDetailHomeCode.text = detail.home.code
         binding.tvDetailHomeName.text = detail.home.name
@@ -127,8 +144,6 @@ class FootballMatchDetailActivity : AppCompatActivity() {
         binding.tvDetailCacheNotice.visibility = if (detail.fromCache) View.VISIBLE else View.GONE
 
         lifecycleScope.launch {
-            FootballRepository.loadOrFetchLogoBitmap(this@FootballMatchDetailActivity, "league_${league.key}", detail.leagueLogoUrl)
-                ?.let { binding.ivDetailLeagueLogo.setImageBitmap(it) }
             FootballRepository.loadOrFetchLogoBitmap(this@FootballMatchDetailActivity, "${league.key}_${detail.home.code}", detail.home.logo)
                 ?.let { binding.ivDetailHomeLogo.setImageBitmap(it) }
             FootballRepository.loadOrFetchLogoBitmap(this@FootballMatchDetailActivity, "${league.key}_${detail.away.code}", detail.away.logo)
@@ -168,11 +183,12 @@ class FootballMatchDetailActivity : AppCompatActivity() {
     }
 
     private class FootballDetailPagerAdapter(activity: AppCompatActivity) : FragmentStateAdapter(activity) {
-        override fun getItemCount(): Int = 3
+        override fun getItemCount(): Int = 4
         override fun createFragment(position: Int): Fragment = when (position) {
             0 -> FootballLineupsFragment()
             1 -> FootballOddsFragment()
-            else -> FootballH2hFragment()
+            2 -> FootballH2hFragment()
+            else -> FootballMatchStandingsFragment()
         }
     }
 

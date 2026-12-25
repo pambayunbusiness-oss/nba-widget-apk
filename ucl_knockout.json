@@ -1,0 +1,20 @@
+{
+  "league": "uefa.champions",
+  "league_key": "ucl",
+  "league_name": "UEFA Champions League",
+  "league_logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/2.png",
+  "league_logo_dark_url": "https://a.espncdn.com/i/leaguelogos/soccer/500-dark/2.png",
+  "updatedAt": "2026-12-25 10:22 WIB",
+  "season": "2026-27",
+  "stage": "league-phase",
+  "active": false,
+  "hasPlayoffs": false,
+  "message": "Masih League Phase. Bracket fase gugur aktif mulai babak 16 Besar (Round of 16).",
+  "rounds": {
+    "playoffs": [],
+    "roundOf16": [],
+    "quarterFinals": [],
+    "semiFinals": [],
+    "final": []
+  }
+}

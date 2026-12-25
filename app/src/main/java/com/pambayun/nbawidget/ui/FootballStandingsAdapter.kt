@@ -29,10 +29,20 @@ class FootballStandingsAdapter(
     private var rows: List<Row> = emptyList()
     private var favorites: Set<String> = emptySet()
     private var leagueKey: String = FootballLeague.EPL.key
+    private var homeHighlight: String = ""
+    private var awayHighlight: String = ""
 
-    fun submit(groups: List<FootballStandingGroup>, key: String, favs: Set<String>) {
+    fun submit(
+        groups: List<FootballStandingGroup>,
+        key: String,
+        favs: Set<String>,
+        homeHighlightCode: String = "",
+        awayHighlightCode: String = ""
+    ) {
         leagueKey = key
         favorites = favs
+        homeHighlight = homeHighlightCode.trim().uppercase(Locale.US)
+        awayHighlight = awayHighlightCode.trim().uppercase(Locale.US)
         val built = mutableListOf<Row>()
         val showGroupHeaders = groups.size > 1
         groups.forEach { group ->
@@ -81,22 +91,47 @@ class FootballStandingsAdapter(
         fun bind(entry: FootballStandingEntry) {
             val ctx = b.root.context
             val green = ContextCompat.getColor(ctx, R.color.accent_favorite_green)
+            val blue = ContextCompat.getColor(ctx, R.color.accent_blue)
             val white = ContextCompat.getColor(ctx, R.color.text_primary)
             val code = entry.team.code.uppercase(Locale.US)
             val isFav = favorites.contains(code)
+            val isHomeMatch = homeHighlight.isNotBlank() && code == homeHighlight
+            val isAwayMatch = awayHighlight.isNotBlank() && code == awayHighlight
 
             b.standingRowRoot.setBackgroundResource(
-                if (isFav) R.drawable.widget_pill_favorite else R.drawable.widget_row_dark
+                when {
+                    isHomeMatch || isFav -> R.drawable.widget_pill_favorite
+                    isAwayMatch -> R.drawable.bg_bracket_card
+                    else -> R.drawable.widget_row_dark
+                }
             )
 
             val noteColor = entry.noteColor?.takeIf { it.isNotBlank() }?.let {
                 runCatching { Color.parseColor(it) }.getOrNull()
             }
-            b.viewQualBar.setBackgroundColor(noteColor ?: Color.TRANSPARENT)
+            b.viewQualBar.setBackgroundColor(
+                when {
+                    isHomeMatch -> green
+                    isAwayMatch -> blue
+                    else -> noteColor ?: Color.TRANSPARENT
+                }
+            )
 
             b.tvPos.text = entry.rank.toString()
-            b.tvClubName.text = if (isFav) "★ ${entry.team.shortName.ifBlank { entry.team.name }}" else entry.team.shortName.ifBlank { entry.team.name }
-            b.tvClubName.setTextColor(if (isFav) green else white)
+            val baseName = entry.team.shortName.ifBlank { entry.team.name }
+            val prefix = when {
+                isFav -> "★ "
+                isHomeMatch || isAwayMatch -> "● "
+                else -> ""
+            }
+            b.tvClubName.text = "$prefix$baseName"
+            b.tvClubName.setTextColor(
+                when {
+                    isHomeMatch || isFav -> green
+                    isAwayMatch -> blue
+                    else -> white
+                }
+            )
             b.tvPlayed.text = entry.played.toString()
             b.tvWon.text = entry.wins.toString()
             b.tvDrawn.text = entry.draws.toString()

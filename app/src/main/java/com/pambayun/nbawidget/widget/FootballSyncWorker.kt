@@ -30,6 +30,9 @@ class FootballSyncWorker(
                 }
             }
             FootballRepository.fetchStandings(applicationContext, league)
+            if (league == FootballLeague.UCL) {
+                FootballRepository.fetchUclKnockout(applicationContext)
+            }
             FootballWidgetRenderer.updateLeagueWidgets(applicationContext, league)
         }
         return if (anySuccess) Result.success() else Result.retry()

@@ -1,5 +1,8 @@
 package com.pambayun.nbawidget.ui
 
+import android.app.Dialog
+import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -8,12 +11,14 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import androidx.core.widget.ImageViewCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -24,6 +29,8 @@ import com.pambayun.nbawidget.data.FootballRepository
 import com.pambayun.nbawidget.data.FootballScheduleFeed
 import com.pambayun.nbawidget.data.FootballStandingsFeed
 import com.pambayun.nbawidget.data.NbaPreferences
+import com.pambayun.nbawidget.data.UclKnockoutFeed
+import com.pambayun.nbawidget.data.UclKnockoutTie
 import com.pambayun.nbawidget.databinding.FragmentFootballSectionBinding
 import com.pambayun.nbawidget.widget.FootballWidgetRenderer
 import com.pambayun.nbawidget.widget.WidgetRenderer
@@ -33,7 +40,7 @@ import kotlinx.coroutines.launch
 class FootballSectionFragment : Fragment() {
 
     private enum class CapsuleLeague { EPL, SERIE_A, UCL, UEL }
-    private enum class SubTab { SCHEDULE, STANDINGS }
+    private enum class SubTab { SCHEDULE, STANDINGS, KNOCKOUT }
 
     private var _binding: FragmentFootballSectionBinding? = null
     private val binding get() = _binding!!
@@ -46,6 +53,7 @@ class FootballSectionFragment : Fragment() {
 
     private val scheduleCache = mutableMapOf<FootballLeague, FootballScheduleFeed>()
     private val standingsCache = mutableMapOf<FootballLeague, FootballStandingsFeed>()
+    private var uclKnockoutCache: UclKnockoutFeed? = null
 
     private lateinit var scheduleAdapter: FootballScheduleAdapter
     private lateinit var standingsAdapter: FootballStandingsAdapter
@@ -147,6 +155,17 @@ class FootballSectionFragment : Fragment() {
         binding.btnFootballTabStandings.setOnClickListener {
             activeSubTab = SubTab.STANDINGS
             styleSubTabs()
+        }
+        binding.btnFootballTabKnockout.setOnClickListener {
+            activeSubTab = SubTab.KNOCKOUT
+            styleSubTabs()
+            renderKnockout()
+        }
+        binding.btnKnockoutCenter.setOnClickListener {
+            centerHorizontalScrollOnFinal(binding.hsvUclBracket, binding.uclBracketView)
+        }
+        binding.btnKnockoutExpand.setOnClickListener {
+            openFullscreenBracketDialog()
         }
     }
 
@@ -280,11 +299,16 @@ class FootballSectionFragment : Fragment() {
 
         binding.footballUelPlaceholder.visibility = View.GONE
         binding.footballLeagueContent.visibility = View.VISIBLE
-        styleSubTabs()
-        styleScheduleToggle()
-
         val league = activeFootballLeague() ?: return
         val ctx = requireContext()
+        val isUcl = league == FootballLeague.UCL
+        binding.btnFootballTabKnockout.visibility = if (isUcl) View.VISIBLE else View.GONE
+        if (!isUcl && activeSubTab == SubTab.KNOCKOUT) {
+            activeSubTab = SubTab.SCHEDULE
+        }
+
+        styleSubTabs()
+        styleScheduleToggle()
 
         // Immediate offline cache display
         if (!scheduleCache.containsKey(league)) {
@@ -292,6 +316,9 @@ class FootballSectionFragment : Fragment() {
         }
         if (!standingsCache.containsKey(league)) {
             FootballRepository.loadCachedStandings(ctx, league)?.let { standingsCache[league] = it }
+        }
+        if (isUcl && uclKnockoutCache == null) {
+            uclKnockoutCache = FootballRepository.loadCachedUclKnockout(ctx)
         }
         renderActiveLeague()
         refreshActiveLeague()
@@ -308,6 +335,8 @@ class FootballSectionFragment : Fragment() {
         val activeColor = ContextCompat.getColor(requireContext(), R.color.accent_favorite_green)
         val inactiveColor = ContextCompat.getColor(requireContext(), R.color.text_secondary)
         val isSched = activeSubTab == SubTab.SCHEDULE
+        val isStand = activeSubTab == SubTab.STANDINGS
+        val isKo = activeSubTab == SubTab.KNOCKOUT && activeCapsule == CapsuleLeague.UCL
 
         binding.btnFootballTabSchedule.setBackgroundResource(
             if (isSched) R.drawable.sport_capsule_active else android.R.color.transparent
@@ -315,12 +344,18 @@ class FootballSectionFragment : Fragment() {
         binding.btnFootballTabSchedule.setTextColor(if (isSched) activeColor else inactiveColor)
 
         binding.btnFootballTabStandings.setBackgroundResource(
-            if (!isSched) R.drawable.sport_capsule_active else android.R.color.transparent
+            if (isStand) R.drawable.sport_capsule_active else android.R.color.transparent
         )
-        binding.btnFootballTabStandings.setTextColor(if (!isSched) activeColor else inactiveColor)
+        binding.btnFootballTabStandings.setTextColor(if (isStand) activeColor else inactiveColor)
+
+        binding.btnFootballTabKnockout.setBackgroundResource(
+            if (isKo) R.drawable.sport_capsule_active else android.R.color.transparent
+        )
+        binding.btnFootballTabKnockout.setTextColor(if (isKo) activeColor else inactiveColor)
 
         binding.containerFootballSchedule.visibility = if (isSched) View.VISIBLE else View.GONE
-        binding.containerFootballStandings.visibility = if (!isSched) View.VISIBLE else View.GONE
+        binding.containerFootballStandings.visibility = if (isStand) View.VISIBLE else View.GONE
+        binding.containerUclKnockout.visibility = if (isKo) View.VISIBLE else View.GONE
     }
 
     private fun styleScheduleToggle() {
@@ -350,8 +385,13 @@ class FootballSectionFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             val schedDeferred = async { FootballRepository.fetchSchedule(ctx, league) }
             val standDeferred = async { FootballRepository.fetchStandings(ctx, league) }
+            val koDeferred = if (league == FootballLeague.UCL) {
+                async { FootballRepository.fetchUclKnockout(ctx) }
+            } else null
+
             val sched = schedDeferred.await()
             val stand = standDeferred.await()
+            val ko = koDeferred?.await()
 
             if (sched != null) {
                 scheduleCache[league] = sched
@@ -359,6 +399,9 @@ class FootballSectionFragment : Fragment() {
             }
             if (stand != null) {
                 standingsCache[league] = stand
+            }
+            if (ko != null) {
+                uclKnockoutCache = ko
             }
             if (_binding != null && activeFootballLeague() == league) {
                 renderActiveLeague()
@@ -389,11 +432,168 @@ class FootballSectionFragment : Fragment() {
         }
 
         val isOffline = (activeSubTab == SubTab.SCHEDULE && sched?.fromCache == true) ||
-            (activeSubTab == SubTab.STANDINGS && stand?.fromCache == true)
+            (activeSubTab == SubTab.STANDINGS && stand?.fromCache == true) ||
+            (activeSubTab == SubTab.KNOCKOUT && uclKnockoutCache?.fromCache == true)
         binding.tvFootballOfflineNotice.visibility = if (isOffline) View.VISIBLE else View.GONE
 
         renderSchedule()
         renderStandings()
+        if (league == FootballLeague.UCL) {
+            renderKnockout()
+        }
+    }
+
+    private fun renderKnockout() {
+        val b = _binding ?: return
+        val ctx = context ?: return
+        val feed = uclKnockoutCache
+        val favs = FootballPreferences.getFavoriteClubs(ctx)
+
+        val isActive = feed?.active == true
+        val stageLabel = when (feed?.stage?.lowercase()) {
+            "final" -> "FINAL"
+            "semifinals" -> "SEMI-FINALS"
+            "quarterfinals" -> "QUARTER-FINALS"
+            "round-of-16" -> "16 BESAR (R16)"
+            "knockout-round-playoffs" -> "PLAYOFF KNOCKOUT"
+            else -> "LEAGUE PHASE"
+        }
+        b.tvKnockoutStageTitle.text = if (isActive) {
+            "Fase Gugur UCL • $stageLabel"
+        } else {
+            "Bracket UCL • $stageLabel"
+        }
+
+        if (isActive) {
+            b.cardKnockoutInfo.visibility = View.GONE
+            b.tvKnockoutStageSub.text = "Ketuk kartu laga untuk detail • Geser atau perbesar"
+        } else {
+            b.cardKnockoutInfo.visibility = View.VISIBLE
+            b.tvKnockoutInfoTitle.text = if (feed?.hasPlayoffs == true) {
+                "Playoff Fase Gugur Berlangsung"
+            } else {
+                "Masih League Phase"
+            }
+            b.tvKnockoutInfoBody.text = feed?.message
+                ?: "Bracket fase gugur aktif mulai babak 16 Besar (Round of 16). Bagan di bawah adalah pratinjau jalur turnamen."
+            b.tvKnockoutStageSub.text = "Aktif otomatis mulai babak 16 Besar"
+        }
+
+        b.uclBracketView.setBracketData(feed, viewLifecycleOwner.lifecycleScope, favs)
+        if (isActive) {
+            b.hsvUclBracket.post {
+                if (_binding != null) {
+                    centerHorizontalScrollOnFinal(b.hsvUclBracket, b.uclBracketView)
+                }
+            }
+        }
+
+        val playoffs = feed?.rounds?.playoffs.orEmpty()
+        if (playoffs.isEmpty()) {
+            b.containerUclPlayoffs.visibility = View.GONE
+        } else {
+            b.containerUclPlayoffs.visibility = View.VISIBLE
+            b.listUclPlayoffs.removeAllViews()
+            playoffs.forEach { tie ->
+                b.listUclPlayoffs.addView(buildPlayoffTieRow(ctx, tie, favs))
+            }
+        }
+    }
+
+    private fun buildPlayoffTieRow(
+        ctx: android.content.Context,
+        tie: UclKnockoutTie,
+        favs: Set<String>
+    ): View {
+        val green = ContextCompat.getColor(ctx, R.color.accent_favorite_green)
+        val white = ContextCompat.getColor(ctx, R.color.text_primary)
+        val gold = ContextCompat.getColor(ctx, R.color.accent_gold)
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundResource(R.drawable.widget_pill_normal)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(6) }
+        }
+        val tvHome = TextView(ctx).apply {
+            val hc = tie.home.code
+            text = if (favs.contains(hc.uppercase())) "★ $hc" else hc
+            setTextColor(if (tie.winnerCode.equals(hc, true)) green else white)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            paint.isFakeBoldText = true
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val tvScore = TextView(ctx).apply {
+            text = tie.displayScore.ifBlank { "VS" }
+            setTextColor(if (tie.penHome != null) gold else white)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+            paint.isFakeBoldText = true
+            setBackgroundResource(R.drawable.widget_badge_final)
+            setPadding(dp(10), dp(3), dp(10), dp(3))
+        }
+        val tvAway = TextView(ctx).apply {
+            val ac = tie.away.code
+            text = if (favs.contains(ac.uppercase())) "$ac ★" else ac
+            setTextColor(if (tie.winnerCode.equals(ac, true)) green else white)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            paint.isFakeBoldText = true
+            gravity = Gravity.END
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        row.addView(tvHome)
+        row.addView(tvScore)
+        row.addView(tvAway)
+        row.setOnClickListener {
+            if (tie.eventId.isNotBlank()) {
+                val intent = Intent(ctx, FootballMatchDetailActivity::class.java).apply {
+                    putExtra(FootballMatchDetailActivity.EXTRA_EVENT_ID, tie.eventId)
+                    putExtra(FootballMatchDetailActivity.EXTRA_LEAGUE_KEY, FootballLeague.UCL.key)
+                    putExtra(FootballMatchDetailActivity.EXTRA_LEAGUE_NAME, FootballLeague.UCL.displayName)
+                    putExtra(FootballMatchDetailActivity.EXTRA_LEAGUE_LOGO, FootballLeague.UCL.defaultLogoUrl)
+                    putExtra(FootballMatchDetailActivity.EXTRA_HOME_CODE, tie.home.code)
+                    putExtra(FootballMatchDetailActivity.EXTRA_HOME_NAME, tie.home.name)
+                    putExtra(FootballMatchDetailActivity.EXTRA_HOME_LOGO, tie.home.logo)
+                    putExtra(FootballMatchDetailActivity.EXTRA_HOME_SCORE, tie.home.score)
+                    putExtra(FootballMatchDetailActivity.EXTRA_AWAY_CODE, tie.away.code)
+                    putExtra(FootballMatchDetailActivity.EXTRA_AWAY_NAME, tie.away.name)
+                    putExtra(FootballMatchDetailActivity.EXTRA_AWAY_LOGO, tie.away.logo)
+                    putExtra(FootballMatchDetailActivity.EXTRA_AWAY_SCORE, tie.away.score)
+                    putExtra(FootballMatchDetailActivity.EXTRA_STATUS, if (tie.status == "IN_PROGRESS") "PRE" else tie.status)
+                    putExtra(FootballMatchDetailActivity.EXTRA_STATUS_TEXT, tie.note ?: tie.statusText.ifBlank { tie.kickoffWib })
+                    putExtra(FootballMatchDetailActivity.EXTRA_ROUND, tie.round)
+                }
+                startActivity(intent)
+            }
+        }
+        return row
+    }
+
+    private fun centerHorizontalScrollOnFinal(hsv: HorizontalScrollView, bracketView: View) {
+        val targetX = ((bracketView.width - hsv.width) / 2).coerceAtLeast(0)
+        hsv.smoothScrollTo(targetX, 0)
+    }
+
+    private fun openFullscreenBracketDialog() {
+        val ctx = context ?: return
+        val dialog = Dialog(ctx, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        val view = layoutInflater.inflate(R.layout.dialog_ucl_bracket_fullscreen, null)
+        dialog.setContentView(view)
+
+        val btnClose = view.findViewById<View>(R.id.btn_fs_bracket_close)
+        val hsv = view.findViewById<HorizontalScrollView>(R.id.hsv_fs_bracket)
+        val bracketView = view.findViewById<UclBracketView>(R.id.fs_ucl_bracket_view)
+
+        bracketView.setBracketData(
+            uclKnockoutCache,
+            viewLifecycleOwner.lifecycleScope,
+            FootballPreferences.getFavoriteClubs(ctx)
+        )
+        btnClose.setOnClickListener { dialog.dismiss() }
+        dialog.show()
+        hsv.post { centerHorizontalScrollOnFinal(hsv, bracketView) }
     }
 
     private fun renderSchedule() {
@@ -448,6 +648,13 @@ class FootballSectionFragment : Fragment() {
     private fun loadLeagueLogoInto(target: ImageView, league: FootballLeague) {
         val ctx = context ?: return
         val fallbackRes = FootballWidgetRenderer.fallbackLogoResFor(league)
+        // Always use solid white UCL vector icon on dark surfaces (capsules, headers, widgets)
+        if (league == FootballLeague.UCL) {
+            target.setImageResource(R.drawable.ic_league_ucl)
+            ImageViewCompat.setImageTintList(target, ColorStateList.valueOf(Color.WHITE))
+            return
+        }
+        ImageViewCompat.setImageTintList(target, null)
         val cached = FootballRepository.getCachedLogoBitmap(ctx, "league_${league.key}")
         if (cached != null) {
             target.setImageBitmap(cached)

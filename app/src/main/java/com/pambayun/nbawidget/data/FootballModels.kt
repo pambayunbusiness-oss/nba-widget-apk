@@ -196,6 +196,7 @@ data class FootballTeamLineup(
     val teamCode: String,
     val teamName: String,
     val formation: String?,
+    val manager: String? = null,
     val starters: List<FootballLineupPlayer> = emptyList(),
     val substitutes: List<FootballLineupPlayer> = emptyList()
 )
@@ -294,6 +295,15 @@ data class FootballGameDetail(
     val venue: String = "",
     val attendance: Int? = null,
     val round: String = "",
+    val knockoutStage: String = "",
+    val leg: Int? = null,
+    val aggHome: Int? = null,
+    val aggAway: Int? = null,
+    val penHome: Int? = null,
+    val penAway: Int? = null,
+    val winnerCode: String? = null,
+    val note: String? = null,
+    val displayScore: String? = null,
     val home: FootballTeamInfo,
     val away: FootballTeamInfo,
     val homeStats: FootballTeamStats = FootballTeamStats(),
@@ -302,5 +312,72 @@ data class FootballGameDetail(
     val odds: FootballOdds? = null,
     val h2h: FootballH2h? = null,
     val keyEvents: List<FootballKeyEvent> = emptyList(),
+    val fromCache: Boolean = false
+) {
+    fun isKnockoutMatch(): Boolean {
+        val k = knockoutStage.lowercase()
+        val r = round.lowercase()
+        if (k == "league-phase" || r.contains("league phase") || r.contains("league-phase")) return false
+        return k.isNotBlank() ||
+            r.contains("round of 16") || r.contains("round-of-16") || r.contains("rd of 16") ||
+            r.contains("quarter") || r.contains("semi") || r.contains("playoff") || r == "final"
+    }
+}
+
+data class UclKnockoutLeg(
+    val eventId: String,
+    val leg: Int? = null,
+    val homeCode: String = "",
+    val awayCode: String = "",
+    val homeScore: String = "0",
+    val awayScore: String = "0",
+    val status: String = "PRE",
+    val statusText: String = "",
+    val kickoffWib: String = ""
+)
+
+data class UclKnockoutTie(
+    val tieId: String,
+    val eventId: String = "",
+    val round: String,
+    val slot: Int = 1,
+    val home: FootballTeamInfo,
+    val away: FootballTeamInfo,
+    val isTwoLeg: Boolean = true,
+    val aggHome: Int? = null,
+    val aggAway: Int? = null,
+    val penHome: Int? = null,
+    val penAway: Int? = null,
+    val displayScore: String = "VS",
+    val status: String = "PRE",
+    val statusText: String = "",
+    val winnerCode: String? = null,
+    val note: String? = null,
+    val kickoffWib: String = "",
+    val legs: List<UclKnockoutLeg> = emptyList()
+)
+
+data class UclKnockoutRounds(
+    val playoffs: List<UclKnockoutTie> = emptyList(),
+    val roundOf16: List<UclKnockoutTie> = emptyList(),
+    val quarterFinals: List<UclKnockoutTie> = emptyList(),
+    val semiFinals: List<UclKnockoutTie> = emptyList(),
+    val finalTie: List<UclKnockoutTie> = emptyList()
+) {
+    fun hasMainBracket(): Boolean =
+        roundOf16.isNotEmpty() || quarterFinals.isNotEmpty() || semiFinals.isNotEmpty() || finalTie.isNotEmpty()
+}
+
+data class UclKnockoutFeed(
+    val league: String = "uefa.champions",
+    val leagueKey: String = "ucl",
+    val leagueName: String = "UEFA Champions League",
+    val updatedAt: String = "",
+    val season: String = "2026-27",
+    val stage: String = "league-phase",
+    val active: Boolean = false,
+    val hasPlayoffs: Boolean = false,
+    val message: String = "Masih League Phase. Bracket fase gugur aktif mulai babak 16 Besar (Round of 16).",
+    val rounds: UclKnockoutRounds = UclKnockoutRounds(),
     val fromCache: Boolean = false
 )
