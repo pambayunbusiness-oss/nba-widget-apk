@@ -1,0 +1,54 @@
+name: Update Football Data Feed
+
+on:
+  schedule:
+    - cron: "15,45 * * * *"
+  workflow_dispatch:
+    inputs:
+      leagues:
+        description: "Daftar liga (epl,seriea,ucl)"
+        required: false
+        default: "epl,seriea,ucl"
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-football-feed
+  cancel-in-progress: false
+
+jobs:
+  update-football:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch ESPN Football (EPL, Serie A, UCL) schedules, standings, and match details
+        env:
+          TZ: Asia/Jakarta
+          FOOTBALL_LOOKBACK_DAYS: "10"
+          FOOTBALL_LOOKAHEAD_DAYS: "35"
+          FOOTBALL_MAX_DETAIL_PER_LEAGUE: "16"
+        run: python3 scripts/fetch_football.py --leagues "${{ github.event.inputs.leagues || 'epl,seriea,ucl' }}"
+
+      - name: Commit and push updated Football JSON feed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add football_epl_schedule.json football_seriea_schedule.json football_ucl_schedule.json \
+                  football_epl_standings.json football_seriea_standings.json football_ucl_standings.json \
+                  football_games/
+          if git diff --cached --quiet; then
+            echo "No Football feed changes to commit."
+          else
+            git commit -m "chore(data): update Football feed $(TZ=Asia/Jakarta date '+%Y-%m-%d %H:%M WIB') [skip ci]"
+            git push origin HEAD:main
+          fi

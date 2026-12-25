@@ -1,0 +1,416 @@
+{
+  "league": "ita.1",
+  "league_key": "seriea",
+  "league_name": "Serie A",
+  "league_logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/12.png",
+  "league_logo_dark_url": "https://a.espncdn.com/i/leaguelogos/soccer/500-dark/12.png",
+  "updatedAt": "2026-12-25 09:30 WIB",
+  "season": "2026-27",
+  "groups": [
+    {
+      "name": "2026-2027 Italian Serie A",
+      "entries": [
+        {
+          "rank": 1,
+          "rankChange": 0,
+          "team": {
+            "code": "LAZ",
+            "name": "Lazio",
+            "shortName": "Lazio",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/112.png"
+          },
+          "played": 16,
+          "wins": 13,
+          "draws": 3,
+          "losses": 0,
+          "goalsFor": 40,
+          "goalsAgainst": 15,
+          "goalDiff": "+25",
+          "points": 42,
+          "note": "Champions League",
+          "noteColor": "#81D6AC"
+        },
+        {
+          "rank": 2,
+          "rankChange": 0,
+          "team": {
+            "code": "INT",
+            "name": "Internazionale",
+            "shortName": "Inter Milan",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/110.png"
+          },
+          "played": 16,
+          "wins": 11,
+          "draws": 4,
+          "losses": 1,
+          "goalsFor": 48,
+          "goalsAgainst": 25,
+          "goalDiff": "+23",
+          "points": 37,
+          "note": "Champions League",
+          "noteColor": "#81D6AC"
+        },
+        {
+          "rank": 3,
+          "rankChange": 0,
+          "team": {
+            "code": "MIL",
+            "name": "AC Milan",
+            "shortName": "Milan",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/103.png"
+          },
+          "played": 16,
+          "wins": 10,
+          "draws": 5,
+          "losses": 1,
+          "goalsFor": 32,
+          "goalsAgainst": 16,
+          "goalDiff": "+16",
+          "points": 35,
+          "note": "Champions League",
+          "noteColor": "#81D6AC"
+        },
+        {
+          "rank": 4,
+          "rankChange": 0,
+          "team": {
+            "code": "ROMA",
+            "name": "AS Roma",
+            "shortName": "AS Roma",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/104.png"
+          },
+          "played": 16,
+          "wins": 10,
+          "draws": 3,
+          "losses": 3,
+          "goalsFor": 41,
+          "goalsAgainst": 17,
+          "goalDiff": "+24",
+          "points": 33,
+          "note": "Champions League",
+          "noteColor": "#81D6AC"
+        },
+        {
+          "rank": 5,
+          "rankChange": 0,
+          "team": {
+            "code": "COMO",
+            "name": "Como",
+            "shortName": "Como",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/2572.png"
+          },
+          "played": 16,
+          "wins": 10,
+          "draws": 3,
+          "losses": 3,
+          "goalsFor": 26,
+          "goalsAgainst": 14,
+          "goalDiff": "+12",
+          "points": 33,
+          "note": "Europa League",
+          "noteColor": "#B2BFD0"
+        },
+        {
+          "rank": 6,
+          "rankChange": 0,
+          "team": {
+            "code": "JUV",
+            "name": "Juventus",
+            "shortName": "Juventus",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/111.png"
+          },
+          "played": 16,
+          "wins": 8,
+          "draws": 3,
+          "losses": 5,
+          "goalsFor": 27,
+          "goalsAgainst": 17,
+          "goalDiff": "+10",
+          "points": 27,
+          "note": "Europa League",
+          "noteColor": "#B2BFD0"
+        },
+        {
+          "rank": 7,
+          "rankChange": 0,
+          "team": {
+            "code": "FRO",
+            "name": "Frosinone",
+            "shortName": "Frosinone",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/4057.png"
+          },
+          "played": 16,
+          "wins": 8,
+          "draws": 3,
+          "losses": 5,
+          "goalsFor": 37,
+          "goalsAgainst": 32,
+          "goalDiff": "+5",
+          "points": 27,
+          "note": "Conference League qualifying",
+          "noteColor": "#B2BFD0"
+        },
+        {
+          "rank": 8,
+          "rankChange": 0,
+          "team": {
+            "code": "BOL",
+            "name": "Bologna",
+            "shortName": "Bologna",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/107.png"
+          },
+          "played": 16,
+          "wins": 7,
+          "draws": 4,
+          "losses": 5,
+          "goalsFor": 22,
+          "goalsAgainst": 18,
+          "goalDiff": "+4",
+          "points": 25,
+          "note": null,
+          "noteColor": null
+        },
+        {
+          "rank": 9,
+          "rankChange": 0,
+          "team": {
+            "code": "ATA",
+            "name": "Atalanta",
+            "shortName": "Atalanta",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/105.png"
+          },
+          "played": 16,
+          "wins": 6,
+          "draws": 5,
+          "losses": 5,
+          "goalsFor": 30,
+          "goalsAgainst": 29,
+          "goalDiff": "+1",
+          "points": 23,
+          "note": null,
+          "noteColor": null
+        },
+        {
+          "rank": 10,
+          "rankChange": 0,
+          "team": {
+            "code": "NAP",
+            "name": "Napoli",
+            "shortName": "Napoli",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/114.png"
+          },
+          "played": 16,
+          "wins": 5,
+          "draws": 6,
+          "losses": 5,
+          "goalsFor": 22,
+          "goalsAgainst": 18,
+          "goalDiff": "+4",
+          "points": 21,
+          "note": null,
+          "noteColor": null
+        },
+        {
+          "rank": 11,
+          "rankChange": 0,
+          "team": {
+            "code": "TOR",
+            "name": "Torino",
+            "shortName": "Torino",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/239.png"
+          },
+          "played": 16,
+          "wins": 5,
+          "draws": 4,
+          "losses": 7,
+          "goalsFor": 22,
+          "goalsAgainst": 25,
+          "goalDiff": "-3",
+          "points": 19,
+          "note": null,
+          "noteColor": null
+        },
+        {
+          "rank": 12,
+          "rankChange": 0,
+          "team": {
+            "code": "MON",
+            "name": "Monza",
+            "shortName": "Monza",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/4007.png"
+          },
+          "played": 16,
+          "wins": 6,
+          "draws": 1,
+          "losses": 9,
+          "goalsFor": 26,
+          "goalsAgainst": 31,
+          "goalDiff": "-5",
+          "points": 19,
+          "note": null,
+          "noteColor": null
+        },
+        {
+          "rank": 13,
+          "rankChange": 0,
+          "team": {
+            "code": "CAG",
+            "name": "Cagliari",
+            "shortName": "Cagliari",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/2925.png"
+          },
+          "played": 16,
+          "wins": 5,
+          "draws": 2,
+          "losses": 9,
+          "goalsFor": 11,
+          "goalsAgainst": 22,
+          "goalDiff": "-11",
+          "points": 17,
+          "note": null,
+          "noteColor": null
+        },
+        {
+          "rank": 14,
+          "rankChange": 0,
+          "team": {
+            "code": "GEN",
+            "name": "Genoa",
+            "shortName": "Genoa",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/3263.png"
+          },
+          "played": 16,
+          "wins": 5,
+          "draws": 2,
+          "losses": 9,
+          "goalsFor": 15,
+          "goalsAgainst": 27,
+          "goalDiff": "-12",
+          "points": 17,
+          "note": null,
+          "noteColor": null
+        },
+        {
+          "rank": 15,
+          "rankChange": 0,
+          "team": {
+            "code": "SAS",
+            "name": "Sassuolo",
+            "shortName": "Sassuolo",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/3997.png"
+          },
+          "played": 16,
+          "wins": 4,
+          "draws": 3,
+          "losses": 9,
+          "goalsFor": 22,
+          "goalsAgainst": 34,
+          "goalDiff": "-12",
+          "points": 15,
+          "note": null,
+          "noteColor": null
+        },
+        {
+          "rank": 16,
+          "rankChange": 0,
+          "team": {
+            "code": "LEC",
+            "name": "Lecce",
+            "shortName": "Lecce",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/113.png"
+          },
+          "played": 16,
+          "wins": 4,
+          "draws": 1,
+          "losses": 11,
+          "goalsFor": 15,
+          "goalsAgainst": 33,
+          "goalDiff": "-18",
+          "points": 13,
+          "note": null,
+          "noteColor": null
+        },
+        {
+          "rank": 17,
+          "rankChange": 0,
+          "team": {
+            "code": "FIO",
+            "name": "Fiorentina",
+            "shortName": "Fiorentina",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/109.png"
+          },
+          "played": 16,
+          "wins": 3,
+          "draws": 3,
+          "losses": 10,
+          "goalsFor": 21,
+          "goalsAgainst": 34,
+          "goalDiff": "-13",
+          "points": 12,
+          "note": null,
+          "noteColor": null
+        },
+        {
+          "rank": 18,
+          "rankChange": 0,
+          "team": {
+            "code": "UDI",
+            "name": "Udinese",
+            "shortName": "Udinese",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/118.png"
+          },
+          "played": 16,
+          "wins": 3,
+          "draws": 3,
+          "losses": 10,
+          "goalsFor": 18,
+          "goalsAgainst": 33,
+          "goalDiff": "-15",
+          "points": 12,
+          "note": "Relegated",
+          "noteColor": "#FF7F84"
+        },
+        {
+          "rank": 19,
+          "rankChange": 0,
+          "team": {
+            "code": "VEN",
+            "name": "Venezia",
+            "shortName": "Venezia",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/17530.png"
+          },
+          "played": 16,
+          "wins": 3,
+          "draws": 2,
+          "losses": 11,
+          "goalsFor": 11,
+          "goalsAgainst": 28,
+          "goalDiff": "-17",
+          "points": 11,
+          "note": "Relegated",
+          "noteColor": "#FF7F84"
+        },
+        {
+          "rank": 20,
+          "rankChange": 0,
+          "team": {
+            "code": "PAR",
+            "name": "Parma",
+            "shortName": "Parma",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/115.png"
+          },
+          "played": 16,
+          "wins": 3,
+          "draws": 2,
+          "losses": 11,
+          "goalsFor": 12,
+          "goalsAgainst": 30,
+          "goalDiff": "-18",
+          "points": 11,
+          "note": "Relegated",
+          "noteColor": "#FF7F84"
+        }
+      ]
+    }
+  ]
+}

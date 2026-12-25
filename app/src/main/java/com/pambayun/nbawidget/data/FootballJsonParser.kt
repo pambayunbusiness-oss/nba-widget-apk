@@ -1,0 +1,463 @@
+package com.pambayun.nbawidget.data
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+
+object FootballJsonParser {
+
+    private val WIB_TZ: TimeZone = TimeZone.getTimeZone("Asia/Jakarta")
+    private val DAYS_ID = arrayOf("Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu")
+
+    fun parseSchedule(jsonText: String, fromCache: Boolean): FootballScheduleFeed {
+        val root = JSONObject(jsonText)
+        val leagueKey = optCleanString(root, "league_key").ifBlank { "epl" }
+        val fallbackLeague = FootballLeague.fromKey(leagueKey)
+
+        val games = sortUpcoming(parseGameList(root.optJSONArray("games"), fallbackLeague))
+        val recentResults = sortRecent(parseGameList(root.optJSONArray("recentResults"), fallbackLeague))
+
+        return FootballScheduleFeed(
+            league = optCleanString(root, "league").ifBlank { fallbackLeague.slug },
+            leagueKey = leagueKey,
+            leagueName = optCleanString(root, "league_name").ifBlank { fallbackLeague.displayName },
+            leagueLogoUrl = optCleanString(root, "league_logo_url").ifBlank { fallbackLeague.defaultLogoUrl },
+            leagueLogoDarkUrl = optCleanString(root, "league_logo_dark_url").ifBlank { fallbackLeague.defaultLogoDarkUrl },
+            updatedAt = optCleanString(root, "updatedAt"),
+            timezone = optCleanString(root, "timezone").ifBlank { "Asia/Jakarta" },
+            season = optCleanString(root, "season").ifBlank { "2026-27" },
+            totalUpcoming = root.optInt("totalUpcoming", games.size),
+            totalRecent = root.optInt("totalRecent", recentResults.size),
+            games = games,
+            recentResults = recentResults,
+            fromCache = fromCache
+        )
+    }
+
+    fun parseStandings(jsonText: String, fromCache: Boolean): FootballStandingsFeed {
+        val root = JSONObject(jsonText)
+        val leagueKey = optCleanString(root, "league_key").ifBlank { "epl" }
+        val fallbackLeague = FootballLeague.fromKey(leagueKey)
+
+        val groupsArr = root.optJSONArray("groups") ?: JSONArray()
+        val groups = mutableListOf<FootballStandingGroup>()
+        for (i in 0 until groupsArr.length()) {
+            val g = groupsArr.optJSONObject(i) ?: continue
+            val entriesArr = g.optJSONArray("entries") ?: JSONArray()
+            val entries = mutableListOf<FootballStandingEntry>()
+            for (j in 0 until entriesArr.length()) {
+                val e = entriesArr.optJSONObject(j) ?: continue
+                entries.add(
+                    FootballStandingEntry(
+                        rank = e.optInt("rank", j + 1),
+                        rankChange = e.optInt("rankChange", 0),
+                        team = parseTeam(e.optJSONObject("team")),
+                        played = e.optInt("played", 0),
+                        wins = e.optInt("wins", 0),
+                        draws = e.optInt("draws", 0),
+                        losses = e.optInt("losses", 0),
+                        goalsFor = e.optInt("goalsFor", 0),
+                        goalsAgainst = e.optInt("goalsAgainst", 0),
+                        goalDiff = optCleanString(e, "goalDiff").ifBlank { "0" },
+                        points = e.optInt("points", 0),
+                        note = optNullableString(e, "note"),
+                        noteColor = optNullableString(e, "noteColor")
+                    )
+                )
+            }
+            groups.add(
+                FootballStandingGroup(
+                    name = optCleanString(g, "name").ifBlank { fallbackLeague.displayName },
+                    entries = entries.sortedBy { it.rank }
+                )
+            )
+        }
+
+        return FootballStandingsFeed(
+            league = optCleanString(root, "league").ifBlank { fallbackLeague.slug },
+            leagueKey = leagueKey,
+            leagueName = optCleanString(root, "league_name").ifBlank { fallbackLeague.displayName },
+            leagueLogoUrl = optCleanString(root, "league_logo_url").ifBlank { fallbackLeague.defaultLogoUrl },
+            leagueLogoDarkUrl = optCleanString(root, "league_logo_dark_url").ifBlank { fallbackLeague.defaultLogoDarkUrl },
+            updatedAt = optCleanString(root, "updatedAt"),
+            season = optCleanString(root, "season").ifBlank { "2026-27" },
+            groups = groups,
+            fromCache = fromCache
+        )
+    }
+
+    fun parseGameDetail(jsonText: String, fromCache: Boolean): FootballGameDetail {
+        val root = JSONObject(jsonText)
+        val leagueKey = optCleanString(root, "league_key").ifBlank { "epl" }
+        val fallbackLeague = FootballLeague.fromKey(leagueKey)
+        val statsObj = root.optJSONObject("teamStats")
+        val attendance = if (root.has("attendance") && !root.isNull("attendance")) {
+            root.optInt("attendance").takeIf { it > 0 }
+        } else null
+
+        return FootballGameDetail(
+            eventId = optCleanString(root, "eventId"),
+            league = optCleanString(root, "league").ifBlank { fallbackLeague.slug },
+            leagueKey = leagueKey,
+            leagueName = optCleanString(root, "league_name").ifBlank { fallbackLeague.displayName },
+            leagueLogoUrl = optCleanString(root, "league_logo_url").ifBlank { fallbackLeague.defaultLogoUrl },
+            leagueLogoDarkUrl = optCleanString(root, "league_logo_dark_url").ifBlank { fallbackLeague.defaultLogoDarkUrl },
+            updatedAt = optCleanString(root, "updatedAt"),
+            timezone = optCleanString(root, "timezone").ifBlank { "Asia/Jakarta" },
+            status = optCleanString(root, "status").ifBlank { "PRE" },
+            statusText = optCleanString(root, "statusText"),
+            matchClock = optCleanString(root, "matchClock"),
+            kickoffWib = optCleanString(root, "kickoffWib"),
+            kickoffIso = optCleanString(root, "kickoffIso"),
+            kickoffEpoch = root.optLong("kickoffEpoch", 0L),
+            venue = optCleanString(root, "venue"),
+            attendance = attendance,
+            round = optCleanString(root, "round"),
+            home = parseTeam(root.optJSONObject("home")),
+            away = parseTeam(root.optJSONObject("away")),
+            homeStats = parseTeamStats(statsObj?.optJSONObject("home")),
+            awayStats = parseTeamStats(statsObj?.optJSONObject("away")),
+            lineups = parseLineups(root.optJSONObject("lineups")),
+            odds = parseOdds(root.optJSONObject("odds")),
+            h2h = parseH2h(root.optJSONObject("h2h")),
+            keyEvents = parseKeyEvents(root.optJSONArray("keyEvents")),
+            fromCache = fromCache
+        )
+    }
+
+    fun sortUpcoming(games: List<FootballGame>): List<FootballGame> {
+        return games.sortedWith(
+            compareBy<FootballGame>(
+                {
+                    when (it.status.uppercase(Locale.US)) {
+                        "LIVE" -> 0
+                        "PRE" -> 1
+                        else -> 2
+                    }
+                },
+                { if (it.kickoffEpoch > 0L) it.kickoffEpoch else Long.MAX_VALUE },
+                { it.eventId }
+            )
+        )
+    }
+
+    fun sortRecent(games: List<FootballGame>): List<FootballGame> {
+        return games.sortedWith(
+            compareByDescending<FootballGame> { it.kickoffEpoch }
+                .thenBy { it.eventId }
+        )
+    }
+
+    private fun parseGameList(arr: JSONArray?, fallbackLeague: FootballLeague): List<FootballGame> {
+        if (arr == null) return emptyList()
+        val list = mutableListOf<FootballGame>()
+        for (i in 0 until arr.length()) {
+            val g = arr.optJSONObject(i) ?: continue
+            val eventId = optCleanString(g, "eventId")
+            if (eventId.isEmpty()) continue
+
+            val kickoffIso = optCleanString(g, "kickoffIso")
+            var epoch = g.optLong("kickoffEpoch", 0L)
+            if (epoch <= 0L && kickoffIso.isNotBlank()) {
+                epoch = parseIsoToEpochSeconds(kickoffIso)
+            }
+
+            var dateWib = optCleanString(g, "kickoffDateWib")
+            var dateShort = optCleanString(g, "kickoffDateShortWib")
+            var dayWib = optCleanString(g, "kickoffDayWib")
+            var timeShort = optCleanString(g, "kickoffTimeShortWib")
+            val timeWib = optCleanString(g, "kickoffTimeWib").ifBlank { optCleanString(g, "statusText") }
+
+            if (epoch > 0L && (dateWib.isBlank() || dateShort.isBlank() || dayWib.isBlank() || timeShort.isBlank())) {
+                val derived = formatEpochWib(epoch)
+                if (dateWib.isBlank()) dateWib = derived.dateIso
+                if (dateShort.isBlank()) dateShort = derived.dateShort
+                if (dayWib.isBlank()) dayWib = derived.dayName
+                if (timeShort.isBlank()) timeShort = derived.timeShort
+            }
+
+            list.add(
+                FootballGame(
+                    eventId = eventId,
+                    league = optCleanString(g, "league").ifBlank { fallbackLeague.slug },
+                    leagueKey = optCleanString(g, "league_key").ifBlank { fallbackLeague.key },
+                    leagueName = optCleanString(g, "league_name").ifBlank { fallbackLeague.displayName },
+                    leagueLogoUrl = optCleanString(g, "league_logo_url").ifBlank { fallbackLeague.defaultLogoUrl },
+                    home = parseTeam(g.optJSONObject("home")),
+                    away = parseTeam(g.optJSONObject("away")),
+                    status = optCleanString(g, "status").ifBlank { "PRE" },
+                    statusText = optCleanString(g, "statusText"),
+                    matchClock = optCleanString(g, "matchClock"),
+                    kickoffWib = optCleanString(g, "kickoffWib"),
+                    kickoffTimeWib = timeWib,
+                    kickoffTimeShortWib = timeShort,
+                    kickoffDateWib = dateWib,
+                    kickoffDateShortWib = dateShort,
+                    kickoffDayWib = dayWib,
+                    kickoffIso = kickoffIso,
+                    kickoffEpoch = epoch,
+                    venue = optCleanString(g, "venue"),
+                    round = optCleanString(g, "round"),
+                    detailFile = optCleanString(g, "detailFile").ifBlank { "football_games/$eventId.json" },
+                    hasOdds = g.optBoolean("hasOdds", false),
+                    hasLineup = g.optBoolean("hasLineup", false)
+                )
+            )
+        }
+        return list
+    }
+
+    private fun parseTeam(obj: JSONObject?): FootballTeamInfo {
+        if (obj == null) return FootballTeamInfo("", "", "", "", "0")
+        val code = optCleanString(obj, "code")
+        return FootballTeamInfo(
+            code = code,
+            name = optCleanString(obj, "name").ifBlank { code },
+            shortName = optCleanString(obj, "shortName").ifBlank { code },
+            logo = optCleanString(obj, "logo"),
+            score = optCleanString(obj, "score").ifBlank { "0" },
+            record = optCleanString(obj, "record"),
+            form = optCleanString(obj, "form")
+        )
+    }
+
+    private fun parseTeamStats(obj: JSONObject?): FootballTeamStats {
+        if (obj == null) return FootballTeamStats()
+        return FootballTeamStats(
+            possession = optCleanString(obj, "possession").ifBlank { "-" },
+            shots = optCleanString(obj, "shots").ifBlank { "-" },
+            shotsOnTarget = optCleanString(obj, "shotsOnTarget").ifBlank { "-" },
+            corners = optCleanString(obj, "corners").ifBlank { "-" },
+            fouls = optCleanString(obj, "fouls").ifBlank { "-" },
+            yellowCards = optCleanString(obj, "yellowCards").ifBlank { "-" },
+            redCards = optCleanString(obj, "redCards").ifBlank { "-" },
+            offsides = optCleanString(obj, "offsides").ifBlank { "-" },
+            saves = optCleanString(obj, "saves").ifBlank { "-" },
+            passes = optCleanString(obj, "passes").ifBlank { "-" },
+            passAccuracy = optCleanString(obj, "passAccuracy").ifBlank { "-" },
+            accuratePasses = optCleanString(obj, "accuratePasses").ifBlank { "-" }
+        )
+    }
+
+    private fun parseLineups(obj: JSONObject?): FootballLineups {
+        if (obj == null) return FootballLineups()
+        return FootballLineups(
+            available = obj.optBoolean("available", false),
+            home = parseTeamLineup(obj.optJSONObject("home")),
+            away = parseTeamLineup(obj.optJSONObject("away"))
+        )
+    }
+
+    private fun parseTeamLineup(obj: JSONObject?): FootballTeamLineup? {
+        if (obj == null) return null
+        return FootballTeamLineup(
+            teamCode = optCleanString(obj, "teamCode"),
+            teamName = optCleanString(obj, "teamName"),
+            formation = optNullableString(obj, "formation"),
+            starters = parseLineupPlayers(obj.optJSONArray("starters")),
+            substitutes = parseLineupPlayers(obj.optJSONArray("substitutes"))
+        )
+    }
+
+    private fun parseLineupPlayers(arr: JSONArray?): List<FootballLineupPlayer> {
+        if (arr == null) return emptyList()
+        val list = mutableListOf<FootballLineupPlayer>()
+        for (i in 0 until arr.length()) {
+            val p = arr.optJSONObject(i) ?: continue
+            val st = p.optJSONObject("stats")
+            list.add(
+                FootballLineupPlayer(
+                    athleteId = optNullableString(p, "athlete_id"),
+                    name = optCleanString(p, "name"),
+                    shortName = optCleanString(p, "shortName").ifBlank { optCleanString(p, "name") },
+                    jersey = optCleanString(p, "jersey"),
+                    position = optCleanString(p, "position"),
+                    positionName = optCleanString(p, "positionName"),
+                    starter = p.optBoolean("starter", false),
+                    active = p.optBoolean("active", false),
+                    subbedIn = p.optBoolean("subbedIn", false),
+                    subbedOut = p.optBoolean("subbedOut", false),
+                    formationPlace = if (p.has("formationPlace") && !p.isNull("formationPlace")) p.optInt("formationPlace") else null,
+                    coordX = optNullableFloat(p, "coordX"),
+                    coordY = optNullableFloat(p, "coordY"),
+                    rating = optNullableFloat(p, "rating"),
+                    headshotUrl = optNullableString(p, "headshot_url"),
+                    jerseyImageUrl = optNullableString(p, "jersey_image_url"),
+                    stats = if (st != null) {
+                        FootballPlayerStats(
+                            goals = st.optInt("goals", 0),
+                            assists = st.optInt("assists", 0),
+                            yellowCards = st.optInt("yellowCards", 0),
+                            redCards = st.optInt("redCards", 0),
+                            shots = st.optInt("shots", 0),
+                            shotsOnTarget = st.optInt("shotsOnTarget", 0),
+                            saves = st.optInt("saves", 0),
+                            foulsCommitted = st.optInt("foulsCommitted", 0),
+                            foulsSuffered = st.optInt("foulsSuffered", 0)
+                        )
+                    } else FootballPlayerStats()
+                )
+            )
+        }
+        return list
+    }
+
+    private fun parseOdds(obj: JSONObject?): FootballOdds? {
+        if (obj == null) return null
+        val spreadObj = obj.optJSONObject("spread")
+        val ouObj = obj.optJSONObject("overUnder")
+        val parsed = FootballOdds(
+            provider = optNullableString(obj, "provider"),
+            format = "decimal",
+            details = optNullableString(obj, "details"),
+            home = normalizeDecimalOdds(optCleanString(obj, "home")),
+            draw = normalizeDecimalOdds(optCleanString(obj, "draw")),
+            away = normalizeDecimalOdds(optCleanString(obj, "away")),
+            homeFavorite = obj.optBoolean("homeFavorite", false),
+            awayFavorite = obj.optBoolean("awayFavorite", false),
+            spread = if (spreadObj != null) {
+                FootballSpreadOdds(
+                    line = optNullableString(spreadObj, "line"),
+                    homeOdds = normalizeDecimalOdds(optCleanString(spreadObj, "homeOdds")),
+                    awayOdds = normalizeDecimalOdds(optCleanString(spreadObj, "awayOdds"))
+                )
+            } else FootballSpreadOdds(),
+            overUnder = if (ouObj != null) {
+                FootballOverUnderOdds(
+                    total = optNullableString(ouObj, "total"),
+                    overOdds = normalizeDecimalOdds(optCleanString(ouObj, "overOdds")),
+                    underOdds = normalizeDecimalOdds(optCleanString(ouObj, "underOdds"))
+                )
+            } else FootballOverUnderOdds()
+        )
+        return if (parsed.hasAnyData()) parsed else null
+    }
+
+    private fun normalizeDecimalOdds(raw: String): String? {
+        val dec = NbaJsonParser.toDecimalOdds(raw)
+        return dec.ifBlank { null }
+    }
+
+    private fun parseH2h(obj: JSONObject?): FootballH2h? {
+        if (obj == null) return null
+        val arr = obj.optJSONArray("meetings") ?: JSONArray()
+        val meetings = mutableListOf<FootballH2hMeeting>()
+        for (i in 0 until arr.length()) {
+            val m = arr.optJSONObject(i) ?: continue
+            val h = m.optJSONObject("home")
+            val a = m.optJSONObject("away")
+            meetings.add(
+                FootballH2hMeeting(
+                    eventId = optCleanString(m, "eventId"),
+                    dateIso = optCleanString(m, "dateIso"),
+                    dateWib = optCleanString(m, "dateWib"),
+                    competition = optCleanString(m, "competition"),
+                    home = FootballH2hTeamScore(
+                        code = h?.let { optCleanString(it, "code") } ?: "",
+                        name = h?.let { optCleanString(it, "name") } ?: "",
+                        score = h?.let { optCleanString(it, "score") } ?: "-"
+                    ),
+                    away = FootballH2hTeamScore(
+                        code = a?.let { optCleanString(it, "code") } ?: "",
+                        name = a?.let { optCleanString(it, "name") } ?: "",
+                        score = a?.let { optCleanString(it, "score") } ?: "-"
+                    )
+                )
+            )
+        }
+        if (meetings.isEmpty()) return null
+        return FootballH2h(
+            title = optCleanString(obj, "title"),
+            summary = optNullableString(obj, "summary"),
+            seriesScore = optNullableString(obj, "seriesScore"),
+            totalMeetings = obj.optInt("totalMeetings", meetings.size),
+            homeWins = obj.optInt("homeWins", 0),
+            draws = obj.optInt("draws", 0),
+            awayWins = obj.optInt("awayWins", 0),
+            meetings = meetings
+        )
+    }
+
+    private fun parseKeyEvents(arr: JSONArray?): List<FootballKeyEvent> {
+        if (arr == null) return emptyList()
+        val list = mutableListOf<FootballKeyEvent>()
+        for (i in 0 until arr.length()) {
+            val e = arr.optJSONObject(i) ?: continue
+            list.add(
+                FootballKeyEvent(
+                    sequence = e.optInt("sequence", i + 1),
+                    period = e.optInt("period", 0),
+                    clock = optCleanString(e, "clock"),
+                    type = optCleanString(e, "type"),
+                    text = optCleanString(e, "text"),
+                    scoringPlay = e.optBoolean("scoringPlay", false),
+                    team = optCleanString(e, "team")
+                )
+            )
+        }
+        return list
+    }
+
+    private fun optCleanString(obj: JSONObject, key: String): String {
+        if (!obj.has(key) || obj.isNull(key)) return ""
+        val raw = obj.opt(key) ?: return ""
+        val str = when (raw) {
+            is Double -> if (raw % 1.0 == 0.0) raw.toLong().toString() else raw.toString()
+            is Float -> if (raw % 1f == 0f) raw.toLong().toString() else raw.toString()
+            else -> raw.toString()
+        }.trim()
+        return if (str.equals("null", ignoreCase = true)) "" else str
+    }
+
+    private fun optNullableString(obj: JSONObject, key: String): String? {
+        return optCleanString(obj, key).ifBlank { null }
+    }
+
+    private fun optNullableFloat(obj: JSONObject, key: String): Float? {
+        if (!obj.has(key) || obj.isNull(key)) return null
+        val d = obj.optDouble(key, Double.NaN)
+        return if (d.isNaN() || d.isInfinite()) null else d.toFloat()
+    }
+
+    private fun parseIsoToEpochSeconds(iso: String): Long {
+        val patterns = listOf(
+            "yyyy-MM-dd'T'HH:mm:ssX",
+            "yyyy-MM-dd'T'HH:mmX",
+            "yyyy-MM-dd'T'HH:mm:ss'Z'",
+            "yyyy-MM-dd'T'HH:mm'Z'"
+        )
+        for (pattern in patterns) {
+            try {
+                val sdf = SimpleDateFormat(pattern, Locale.US).apply {
+                    timeZone = TimeZone.getTimeZone("UTC")
+                }
+                val parsed = sdf.parse(iso)
+                if (parsed != null) return parsed.time / 1000L
+            } catch (_: Exception) {
+                // try next pattern
+            }
+        }
+        return 0L
+    }
+
+    private data class WibParts(
+        val dateIso: String,
+        val dateShort: String,
+        val dayName: String,
+        val timeShort: String
+    )
+
+    private fun formatEpochWib(epochSeconds: Long): WibParts {
+        val date = Date(epochSeconds * 1000L)
+        val cal = Calendar.getInstance(WIB_TZ).apply { time = date }
+        val dayName = DAYS_ID[(cal.get(Calendar.DAY_OF_WEEK) - 1).coerceIn(0, 6)]
+        val dateIso = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = WIB_TZ }.format(date)
+        val dateShort = SimpleDateFormat("dd/MM/yy", Locale.US).apply { timeZone = WIB_TZ }.format(date)
+        val timeShort = SimpleDateFormat("HH:mm", Locale.US).apply { timeZone = WIB_TZ }.format(date)
+        return WibParts(dateIso, dateShort, dayName, timeShort)
+    }
+}

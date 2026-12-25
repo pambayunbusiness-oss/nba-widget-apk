@@ -1,0 +1,416 @@
+{
+  "league": "eng.1",
+  "league_key": "epl",
+  "league_name": "Premier League",
+  "league_logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/23.png",
+  "league_logo_dark_url": "https://a.espncdn.com/i/leaguelogos/soccer/500-dark/23.png",
+  "updatedAt": "2026-12-25 09:30 WIB",
+  "season": "2026-27",
+  "groups": [
+    {
+      "name": "2026-27 English Premier League",
+      "entries": [
+        {
+          "rank": 1,
+          "rankChange": 0,
+          "team": {
+            "code": "ARS",
+            "name": "Arsenal",
+            "shortName": "Arsenal",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/359.png"
+          },
+          "played": 16,
+          "wins": 11,
+          "draws": 4,
+          "losses": 1,
+          "goalsFor": 28,
+          "goalsAgainst": 14,
+          "goalDiff": "+14",
+          "points": 37,
+          "note": "Champions League",
+          "noteColor": "#81D6AC"
+        },
+        {
+          "rank": 2,
+          "rankChange": 0,
+          "team": {
+            "code": "MNC",
+            "name": "Manchester City",
+            "shortName": "Man City",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/382.png"
+          },
+          "played": 16,
+          "wins": 9,
+          "draws": 4,
+          "losses": 3,
+          "goalsFor": 32,
+          "goalsAgainst": 21,
+          "goalDiff": "+11",
+          "points": 31,
+          "note": "Champions League",
+          "noteColor": "#81D6AC"
+        },
+        {
+          "rank": 3,
+          "rankChange": 0,
+          "team": {
+            "code": "BHA",
+            "name": "Brighton & Hove Albion",
+            "shortName": "Brighton",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/331.png"
+          },
+          "played": 16,
+          "wins": 9,
+          "draws": 3,
+          "losses": 4,
+          "goalsFor": 32,
+          "goalsAgainst": 11,
+          "goalDiff": "+21",
+          "points": 30,
+          "note": "Champions League",
+          "noteColor": "#81D6AC"
+        },
+        {
+          "rank": 4,
+          "rankChange": 0,
+          "team": {
+            "code": "LIV",
+            "name": "Liverpool",
+            "shortName": "Liverpool",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/364.png"
+          },
+          "played": 16,
+          "wins": 8,
+          "draws": 5,
+          "losses": 3,
+          "goalsFor": 23,
+          "goalsAgainst": 16,
+          "goalDiff": "+7",
+          "points": 29,
+          "note": "Champions League",
+          "noteColor": "#81D6AC"
+        },
+        {
+          "rank": 5,
+          "rankChange": 0,
+          "team": {
+            "code": "LEE",
+            "name": "Leeds United",
+            "shortName": "Leeds",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/357.png"
+          },
+          "played": 16,
+          "wins": 7,
+          "draws": 6,
+          "losses": 3,
+          "goalsFor": 22,
+          "goalsAgainst": 12,
+          "goalDiff": "+10",
+          "points": 27,
+          "note": "Europa League",
+          "noteColor": "##B5E7CE"
+        },
+        {
+          "rank": 6,
+          "rankChange": 0,
+          "team": {
+            "code": "BRE",
+            "name": "Brentford",
+            "shortName": "Brentford",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/337.png"
+          },
+          "played": 16,
+          "wins": 6,
+          "draws": 7,
+          "losses": 3,
+          "goalsFor": 29,
+          "goalsAgainst": 17,
+          "goalDiff": "+12",
+          "points": 25,
+          "note": null,
+          "noteColor": null
+        },
+        {
+          "rank": 7,
+          "rankChange": 0,
+          "team": {
+            "code": "AVL",
+            "name": "Aston Villa",
+            "shortName": "Aston Villa",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/362.png"
+          },
+          "played": 16,
+          "wins": 6,
+          "draws": 7,
+          "losses": 3,
+          "goalsFor": 29,
+          "goalsAgainst": 23,
+          "goalDiff": "+6",
+          "points": 25,
+          "note": null,
+          "noteColor": null
+        },
+        {
+          "rank": 8,
+          "rankChange": 0,
+          "team": {
+            "code": "NEW",
+            "name": "Newcastle United",
+            "shortName": "Newcastle",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/361.png"
+          },
+          "played": 16,
+          "wins": 7,
+          "draws": 4,
+          "losses": 5,
+          "goalsFor": 25,
+          "goalsAgainst": 21,
+          "goalDiff": "+4",
+          "points": 25,
+          "note": null,
+          "noteColor": null
+        },
+        {
+          "rank": 9,
+          "rankChange": 0,
+          "team": {
+            "code": "HUL",
+            "name": "Hull City",
+            "shortName": "Hull",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/306.png"
+          },
+          "played": 16,
+          "wins": 6,
+          "draws": 6,
+          "losses": 4,
+          "goalsFor": 22,
+          "goalsAgainst": 16,
+          "goalDiff": "+6",
+          "points": 24,
+          "note": null,
+          "noteColor": null
+        },
+        {
+          "rank": 10,
+          "rankChange": 0,
+          "team": {
+            "code": "CHE",
+            "name": "Chelsea",
+            "shortName": "Chelsea",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/363.png"
+          },
+          "played": 16,
+          "wins": 7,
+          "draws": 2,
+          "losses": 7,
+          "goalsFor": 30,
+          "goalsAgainst": 29,
+          "goalDiff": "+1",
+          "points": 23,
+          "note": null,
+          "noteColor": null
+        },
+        {
+          "rank": 11,
+          "rankChange": 0,
+          "team": {
+            "code": "BOU",
+            "name": "AFC Bournemouth",
+            "shortName": "Bournemouth",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/349.png"
+          },
+          "played": 16,
+          "wins": 6,
+          "draws": 5,
+          "losses": 5,
+          "goalsFor": 22,
+          "goalsAgainst": 22,
+          "goalDiff": "0",
+          "points": 23,
+          "note": null,
+          "noteColor": null
+        },
+        {
+          "rank": 12,
+          "rankChange": 0,
+          "team": {
+            "code": "TOT",
+            "name": "Tottenham Hotspur",
+            "shortName": "Spurs",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/367.png"
+          },
+          "played": 16,
+          "wins": 5,
+          "draws": 5,
+          "losses": 6,
+          "goalsFor": 17,
+          "goalsAgainst": 17,
+          "goalDiff": "0",
+          "points": 20,
+          "note": null,
+          "noteColor": null
+        },
+        {
+          "rank": 13,
+          "rankChange": 0,
+          "team": {
+            "code": "NFO",
+            "name": "Nottingham Forest",
+            "shortName": "Nottm Forest",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/393.png"
+          },
+          "played": 16,
+          "wins": 4,
+          "draws": 6,
+          "losses": 6,
+          "goalsFor": 17,
+          "goalsAgainst": 21,
+          "goalDiff": "-4",
+          "points": 18,
+          "note": null,
+          "noteColor": null
+        },
+        {
+          "rank": 14,
+          "rankChange": 0,
+          "team": {
+            "code": "EVE",
+            "name": "Everton",
+            "shortName": "Everton",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/368.png"
+          },
+          "played": 16,
+          "wins": 4,
+          "draws": 6,
+          "losses": 6,
+          "goalsFor": 18,
+          "goalsAgainst": 23,
+          "goalDiff": "-5",
+          "points": 18,
+          "note": null,
+          "noteColor": null
+        },
+        {
+          "rank": 15,
+          "rankChange": 0,
+          "team": {
+            "code": "COV",
+            "name": "Coventry City",
+            "shortName": "Coventry",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/388.png"
+          },
+          "played": 16,
+          "wins": 5,
+          "draws": 1,
+          "losses": 10,
+          "goalsFor": 17,
+          "goalsAgainst": 34,
+          "goalDiff": "-17",
+          "points": 16,
+          "note": null,
+          "noteColor": null
+        },
+        {
+          "rank": 16,
+          "rankChange": 0,
+          "team": {
+            "code": "SUN",
+            "name": "Sunderland",
+            "shortName": "Sunderland",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/366.png"
+          },
+          "played": 16,
+          "wins": 3,
+          "draws": 5,
+          "losses": 8,
+          "goalsFor": 14,
+          "goalsAgainst": 25,
+          "goalDiff": "-11",
+          "points": 14,
+          "note": null,
+          "noteColor": null
+        },
+        {
+          "rank": 17,
+          "rankChange": 0,
+          "team": {
+            "code": "FUL",
+            "name": "Fulham",
+            "shortName": "Fulham",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/370.png"
+          },
+          "played": 16,
+          "wins": 2,
+          "draws": 7,
+          "losses": 7,
+          "goalsFor": 15,
+          "goalsAgainst": 23,
+          "goalDiff": "-8",
+          "points": 13,
+          "note": null,
+          "noteColor": null
+        },
+        {
+          "rank": 18,
+          "rankChange": 0,
+          "team": {
+            "code": "CRY",
+            "name": "Crystal Palace",
+            "shortName": "C Palace",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/384.png"
+          },
+          "played": 16,
+          "wins": 3,
+          "draws": 3,
+          "losses": 10,
+          "goalsFor": 22,
+          "goalsAgainst": 38,
+          "goalDiff": "-16",
+          "points": 12,
+          "note": "Relegation",
+          "noteColor": "#FF7F84"
+        },
+        {
+          "rank": 19,
+          "rankChange": 0,
+          "team": {
+            "code": "IPS",
+            "name": "Ipswich Town",
+            "shortName": "Ipswich",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/373.png"
+          },
+          "played": 16,
+          "wins": 3,
+          "draws": 3,
+          "losses": 10,
+          "goalsFor": 18,
+          "goalsAgainst": 35,
+          "goalDiff": "-17",
+          "points": 12,
+          "note": "Relegation",
+          "noteColor": "#FF7F84"
+        },
+        {
+          "rank": 20,
+          "rankChange": 0,
+          "team": {
+            "code": "MAN",
+            "name": "Manchester United",
+            "shortName": "Man Utd",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/360.png"
+          },
+          "played": 16,
+          "wins": 2,
+          "draws": 5,
+          "losses": 9,
+          "goalsFor": 21,
+          "goalsAgainst": 35,
+          "goalDiff": "-14",
+          "points": 11,
+          "note": "Relegation",
+          "noteColor": "#FF7F84"
+        }
+      ]
+    }
+  ]
+}
