@@ -4,7 +4,7 @@
   "league_name": "UEFA Champions League",
   "league_logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/2.png",
   "league_logo_dark_url": "https://a.espncdn.com/i/leaguelogos/soccer/500-dark/2.png",
-  "updatedAt": "2026-12-25 10:22 WIB",
+  "updatedAt": "2026-12-25 10:28 WIB",
   "timezone": "Asia/Jakarta",
   "season": "2026-27",
   "totalUpcoming": 36,
@@ -1526,8 +1526,8 @@
       "venue": "Raiffeisen Arena (Linz)",
       "round": "league-phase",
       "detailFile": "football_games/401915281.json",
-      "hasOdds": false,
-      "hasLineup": false
+      "hasOdds": true,
+      "hasLineup": true
     },
     {
       "eventId": "401915365",
@@ -1567,8 +1567,8 @@
       "venue": "MHPArena",
       "round": "league-phase",
       "detailFile": "football_games/401915365.json",
-      "hasOdds": false,
-      "hasLineup": false
+      "hasOdds": true,
+      "hasLineup": true
     },
     {
       "eventId": "401915366",
@@ -1608,8 +1608,8 @@
       "venue": "Philips Stadion",
       "round": "league-phase",
       "detailFile": "football_games/401915366.json",
-      "hasOdds": false,
-      "hasLineup": false
+      "hasOdds": true,
+      "hasLineup": true
     },
     {
       "eventId": "401915367",
@@ -1649,8 +1649,8 @@
       "venue": "Emirates Stadium",
       "round": "league-phase",
       "detailFile": "football_games/401915367.json",
-      "hasOdds": false,
-      "hasLineup": false
+      "hasOdds": true,
+      "hasLineup": true
     },
     {
       "eventId": "401915368",
@@ -1690,8 +1690,8 @@
       "venue": "Signal Iduna Park",
       "round": "league-phase",
       "detailFile": "football_games/401915368.json",
-      "hasOdds": false,
-      "hasLineup": false
+      "hasOdds": true,
+      "hasLineup": true
     },
     {
       "eventId": "401915369",
@@ -1731,8 +1731,8 @@
       "venue": "Anfield",
       "round": "league-phase",
       "detailFile": "football_games/401915369.json",
-      "hasOdds": false,
-      "hasLineup": false
+      "hasOdds": true,
+      "hasLineup": true
     },
     {
       "eventId": "401915370",
@@ -1772,8 +1772,8 @@
       "venue": "Stade Bollaert-Delelis",
       "round": "league-phase",
       "detailFile": "football_games/401915370.json",
-      "hasOdds": false,
-      "hasLineup": false
+      "hasOdds": true,
+      "hasLineup": true
     },
     {
       "eventId": "401915282",
@@ -1813,8 +1813,8 @@
       "venue": "Národny Futbalovy Stadión",
       "round": "league-phase",
       "detailFile": "football_games/401915282.json",
-      "hasOdds": false,
-      "hasLineup": false
+      "hasOdds": true,
+      "hasLineup": true
     },
     {
       "eventId": "401915283",
