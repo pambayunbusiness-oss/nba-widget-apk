@@ -1,8 +1,14 @@
 package com.pambayun.nbawidget.ui
 
+import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.View
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.core.widget.ImageViewCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.viewpager2.adapter.FragmentStateAdapter
@@ -24,7 +30,18 @@ interface MainDataListener {
 
 class MainActivity : AppCompatActivity() {
 
+    private enum class SportSection { FOOTBALL, NBA, AMERICAN_FOOTBALL }
+    private enum class FootballLeague(val label: String) {
+        PREMIER_LEAGUE("Premier League"),
+        SERIE_A("Serie A"),
+        UCL("UCL"),
+        UEL("UEL")
+    }
+
     private lateinit var binding: ActivityMainBinding
+    private var activeSport: SportSection = SportSection.NBA
+    private var activeFootballLeague: FootballLeague = FootballLeague.PREMIER_LEAGUE
+
     var scheduleFeed: ScheduleFeed? = null
         private set
     var seasonResultsFeed: SeasonResultsFeed? = null
@@ -47,6 +64,10 @@ class MainActivity : AppCompatActivity() {
             }
         }.attach()
 
+        setupSportCapsules()
+        setupFootballLeagueCapsules()
+        selectSport(SportSection.NBA)
+
         binding.btnSync.setOnClickListener { refreshAll() }
 
         // Instant offline cache load
@@ -59,6 +80,80 @@ class MainActivity : AppCompatActivity() {
         }
 
         refreshAll()
+    }
+
+    private fun setupSportCapsules() {
+        binding.capsuleFootball.setOnClickListener { selectSport(SportSection.FOOTBALL) }
+        binding.capsuleNba.setOnClickListener { selectSport(SportSection.NBA) }
+        binding.capsuleAmericanFootball.setOnClickListener { selectSport(SportSection.AMERICAN_FOOTBALL) }
+    }
+
+    private fun selectSport(sport: SportSection) {
+        activeSport = sport
+        val activeColor = ContextCompat.getColor(this, R.color.accent_favorite_green)
+        val inactiveColor = ContextCompat.getColor(this, R.color.text_secondary)
+
+        fun styleCapsule(root: LinearLayout, icon: ImageView, label: TextView, isActive: Boolean) {
+            root.setBackgroundResource(
+                if (isActive) R.drawable.sport_capsule_active else R.drawable.sport_capsule_inactive
+            )
+            val tint = if (isActive) activeColor else inactiveColor
+            label.setTextColor(tint)
+            ImageViewCompat.setImageTintList(icon, ColorStateList.valueOf(tint))
+        }
+
+        styleCapsule(
+            binding.capsuleFootball,
+            binding.ivSportFootball,
+            binding.tvSportFootball,
+            sport == SportSection.FOOTBALL
+        )
+        styleCapsule(
+            binding.capsuleNba,
+            binding.ivSportNba,
+            binding.tvSportNba,
+            sport == SportSection.NBA
+        )
+        styleCapsule(
+            binding.capsuleAmericanFootball,
+            binding.ivSportAmericanFootball,
+            binding.tvSportAmericanFootball,
+            sport == SportSection.AMERICAN_FOOTBALL
+        )
+
+        binding.sectionFootball.visibility = if (sport == SportSection.FOOTBALL) View.VISIBLE else View.GONE
+        binding.sectionNba.visibility = if (sport == SportSection.NBA) View.VISIBLE else View.GONE
+        binding.sectionAmericanFootball.visibility =
+            if (sport == SportSection.AMERICAN_FOOTBALL) View.VISIBLE else View.GONE
+    }
+
+    private fun setupFootballLeagueCapsules() {
+        binding.leagueEpl.setOnClickListener { selectFootballLeague(FootballLeague.PREMIER_LEAGUE) }
+        binding.leagueSerieA.setOnClickListener { selectFootballLeague(FootballLeague.SERIE_A) }
+        binding.leagueUcl.setOnClickListener { selectFootballLeague(FootballLeague.UCL) }
+        binding.leagueUel.setOnClickListener { selectFootballLeague(FootballLeague.UEL) }
+        selectFootballLeague(FootballLeague.PREMIER_LEAGUE)
+    }
+
+    private fun selectFootballLeague(league: FootballLeague) {
+        activeFootballLeague = league
+        val activeColor = ContextCompat.getColor(this, R.color.accent_favorite_green)
+        val inactiveColor = ContextCompat.getColor(this, R.color.text_secondary)
+
+        val mapping = listOf(
+            FootballLeague.PREMIER_LEAGUE to binding.leagueEpl,
+            FootballLeague.SERIE_A to binding.leagueSerieA,
+            FootballLeague.UCL to binding.leagueUcl,
+            FootballLeague.UEL to binding.leagueUel
+        )
+        mapping.forEach { (item, tv) ->
+            val isActive = item == league
+            tv.setBackgroundResource(
+                if (isActive) R.drawable.sport_capsule_active else R.drawable.sport_capsule_inactive
+            )
+            tv.setTextColor(if (isActive) activeColor else inactiveColor)
+        }
+        binding.tvFootballLeagueTitle.text = league.label
     }
 
     fun refreshAll(onDone: (() -> Unit)? = null) {

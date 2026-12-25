@@ -1,10 +1,17 @@
 package com.pambayun.nbawidget.ui
 
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.SeekBar
+import android.widget.TextView
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -13,12 +20,14 @@ import com.pambayun.nbawidget.data.NbaPreferences
 import com.pambayun.nbawidget.data.ScheduleFeed
 import com.pambayun.nbawidget.data.SeasonResultsFeed
 import com.pambayun.nbawidget.databinding.FragmentScheduleTabBinding
+import com.pambayun.nbawidget.widget.WidgetRenderer
 
 class ScheduleTabFragment : Fragment(), MainDataListener {
 
     private var _binding: FragmentScheduleTabBinding? = null
     private val binding get() = _binding!!
     private var suppressChipCallback = false
+    private var suppressOpacityCallback = false
     private lateinit var adapter: ScheduleGroupedAdapter
 
     override fun onCreateView(
@@ -42,11 +51,16 @@ class ScheduleTabFragment : Fragment(), MainDataListener {
 
         syncFavoritesUi()
         syncRowCountChip(NbaPreferences.getWidgetRowCount(ctx))
+        buildColorPresetSwatches()
+        syncWidgetStyleUi()
 
         binding.btnToggleSettings.setOnClickListener {
             val showing = binding.panelSettings.visibility == View.VISIBLE
             binding.panelSettings.visibility = if (showing) View.GONE else View.VISIBLE
-            binding.btnToggleSettings.text = if (showing) "Atur ▾" else "Tutup ▴"
+            binding.btnToggleSettings.text = if (showing) "Atur Widget ▾" else "Tutup ▴"
+            if (!showing) {
+                syncWidgetStyleUi()
+            }
         }
 
         binding.btnSaveFavorites.setOnClickListener {
@@ -62,6 +76,39 @@ class ScheduleTabFragment : Fragment(), MainDataListener {
                 "Tim favorit disimpan: ${saved.sorted().joinToString(", ")}"
             }
             Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show()
+        }
+
+        binding.seekWidgetOpacity.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (suppressOpacityCallback || !fromUser) return
+                val c = context ?: return
+                NbaPreferences.saveWidgetOpacity(c, progress)
+                updateWidgetPreview(c)
+                syncOpacityChips(progress)
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                val c = context ?: return
+                WidgetRenderer.updateAllWidgets(c, (activity as? MainActivity)?.scheduleFeed)
+            }
+        })
+
+        binding.chipGroupOpacity.setOnCheckedStateChangeListener { _, checkedIds ->
+            if (suppressOpacityCallback || checkedIds.isEmpty()) return@setOnCheckedStateChangeListener
+            val c = context ?: return@setOnCheckedStateChangeListener
+            val pct = when (checkedIds.first()) {
+                R.id.chip_opacity_0 -> 0
+                R.id.chip_opacity_25 -> 25
+                R.id.chip_opacity_50 -> 50
+                R.id.chip_opacity_75 -> 75
+                R.id.chip_opacity_100 -> 100
+                else -> return@setOnCheckedStateChangeListener
+            }
+            NbaPreferences.saveWidgetOpacity(c, pct)
+            syncWidgetStyleUi()
+            WidgetRenderer.updateAllWidgets(c, (activity as? MainActivity)?.scheduleFeed)
         }
 
         binding.chipGroupRows.setOnCheckedStateChangeListener { _, checkedIds ->
@@ -89,6 +136,143 @@ class ScheduleTabFragment : Fragment(), MainDataListener {
         }
 
         (activity as? MainActivity)?.scheduleFeed?.let { renderGames(it) }
+    }
+
+    private fun buildColorPresetSwatches() {
+        val ctx = context ?: return
+        val container = binding.layoutColorPresets
+        container.removeAllViews()
+        val selectedHex = NbaPreferences.getWidgetBgColorHex(ctx)
+        val green = ContextCompat.getColor(ctx, R.color.accent_favorite_green)
+        val strokeDim = Color.parseColor("#55FFFFFF")
+        val padH = dp(10)
+        val padV = dp(6)
+        val dotSize = dp(14)
+
+        NbaPreferences.WIDGET_COLOR_PRESETS.forEachIndexed { idx, preset ->
+            val isSelected = preset.hex.equals(selectedHex, ignoreCase = true)
+            val pill = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(padH, padV, padH, padV)
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(16).toFloat()
+                    setColor(if (isSelected) Color.parseColor("#2632F072") else Color.parseColor("#1FFFFFFF"))
+                    setStroke(dp(if (isSelected) 2 else 1), if (isSelected) green else strokeDim)
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    if (idx > 0) marginStart = dp(6)
+                }
+            }
+
+            val swatch = View(ctx).apply {
+                layoutParams = LinearLayout.LayoutParams(dotSize, dotSize)
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.parseColor(preset.hex))
+                    setStroke(dp(1), Color.parseColor("#99FFFFFF"))
+                }
+            }
+
+            val label = TextView(ctx).apply {
+                text = preset.label
+                setTextColor(if (isSelected) green else ContextCompat.getColor(ctx, R.color.text_primary))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                paint.isFakeBoldText = isSelected
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    marginStart = dp(6)
+                }
+            }
+
+            pill.addView(swatch)
+            pill.addView(label)
+            pill.setOnClickListener {
+                NbaPreferences.saveWidgetBgColorHex(ctx, preset.hex)
+                buildColorPresetSwatches()
+                updateWidgetPreview(ctx)
+                WidgetRenderer.updateAllWidgets(ctx, (activity as? MainActivity)?.scheduleFeed)
+            }
+            container.addView(pill)
+        }
+    }
+
+    private fun syncWidgetStyleUi() {
+        val ctx = context ?: return
+        val opacity = NbaPreferences.getWidgetOpacity(ctx)
+        suppressOpacityCallback = true
+        binding.seekWidgetOpacity.progress = opacity
+        syncOpacityChipsInternal(opacity)
+        suppressOpacityCallback = false
+        updateWidgetPreview(ctx)
+    }
+
+    private fun syncOpacityChips(opacity: Int) {
+        suppressOpacityCallback = true
+        syncOpacityChipsInternal(opacity)
+        suppressOpacityCallback = false
+    }
+
+    private fun syncOpacityChipsInternal(opacity: Int) {
+        val targetId = when (opacity) {
+            0 -> R.id.chip_opacity_0
+            25 -> R.id.chip_opacity_25
+            50 -> R.id.chip_opacity_50
+            75 -> R.id.chip_opacity_75
+            100 -> R.id.chip_opacity_100
+            else -> View.NO_ID
+        }
+        if (targetId == View.NO_ID) {
+            binding.chipGroupOpacity.clearCheck()
+        } else {
+            binding.chipGroupOpacity.check(targetId)
+        }
+    }
+
+    private fun updateWidgetPreview(ctx: android.content.Context) {
+        val b = _binding ?: return
+        val colorHex = NbaPreferences.getWidgetBgColorHex(ctx)
+        val opacity = NbaPreferences.getWidgetOpacity(ctx)
+
+        val modeLabel = when {
+            opacity == 0 -> "0% (Transparan Penuh)"
+            opacity <= 20 -> "$opacity% (Ultra Transparan)"
+            opacity <= 55 -> "$opacity% (Kaca Halus)"
+            opacity < 100 -> "$opacity% (Gelap)"
+            else -> "100% (Solid)"
+        }
+        b.tvOpacityValue.text = modeLabel
+        b.tvPreviewModeBadge.text = if (opacity == 0) "Transparan" else "$opacity%"
+        b.ivWidgetPreviewBg.setImageBitmap(
+            WidgetRenderer.createBackgroundBitmap(320, 96, colorHex, opacity)
+        )
+
+        val normalBg = when {
+            opacity <= 20 -> R.drawable.widget_row_transparent
+            opacity <= 55 -> R.drawable.widget_row_glass
+            else -> R.drawable.widget_row_dark
+        }
+        val favBg = when {
+            opacity <= 20 -> R.drawable.widget_row_favorite_transparent
+            opacity <= 55 -> R.drawable.widget_row_favorite_glass
+            else -> R.drawable.widget_pill_favorite
+        }
+        b.previewRowNormal.setBackgroundResource(normalBg)
+        b.previewRowFav.setBackgroundResource(favBg)
+    }
+
+    private fun dp(value: Int): Int {
+        return TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP,
+            value.toFloat(),
+            resources.displayMetrics
+        ).toInt()
     }
 
     private fun syncFavoritesUi() {
@@ -128,6 +312,8 @@ class ScheduleTabFragment : Fragment(), MainDataListener {
         if (_binding != null) {
             syncFavoritesUi()
             syncRowCountChip(NbaPreferences.getWidgetRowCount(ctx))
+            buildColorPresetSwatches()
+            syncWidgetStyleUi()
             renderGames((activity as? MainActivity)?.scheduleFeed)
         }
     }

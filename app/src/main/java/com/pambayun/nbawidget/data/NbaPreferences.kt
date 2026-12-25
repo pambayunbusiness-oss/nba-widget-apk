@@ -7,6 +7,22 @@ object NbaPreferences {
     private const val PREFS_NAME = "nba_widget_prefs"
     private const val KEY_FAVORITES = "favorite_teams"
     private const val KEY_WIDGET_ROW_COUNT = "widget_row_count"
+    private const val KEY_WIDGET_BG_COLOR = "widget_bg_color_hex"
+    private const val KEY_WIDGET_OPACITY = "widget_opacity_pct"
+
+    data class WidgetColorPreset(val key: String, val label: String, val hex: String)
+
+    val WIDGET_COLOR_PRESETS = listOf(
+        WidgetColorPreset("obsidian", "Hitam OLED", "#000000"),
+        WidgetColorPreset("purple", "Ungu Gelap", "#140A24"),
+        WidgetColorPreset("midnight", "Biru Malam", "#0A192F"),
+        WidgetColorPreset("emerald", "Emerald", "#0A1F18"),
+        WidgetColorPreset("slate", "Slate", "#1E293B"),
+        WidgetColorPreset("maroon", "Maroon", "#240B14")
+    )
+
+    const val DEFAULT_WIDGET_BG_COLOR = "#000000"
+    const val DEFAULT_WIDGET_OPACITY = 70 // 0 = full transparent, 100 = solid
 
     // No hardcoded default favorite teams: empty on fresh install until user taps star ★
     val DEFAULT_FAVORITES: Set<String> = emptySet()
@@ -71,6 +87,32 @@ object NbaPreferences {
         val valid = if (count in ALLOWED_ROW_COUNTS) count else DEFAULT_WIDGET_ROW_COUNT
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putInt(KEY_WIDGET_ROW_COUNT, valid).apply()
+        return valid
+    }
+
+    fun getWidgetBgColorHex(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val saved = prefs.getString(KEY_WIDGET_BG_COLOR, DEFAULT_WIDGET_BG_COLOR).orEmpty().trim()
+        return if (saved.matches(Regex("^#[0-9A-Fa-f]{6}$"))) saved.uppercase(Locale.US) else DEFAULT_WIDGET_BG_COLOR
+    }
+
+    fun saveWidgetBgColorHex(context: Context, hex: String): String {
+        val normalized = hex.trim().let { if (it.startsWith("#")) it else "#$it" }.uppercase(Locale.US)
+        val valid = if (normalized.matches(Regex("^#[0-9A-F]{6}$"))) normalized else DEFAULT_WIDGET_BG_COLOR
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_WIDGET_BG_COLOR, valid).apply()
+        return valid
+    }
+
+    fun getWidgetOpacity(context: Context): Int {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getInt(KEY_WIDGET_OPACITY, DEFAULT_WIDGET_OPACITY).coerceIn(0, 100)
+    }
+
+    fun saveWidgetOpacity(context: Context, percent: Int): Int {
+        val valid = percent.coerceIn(0, 100)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putInt(KEY_WIDGET_OPACITY, valid).apply()
         return valid
     }
 }

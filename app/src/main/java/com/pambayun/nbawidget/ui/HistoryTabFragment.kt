@@ -243,7 +243,7 @@ class HistoryTabFragment : Fragment(), MainDataListener {
         }
 
         adapter.submit(filtered, favorites)
-        binding.tvHistoryCount.text = "Menampilkan ${filtered.size} dari ${allGames.size} laga FINAL (2026-27)"
+        binding.tvHistoryCount.text = "Menampilkan ${filtered.size} dari ${allGames.size} laga Finished (2026-27)"
         val empty = filtered.isEmpty()
         binding.tvHistoryEmpty.visibility = if (empty) View.VISIBLE else View.GONE
         binding.rvHistory.visibility = if (empty) View.GONE else View.VISIBLE

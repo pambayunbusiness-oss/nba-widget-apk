@@ -118,7 +118,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
             android:gravity="center"
-            android:text="Tidak ada pertandingan selesai yang cocok dengan filter."
+            android:text="Tidak ada pertandingan Finished yang cocok dengan filter."
             android:textColor="@color/text_secondary"
             android:textSize="13sp"
             android:visibility="gone" />

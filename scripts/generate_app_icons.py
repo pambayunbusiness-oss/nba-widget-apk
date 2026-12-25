@@ -10,7 +10,7 @@ Usage:
   3. If no logo exists yet, create a clean placeholder and generate all icons:
        python3 scripts/generate_app_icons.py --create-placeholder
 
-All generated adaptive icons use a dark #0B0B0F background and place the logo
+All generated adaptive icons use a dark #000000 background and place the logo
 strictly inside a 62% safe-zone so launchers like Infinix XOS never clip edges.
 """
 
@@ -29,8 +29,8 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 ASSETS_DIR = ROOT_DIR / "assets"
 RES_DIR = ROOT_DIR / "app" / "src" / "main" / "res"
 
-BG_HEX = "#0B0B0F"
-BG_RGBA = (11, 11, 15, 255)
+BG_HEX = "#000000"
+BG_RGBA = (0, 0, 0, 255)
 
 DEFAULT_CANDIDATES = [
     ASSETS_DIR / "app_icon.jpg",

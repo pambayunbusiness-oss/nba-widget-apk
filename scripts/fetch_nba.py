@@ -240,6 +240,63 @@ def _format_signed_spread(value: float | None) -> str | None:
     return f"+{value:g}" if value > 0 else f"{value:g}"
 
 
+def _american_to_decimal_str(val: Any) -> str | None:
+    """Convert American odds (e.g. -110, +180) to Decimal format (e.g. 1.91, 2.80).
+
+    If already in decimal range (1.01..50.0 without leading sign and < 100), preserves it
+    formatted to 2 decimal places. Returns None for missing/invalid values.
+    """
+    if val is None or isinstance(val, bool):
+        return None
+
+    has_sign = False
+    if isinstance(val, (int, float)):
+        num = float(val)
+    else:
+        s = str(val).strip()
+        if not s or s.upper() in ("OFF", "N/A", "NONE", "NULL", "-", "PK"):
+            return None
+        if s.upper() in ("EVEN", "EV"):
+            return "2.00"
+        has_sign = s.startswith(("+", "-"))
+        try:
+            num = float(s.replace(",", ""))
+        except ValueError:
+            return None
+
+    if num == 0:
+        return None
+
+    # Already decimal odds (e.g. 1.85, 2.40, 1.05): positive, no explicit +/- sign, and < 100
+    if not has_sign and 1.0 < num < 100.0:
+        dec = num
+    elif num > 0:
+        # American positive (e.g. +180 -> 2.80, +100 -> 2.00)
+        if num < 100.0 and not has_sign:
+            dec = num
+        else:
+            dec = (num / 100.0) + 1.0
+    else:
+        # American negative (e.g. -110 -> 1.91, -216 -> 1.46)
+        dec = (100.0 / abs(num)) + 1.0
+
+    if dec <= 1.0:
+        return None
+    return f"{dec:.2f}"
+
+
+def _pick_decimal_odds_value(node: Any, field: str) -> str | None:
+    if not isinstance(node, dict):
+        return None
+    for bucket in ("close", "current", "open"):
+        sub = node.get(bucket)
+        if isinstance(sub, dict):
+            converted = _american_to_decimal_str(sub.get(field))
+            if converted is not None:
+                return converted
+    return _american_to_decimal_str(node.get(field))
+
+
 def parse_odds_entry(entry: dict[str, Any] | None) -> dict[str, Any] | None:
     if not isinstance(entry, dict) or not entry:
         return None
@@ -257,14 +314,14 @@ def parse_odds_entry(entry: dict[str, Any] | None) -> dict[str, Any] | None:
     moneyline_obj = entry.get("moneyline") if isinstance(entry.get("moneyline"), dict) else {}
     total_obj = entry.get("total") if isinstance(entry.get("total"), dict) else {}
 
-    # Spread / handicap
+    # Spread / handicap (point line stays signed, e.g. -5.5/+5.5; price odds converted to Decimal)
     spread_num = _to_float_safe(entry.get("spread"))
     home_spread_str = _pick_line_value(point_spread.get("home"), "line")
     away_spread_str = _pick_line_value(point_spread.get("away"), "line")
-    home_spread_odds = _pick_line_value(point_spread.get("home"), "odds") or _clean_odds_token(
+    home_spread_odds = _pick_decimal_odds_value(point_spread.get("home"), "odds") or _american_to_decimal_str(
         home_team_odds.get("spreadOdds")
     )
-    away_spread_odds = _pick_line_value(point_spread.get("away"), "odds") or _clean_odds_token(
+    away_spread_odds = _pick_decimal_odds_value(point_spread.get("away"), "odds") or _american_to_decimal_str(
         away_team_odds.get("spreadOdds")
     )
 
@@ -283,18 +340,26 @@ def parse_odds_entry(entry: dict[str, Any] | None) -> dict[str, Any] | None:
             home_spread_str = home_spread_str or _format_signed_spread(spread_num)
             away_spread_str = away_spread_str or _format_signed_spread(-spread_num)
 
-    # Moneyline
-    ml_away = _clean_odds_token(away_team_odds.get("moneyLine")) or _pick_line_value(moneyline_obj.get("away"), "odds")
-    ml_home = _clean_odds_token(home_team_odds.get("moneyLine")) or _pick_line_value(moneyline_obj.get("home"), "odds")
+    # Moneyline (Decimal format, 2 decimal places)
+    ml_away = _american_to_decimal_str(away_team_odds.get("moneyLine")) or _pick_decimal_odds_value(
+        moneyline_obj.get("away"), "odds"
+    )
+    ml_home = _american_to_decimal_str(home_team_odds.get("moneyLine")) or _pick_decimal_odds_value(
+        moneyline_obj.get("home"), "odds"
+    )
     away_fav_flag = bool(away_team_odds.get("favorite"))
     home_fav_flag = bool(home_team_odds.get("favorite"))
 
-    # Over / Under total
+    # Over / Under total (price odds converted to Decimal)
     ou_total = _to_float_safe(entry.get("overUnder"))
     if ou_total is None:
         ou_total = _to_float_safe(_pick_line_value(total_obj.get("over"), "line"))
-    over_odds = _clean_odds_token(entry.get("overOdds")) or _pick_line_value(total_obj.get("over"), "odds")
-    under_odds = _clean_odds_token(entry.get("underOdds")) or _pick_line_value(total_obj.get("under"), "odds")
+    over_odds = _american_to_decimal_str(entry.get("overOdds")) or _pick_decimal_odds_value(
+        total_obj.get("over"), "odds"
+    )
+    under_odds = _american_to_decimal_str(entry.get("underOdds")) or _pick_decimal_odds_value(
+        total_obj.get("under"), "odds"
+    )
 
     has_any = any(
         x is not None
@@ -315,6 +380,7 @@ def parse_odds_entry(entry: dict[str, Any] | None) -> dict[str, Any] | None:
 
     return {
         "provider": provider_name,
+        "format": "decimal",
         "details": details,
         "spread": {
             "line": spread_num,
@@ -544,10 +610,24 @@ def parse_box_score(boxscore: dict[str, Any], away_code: str, home_code: str) ->
         players_out: list[dict[str, Any]] = []
         for row in group.get("athletes") or []:
             athlete = row.get("athlete") or {}
+            athlete_id = str(athlete.get("id") or "").strip()
+            jersey = str(athlete.get("jersey") or "").strip()
+            headshot_obj = athlete.get("headshot")
+            headshot_url = ""
+            if isinstance(headshot_obj, dict):
+                headshot_url = str(headshot_obj.get("href") or "").strip()
+            elif isinstance(headshot_obj, str):
+                headshot_url = headshot_obj.strip()
+            if not headshot_url and athlete_id.isdigit():
+                headshot_url = f"https://a.espncdn.com/i/headshots/nba/players/full/{athlete_id}.png"
+
             stats_list = [str(s) for s in (row.get("stats") or [])]
             dnp = bool(row.get("didNotPlay"))
             if dnp and not stats_list:
                 players_out.append({
+                    "athleteId": athlete_id,
+                    "headshotUrl": headshot_url,
+                    "jersey": jersey,
                     "name": str(athlete.get("shortName") or athlete.get("displayName") or "-"),
                     "position": str((athlete.get("position") or {}).get("abbreviation") or ""),
                     "starter": bool(row.get("starter")),
@@ -565,6 +645,9 @@ def parse_box_score(boxscore: dict[str, Any], away_code: str, home_code: str) ->
                 continue
 
             players_out.append({
+                "athleteId": athlete_id,
+                "headshotUrl": headshot_url,
+                "jersey": jersey,
                 "name": str(athlete.get("shortName") or athlete.get("displayName") or "-"),
                 "position": str((athlete.get("position") or {}).get("abbreviation") or ""),
                 "starter": bool(row.get("starter")),

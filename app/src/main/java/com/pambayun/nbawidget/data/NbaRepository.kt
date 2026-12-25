@@ -3,6 +3,13 @@ package com.pambayun.nbawidget.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.Rect
+import android.graphics.RectF
+import android.util.LruCache
 import com.pambayun.nbawidget.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -15,6 +22,11 @@ object NbaRepository {
     private const val CONNECT_TIMEOUT_MS = 8000
     private const val READ_TIMEOUT_MS = 12000
     private const val LOGO_TARGET_PX = 72
+    private const val HEADSHOT_TARGET_PX = 96
+
+    // Memory caches prevent flicker while scrolling RecyclerViews
+    private val logoMemoryCache = object : LruCache<String, Bitmap>(64) {}
+    private val headshotMemoryCache = object : LruCache<String, Bitmap>(120) {}
 
     private fun cacheDir(context: Context): File =
         File(context.filesDir, "nba_cache").apply { mkdirs() }
@@ -24,6 +36,9 @@ object NbaRepository {
 
     private fun logosCacheDir(context: Context): File =
         File(cacheDir(context), "logos").apply { mkdirs() }
+
+    private fun headshotsCacheDir(context: Context): File =
+        File(cacheDir(context), "headshots").apply { mkdirs() }
 
     private fun scheduleFile(context: Context): File =
         File(cacheDir(context), "schedule.json")
@@ -106,9 +121,13 @@ object NbaRepository {
 
     fun getCachedLogoBitmap(context: Context, teamCode: String): Bitmap? {
         if (teamCode.isBlank()) return null
-        val file = File(logosCacheDir(context), "${teamCode.uppercase()}.png")
+        val key = teamCode.uppercase()
+        logoMemoryCache.get(key)?.let { if (!it.isRecycled) return it }
+        val file = File(logosCacheDir(context), "$key.png")
         if (!file.exists()) return null
-        return runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()
+        return runCatching {
+            BitmapFactory.decodeFile(file.absolutePath)?.also { logoMemoryCache.put(key, it) }
+        }.getOrNull()
     }
 
     suspend fun loadOrFetchLogoBitmap(
@@ -122,9 +141,13 @@ object NbaRepository {
 
     private fun downloadAndCacheLogo(context: Context, teamCode: String, logoUrl: String): Bitmap? {
         if (teamCode.isBlank() || logoUrl.isBlank()) return null
-        val target = File(logosCacheDir(context), "${teamCode.uppercase()}.png")
+        val key = teamCode.uppercase()
+        logoMemoryCache.get(key)?.let { if (!it.isRecycled) return it }
+        val target = File(logosCacheDir(context), "$key.png")
         if (target.exists() && target.length() > 0L) {
-            return runCatching { BitmapFactory.decodeFile(target.absolutePath) }.getOrNull()
+            return runCatching {
+                BitmapFactory.decodeFile(target.absolutePath)?.also { logoMemoryCache.put(key, it) }
+            }.getOrNull()
         }
         val bytes = httpGetBytes(logoUrl) ?: return null
         return runCatching {
@@ -139,8 +162,64 @@ object NbaRepository {
             FileOutputStream(target).use { out ->
                 scaled.compress(Bitmap.CompressFormat.PNG, 90, out)
             }
+            logoMemoryCache.put(key, scaled)
             scaled
         }.getOrNull()
+    }
+
+    fun getCachedHeadshotBitmap(context: Context, cacheKey: String): Bitmap? {
+        if (cacheKey.isBlank()) return null
+        val safeKey = sanitizeCacheKey(cacheKey)
+        headshotMemoryCache.get(safeKey)?.let { if (!it.isRecycled) return it }
+        val file = File(headshotsCacheDir(context), "$safeKey.png")
+        if (!file.exists() || file.length() == 0L) return null
+        return runCatching {
+            BitmapFactory.decodeFile(file.absolutePath)?.also { headshotMemoryCache.put(safeKey, it) }
+        }.getOrNull()
+    }
+
+    suspend fun loadOrFetchHeadshotBitmap(
+        context: Context,
+        cacheKey: String,
+        headshotUrl: String
+    ): Bitmap? = withContext(Dispatchers.IO) {
+        if (cacheKey.isBlank() || headshotUrl.isBlank()) return@withContext null
+        getCachedHeadshotBitmap(context, cacheKey)?.let { return@withContext it }
+        val safeKey = sanitizeCacheKey(cacheKey)
+        val target = File(headshotsCacheDir(context), "$safeKey.png")
+        val bytes = httpGetBytes(headshotUrl) ?: return@withContext null
+        runCatching {
+            val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@runCatching null
+            val circular = cropHeadshotCircle(decoded, HEADSHOT_TARGET_PX)
+            if (circular !== decoded) decoded.recycle()
+            FileOutputStream(target).use { out ->
+                circular.compress(Bitmap.CompressFormat.PNG, 90, out)
+            }
+            headshotMemoryCache.put(safeKey, circular)
+            circular
+        }.getOrNull()
+    }
+
+    private fun cropHeadshotCircle(src: Bitmap, targetSize: Int): Bitmap {
+        val output = Bitmap.createBitmap(targetSize, targetSize, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(output)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val rect = RectF(0f, 0f, targetSize.toFloat(), targetSize.toFloat())
+        canvas.drawOval(rect, paint)
+        paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
+
+        // ESPN NBA headshots are landscape transparent PNGs centered on shoulders+head.
+        // Bias slightly upward so the face fills the circle cleanly.
+        val side = minOf(src.width, src.height)
+        val left = ((src.width - side) / 2).coerceAtLeast(0)
+        val top = 0
+        val srcRect = Rect(left, top, left + side, (top + side).coerceAtMost(src.height))
+        canvas.drawBitmap(src, srcRect, rect, paint)
+        return output
+    }
+
+    private fun sanitizeCacheKey(raw: String): String {
+        return raw.replace(Regex("[^a-zA-Z0-9_-]"), "_").take(48)
     }
 
     private fun httpGetText(urlString: String): String? {
@@ -156,7 +235,7 @@ object NbaRepository {
                 connectTimeout = CONNECT_TIMEOUT_MS
                 readTimeout = READ_TIMEOUT_MS
                 useCaches = false
-                setRequestProperty("User-Agent", "NBA-Widget-Android/1.1")
+                setRequestProperty("User-Agent", "NBA-Widget-Android/1.2")
             }
             if (conn.responseCode == HttpURLConnection.HTTP_OK) {
                 conn.inputStream.use { it.readBytes() }

@@ -118,6 +118,7 @@ data class OddsOverUnder(
 
 data class GameOdds(
     val provider: String = "",
+    val format: String = "decimal",
     val details: String = "",
     val spread: OddsSpread = OddsSpread(),
     val moneyline: OddsMoneyline = OddsMoneyline(),
@@ -141,7 +142,10 @@ data class PlayerBoxScore(
     val blk: String,
     val fg: String,
     val threePt: String,
-    val ft: String
+    val ft: String,
+    val athleteId: String = "",
+    val headshotUrl: String = "",
+    val jersey: String = ""
 )
 
 data class PlayEvent(

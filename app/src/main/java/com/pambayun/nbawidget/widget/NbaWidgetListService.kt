@@ -24,6 +24,7 @@ private class NbaWidgetRemoteViewsFactory(
 
     private var games: List<ScheduleGame> = emptyList()
     private var favorites: Set<String> = emptySet()
+    private var opacityPct: Int = NbaPreferences.DEFAULT_WIDGET_OPACITY
 
     override fun onCreate() {
         loadData()
@@ -35,6 +36,7 @@ private class NbaWidgetRemoteViewsFactory(
 
     private fun loadData() {
         favorites = NbaPreferences.getFavoriteTeams(context)
+        opacityPct = NbaPreferences.getWidgetOpacity(context)
         val rowLimit = NbaPreferences.getWidgetRowCount(context)
         val cached = NbaRepository.loadCachedSchedule(context)
         val ordered = com.pambayun.nbawidget.data.NbaJsonParser.sortChronological(cached?.games.orEmpty())
@@ -57,11 +59,15 @@ private class NbaWidgetRemoteViewsFactory(
         val isHomeFav = favorites.contains(game.home.code.uppercase())
         val isFavRow = isAwayFav || isHomeFav
 
-        views.setInt(
-            R.id.widget_item_root,
-            "setBackgroundResource",
-            if (isFavRow) R.drawable.widget_pill_favorite else R.drawable.widget_pill_normal
-        )
+        val rowBgRes = when {
+            isFavRow && opacityPct <= 20 -> R.drawable.widget_row_favorite_transparent
+            isFavRow && opacityPct <= 55 -> R.drawable.widget_row_favorite_glass
+            isFavRow -> R.drawable.widget_pill_favorite
+            opacityPct <= 20 -> R.drawable.widget_row_transparent
+            opacityPct <= 55 -> R.drawable.widget_row_glass
+            else -> R.drawable.widget_row_dark
+        }
+        views.setInt(R.id.widget_item_root, "setBackgroundResource", rowBgRes)
         views.setViewVisibility(R.id.item_fav_star, if (isFavRow) View.VISIBLE else View.GONE)
 
         views.setTextViewText(R.id.item_away_code, game.away.code)
@@ -101,7 +107,11 @@ private class NbaWidgetRemoteViewsFactory(
                 views.setTextViewText(R.id.item_away_score, game.away.score)
                 views.setTextViewText(R.id.item_home_score, game.home.score)
                 views.setTextViewText(R.id.item_status_badge, "FINAL")
-                views.setInt(R.id.item_status_badge, "setBackgroundResource", R.drawable.widget_badge_final)
+                views.setInt(
+                    R.id.item_status_badge,
+                    "setBackgroundResource",
+                    if (opacityPct <= 55) R.drawable.widget_badge_transparent else R.drawable.widget_badge_final
+                )
             }
             else -> {
                 views.setViewVisibility(R.id.item_away_score, View.GONE)
@@ -110,7 +120,7 @@ private class NbaWidgetRemoteViewsFactory(
                     R.id.item_status_badge,
                     game.tipoffWib.ifBlank { game.tipoffTimeWib }
                 )
-                views.setInt(R.id.item_status_badge, "setBackgroundResource", R.drawable.widget_badge_pre)
+                views.setInt(R.id.item_status_badge, "setBackgroundResource", R.drawable.widget_badge_transparent)
             }
         }
 

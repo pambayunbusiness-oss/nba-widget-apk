@@ -12,7 +12,11 @@
     <string name="widget_tip">Tekan lama homescreen → Widget → NBA Live Widget (bisa ditarik/resize di XOS/Android)</string>
     <string name="tab_schedule">Jadwal</string>
     <string name="tab_playoff">Playoff</string>
-    <string name="tab_history">Selesai (26/27)</string>
+    <string name="tab_history">Finished (26/27)</string>
+    <string name="sport_football">Football</string>
+    <string name="sport_nba">NBA</string>
+    <string name="sport_american_football">American Football</string>
+    <string name="placeholder_empty_league">Belum ada jadwal &amp; tim</string>
     <string name="tab_team_stats">Team Stats</string>
     <string name="tab_box_score">Box Score</string>
     <string name="tab_play_by_play">Play-by-Play</string>

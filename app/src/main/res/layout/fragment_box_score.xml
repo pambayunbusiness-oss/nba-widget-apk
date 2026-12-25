@@ -43,7 +43,7 @@
         android:textColor="@color/text_muted"
         android:textSize="10sp" />
 
-    <!-- Sortable Table Header -->
+    <!-- Sortable Table Header (aligned with item_box_score_row weights) -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -58,7 +58,7 @@
         <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="2.2"
+            android:layout_weight="3.3"
             android:paddingTop="6dp"
             android:paddingBottom="6dp"
             android:text="PEMAIN"
@@ -70,7 +70,7 @@
             android:id="@+id/th_min"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="0.95"
+            android:layout_weight="0.82"
             android:background="?attr/selectableItemBackground"
             android:clickable="true"
             android:focusable="true"
@@ -80,14 +80,14 @@
             android:paddingBottom="6dp"
             android:text="MIN"
             android:textColor="@color/text_secondary"
-            android:textSize="10sp"
+            android:textSize="9.5sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/th_pts"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="0.95"
+            android:layout_weight="0.85"
             android:background="?attr/selectableItemBackground"
             android:clickable="true"
             android:focusable="true"
@@ -95,16 +95,16 @@
             android:maxLines="1"
             android:paddingTop="6dp"
             android:paddingBottom="6dp"
-            android:text="PTS ▼"
+            android:text="PTS▼"
             android:textColor="@color/accent_favorite_green"
-            android:textSize="10sp"
+            android:textSize="9.5sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/th_reb"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="0.9"
+            android:layout_weight="0.78"
             android:background="?attr/selectableItemBackground"
             android:clickable="true"
             android:focusable="true"
@@ -114,14 +114,14 @@
             android:paddingBottom="6dp"
             android:text="REB"
             android:textColor="@color/text_secondary"
-            android:textSize="10sp"
+            android:textSize="9.5sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/th_ast"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="0.9"
+            android:layout_weight="0.78"
             android:background="?attr/selectableItemBackground"
             android:clickable="true"
             android:focusable="true"
@@ -131,14 +131,14 @@
             android:paddingBottom="6dp"
             android:text="AST"
             android:textColor="@color/text_secondary"
-            android:textSize="10sp"
+            android:textSize="9.5sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/th_stl"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="0.82"
+            android:layout_weight="0.70"
             android:background="?attr/selectableItemBackground"
             android:clickable="true"
             android:focusable="true"
@@ -148,14 +148,14 @@
             android:paddingBottom="6dp"
             android:text="STL"
             android:textColor="@color/text_secondary"
-            android:textSize="10sp"
+            android:textSize="9.5sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/th_blk"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="0.82"
+            android:layout_weight="0.70"
             android:background="?attr/selectableItemBackground"
             android:clickable="true"
             android:focusable="true"
@@ -165,20 +165,7 @@
             android:paddingBottom="6dp"
             android:text="BLK"
             android:textColor="@color/text_secondary"
-            android:textSize="10sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1.0"
-            android:gravity="end"
-            android:maxLines="1"
-            android:paddingTop="6dp"
-            android:paddingBottom="6dp"
-            android:text="FG"
-            android:textColor="@color/text_secondary"
-            android:textSize="10sp"
+            android:textSize="9.5sp"
             android:textStyle="bold" />
     </LinearLayout>
 

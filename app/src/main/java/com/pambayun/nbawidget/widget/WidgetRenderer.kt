@@ -5,6 +5,11 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.net.Uri
 import android.os.Build
 import android.widget.RemoteViews
@@ -24,12 +29,29 @@ object WidgetRenderer {
         if (widgetIds.isEmpty()) return
 
         val rowLimit = NbaPreferences.getWidgetRowCount(context)
+        val bgColorHex = NbaPreferences.getWidgetBgColorHex(context)
+        val opacityPct = NbaPreferences.getWidgetOpacity(context)
 
         for (appWidgetId in widgetIds) {
             val views = RemoteViews(context.packageName, R.layout.widget_nba)
             views.setTextViewText(R.id.widget_row_badge, "$rowLimit laga")
 
-            // Header click opens MainActivity so user can tweak rows/favorites/history easily
+            // Render dynamic rounded-rect background honoring color + transparency 0..100%
+            val options = manager.getAppWidgetOptions(appWidgetId)
+            val widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 320).coerceIn(180, 720)
+            val heightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 200).coerceIn(100, 720)
+            val bgBitmap = createBackgroundBitmap(widthDp, heightDp, bgColorHex, opacityPct)
+            views.setImageViewBitmap(R.id.widget_bg_image, bgBitmap)
+
+            // Adjust header badge scrim cleanly for transparent vs solid modes
+            val badgeDrawable = if (opacityPct <= 55) {
+                R.drawable.widget_badge_transparent
+            } else {
+                R.drawable.widget_badge_final
+            }
+            views.setInt(R.id.widget_row_badge, "setBackgroundResource", badgeDrawable)
+
+            // Header click opens MainActivity so user can tweak rows/colors/favorites easily
             val appIntent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             }
@@ -40,6 +62,7 @@ object WidgetRenderer {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             views.setOnClickPendingIntent(R.id.widget_title, appPending)
+            views.setOnClickPendingIntent(R.id.widget_nba_logo, appPending)
             views.setOnClickPendingIntent(R.id.widget_row_badge, appPending)
 
             // Refresh button broadcast
@@ -84,8 +107,59 @@ object WidgetRenderer {
             manager.updateAppWidget(appWidgetId, views)
         }
 
-        // Notify ListView factory to reload latest cached schedule, favorites, and row count
+        // Notify ListView factory to reload latest cached schedule, favorites, opacity, and row count
         @Suppress("DEPRECATION")
         manager.notifyAppWidgetViewDataChanged(widgetIds, R.id.widget_list)
+    }
+
+    /**
+     * Generates a lightweight rounded-rectangle Bitmap with exact ARGB color, opacity (0..100%),
+     * and a crisp thin subtle border. Shared between the homescreen RemoteViews and in-app preview.
+     */
+    fun createBackgroundBitmap(
+        widthDp: Int,
+        heightDp: Int,
+        colorHex: String,
+        opacityPct: Int
+    ): Bitmap {
+        val scale = 2.0f
+        val maxSide = 680f
+        val rawW = (widthDp.coerceAtLeast(160) * scale)
+        val rawH = (heightDp.coerceAtLeast(90) * scale)
+        val fit = minOf(1f, maxSide / maxOf(rawW, rawH))
+        val w = (rawW * fit).toInt().coerceAtLeast(120)
+        val h = (rawH * fit).toInt().coerceAtLeast(80)
+
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+
+        val baseColor = runCatching { Color.parseColor(colorHex) }.getOrDefault(Color.BLACK)
+        val clampedOpacity = opacityPct.coerceIn(0, 100)
+        val alpha = ((clampedOpacity * 255f) / 100f).toInt().coerceIn(0, 255)
+        val fillColor = Color.argb(alpha, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor))
+
+        val strokePx = (1.1f * scale * fit).coerceAtLeast(1.2f)
+        val inset = strokePx / 2f + 0.5f
+        val cornerRadius = (18f * scale * fit).coerceAtMost(minOf(w, h) * 0.25f)
+        val rect = RectF(inset, inset, w - inset, h - inset)
+
+        if (alpha > 0) {
+            val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.FILL
+                color = fillColor
+            }
+            canvas.drawRoundRect(rect, cornerRadius, cornerRadius, fillPaint)
+        }
+
+        // Subtle crisp border so widget edges stay elegant even in 0% fully transparent mode
+        val borderAlpha = if (clampedOpacity <= 15) 95 else 70
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = strokePx
+            color = Color.argb(borderAlpha, 255, 255, 255)
+        }
+        canvas.drawRoundRect(rect, cornerRadius, cornerRadius, borderPaint)
+
+        return bitmap
     }
 }

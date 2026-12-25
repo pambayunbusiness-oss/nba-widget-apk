@@ -4,16 +4,21 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.pambayun.nbawidget.R
 import com.pambayun.nbawidget.data.GameDetail
+import com.pambayun.nbawidget.data.NbaRepository
 import com.pambayun.nbawidget.data.PlayerBoxScore
 import com.pambayun.nbawidget.databinding.FragmentBoxScoreBinding
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 class BoxScoreFragment : Fragment(), MatchDetailListener {
 
@@ -33,7 +38,7 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
 
     private var _binding: FragmentBoxScoreBinding? = null
     private val binding get() = _binding!!
-    private val adapter = BoxScoreAdapter()
+    private lateinit var adapter: BoxScoreAdapter
     private var detail: GameDetail? = null
     private var showingAway = true
 
@@ -62,6 +67,7 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        adapter = BoxScoreAdapter(viewLifecycleOwner.lifecycleScope)
         binding.rvBoxScore.layoutManager = LinearLayoutManager(requireContext())
         binding.rvBoxScore.adapter = adapter
         binding.rvBoxScore.addItemDecoration(
@@ -150,10 +156,12 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
         } else {
             current.homeBoxScore
         }
+        val teamCode = current?.let { if (showingAway) it.away.code else it.home.code }.orEmpty()
+        val teamLogoUrl = current?.let { if (showingAway) it.away.logo else it.home.logo }.orEmpty()
 
         val sortState = currentSortState()
         val sorted = sortPlayers(rawPlayers, sortState)
-        adapter.submit(sorted, sortState.column)
+        adapter.submit(sorted, sortState.column, teamCode, teamLogoUrl)
         binding.tvBoxEmpty.visibility = if (sorted.isEmpty()) View.VISIBLE else View.GONE
         binding.rvBoxScore.visibility = if (sorted.isEmpty()) View.GONE else View.VISIBLE
     }
@@ -212,39 +220,61 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
         _binding = null
     }
 
-    private class BoxScoreAdapter : RecyclerView.Adapter<BoxScoreAdapter.VH>() {
+    private class BoxScoreAdapter(
+        private val scope: CoroutineScope
+    ) : RecyclerView.Adapter<BoxScoreAdapter.VH>() {
         private var items: List<PlayerBoxScore> = emptyList()
         private var activeCol: SortColumn = SortColumn.PTS
+        private var teamCode: String = ""
+        private var teamLogoUrl: String = ""
 
-        fun submit(newItems: List<PlayerBoxScore>, activeColumn: SortColumn) {
+        fun submit(
+            newItems: List<PlayerBoxScore>,
+            activeColumn: SortColumn,
+            teamCode: String,
+            teamLogoUrl: String
+        ) {
             items = newItems
             activeCol = activeColumn
+            this.teamCode = teamCode
+            this.teamLogoUrl = teamLogoUrl
             notifyDataSetChanged()
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
             val view = LayoutInflater.from(parent.context)
                 .inflate(R.layout.item_box_score_row, parent, false)
-            return VH(view)
+            return VH(view, scope)
         }
 
         override fun onBindViewHolder(holder: VH, position: Int) {
-            holder.bind(items[position], position, activeCol)
+            holder.bind(items[position], position, activeCol, teamCode, teamLogoUrl)
         }
 
         override fun getItemCount(): Int = items.size
 
-        class VH(itemView: View) : RecyclerView.ViewHolder(itemView) {
+        class VH(
+            itemView: View,
+            private val scope: CoroutineScope
+        ) : RecyclerView.ViewHolder(itemView) {
+            private val headshot: ImageView = itemView.findViewById(R.id.iv_p_headshot)
+            private val teamBadge: ImageView = itemView.findViewById(R.id.iv_p_team_badge)
             private val name: TextView = itemView.findViewById(R.id.tv_p_name)
+            private val meta: TextView = itemView.findViewById(R.id.tv_p_meta)
             private val min: TextView = itemView.findViewById(R.id.tv_p_min)
             private val pts: TextView = itemView.findViewById(R.id.tv_p_pts)
             private val reb: TextView = itemView.findViewById(R.id.tv_p_reb)
             private val ast: TextView = itemView.findViewById(R.id.tv_p_ast)
             private val stl: TextView = itemView.findViewById(R.id.tv_p_stl)
             private val blk: TextView = itemView.findViewById(R.id.tv_p_blk)
-            private val fg: TextView = itemView.findViewById(R.id.tv_p_fg)
 
-            fun bind(p: PlayerBoxScore, position: Int, activeCol: SortColumn) {
+            fun bind(
+                p: PlayerBoxScore,
+                position: Int,
+                activeCol: SortColumn,
+                teamCode: String,
+                teamLogoUrl: String
+            ) {
                 val ctx = itemView.context
                 val bgRes = if (position % 2 == 0) R.color.bg_card else R.color.bg_dark_purple
                 itemView.setBackgroundColor(ContextCompat.getColor(ctx, bgRes))
@@ -253,9 +283,50 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
                 val primary = ContextCompat.getColor(ctx, R.color.text_primary)
                 val secondary = ContextCompat.getColor(ctx, R.color.text_secondary)
 
-                val posSuffix = if (p.position.isNotBlank()) " • ${p.position}" else ""
-                name.text = "${if (p.starter) "★ " else ""}${p.name}$posSuffix"
+                // Line 1: Player name (star for starter)
+                name.text = if (p.starter) "★ ${p.name}" else p.name
                 name.alpha = if (p.dnp) 0.55f else 1f
+
+                // Line 2: Jersey number + position (e.g. "#23 • F", or just "F" / "DNP")
+                val metaParts = buildList {
+                    if (p.jersey.isNotBlank()) add("#${p.jersey}")
+                    if (p.position.isNotBlank()) add(p.position)
+                    if (p.dnp) add("DNP")
+                }
+                meta.text = if (metaParts.isNotEmpty()) metaParts.joinToString(" • ") else "-"
+                meta.alpha = if (p.dnp) 0.55f else 1f
+
+                // Reset placeholders immediately to prevent flicker on recycled rows
+                headshot.setImageResource(R.drawable.ic_player_placeholder)
+                headshot.alpha = if (p.dnp) 0.65f else 1f
+                teamBadge.setImageResource(R.drawable.ic_nba_logo_fallback)
+
+                val cacheKey = p.athleteId.ifBlank { "${teamCode}_${p.name}" }
+                itemView.tag = cacheKey
+
+                val cachedHeadshot = NbaRepository.getCachedHeadshotBitmap(ctx, cacheKey)
+                if (cachedHeadshot != null) {
+                    headshot.setImageBitmap(cachedHeadshot)
+                } else if (p.headshotUrl.isNotBlank()) {
+                    scope.launch {
+                        val bmp = NbaRepository.loadOrFetchHeadshotBitmap(ctx, cacheKey, p.headshotUrl)
+                        if (itemView.tag == cacheKey && bmp != null) {
+                            headshot.setImageBitmap(bmp)
+                        }
+                    }
+                }
+
+                val cachedLogo = NbaRepository.getCachedLogoBitmap(ctx, teamCode)
+                if (cachedLogo != null) {
+                    teamBadge.setImageBitmap(cachedLogo)
+                } else if (teamCode.isNotBlank() && teamLogoUrl.isNotBlank()) {
+                    scope.launch {
+                        val bmp = NbaRepository.loadOrFetchLogoBitmap(ctx, teamCode, teamLogoUrl)
+                        if (itemView.tag == cacheKey && bmp != null) {
+                            teamBadge.setImageBitmap(bmp)
+                        }
+                    }
+                }
 
                 min.text = p.min
                 pts.text = p.pts
@@ -263,7 +334,6 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
                 ast.text = p.ast
                 stl.text = p.stl
                 blk.text = p.blk
-                fg.text = p.fg
 
                 min.setTextColor(if (activeCol == SortColumn.MIN) green else secondary)
                 pts.setTextColor(if (activeCol == SortColumn.PTS) green else primary)

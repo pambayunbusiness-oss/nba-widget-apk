@@ -204,20 +204,21 @@ object NbaJsonParser {
 
         val odds = GameOdds(
             provider = optCleanString(obj, "provider"),
+            format = "decimal",
             details = optCleanString(obj, "details"),
             spread = if (spreadObj != null) {
                 OddsSpread(
                     line = optCleanString(spreadObj, "line"),
                     away = optCleanString(spreadObj, "away"),
                     home = optCleanString(spreadObj, "home"),
-                    awayOdds = optCleanString(spreadObj, "awayOdds"),
-                    homeOdds = optCleanString(spreadObj, "homeOdds")
+                    awayOdds = toDecimalOdds(optCleanString(spreadObj, "awayOdds")),
+                    homeOdds = toDecimalOdds(optCleanString(spreadObj, "homeOdds"))
                 )
             } else OddsSpread(),
             moneyline = if (mlObj != null) {
                 OddsMoneyline(
-                    away = optCleanString(mlObj, "away"),
-                    home = optCleanString(mlObj, "home"),
+                    away = toDecimalOdds(optCleanString(mlObj, "away")),
+                    home = toDecimalOdds(optCleanString(mlObj, "home")),
                     awayFavorite = mlObj.optBoolean("awayFavorite", false),
                     homeFavorite = mlObj.optBoolean("homeFavorite", false)
                 )
@@ -225,12 +226,35 @@ object NbaJsonParser {
             overUnder = if (ouObj != null) {
                 OddsOverUnder(
                     total = optCleanString(ouObj, "total"),
-                    overOdds = optCleanString(ouObj, "overOdds"),
-                    underOdds = optCleanString(ouObj, "underOdds")
+                    overOdds = toDecimalOdds(optCleanString(ouObj, "overOdds")),
+                    underOdds = toDecimalOdds(optCleanString(ouObj, "underOdds"))
                 )
             } else OddsOverUnder()
         )
         return if (odds.hasAnyData()) odds else null
+    }
+
+    fun toDecimalOdds(raw: String): String {
+        val cleaned = raw.trim()
+        if (cleaned.isEmpty()) return ""
+        val upper = cleaned.uppercase(Locale.US)
+        if (upper in setOf("OFF", "N/A", "NONE", "NULL", "-", "PK")) return ""
+        if (upper == "EVEN" || upper == "EV") return "2.00"
+
+        val hasSign = cleaned.startsWith("+") || cleaned.startsWith("-")
+        val num = cleaned.replace(",", "").toDoubleOrNull() ?: return ""
+        if (num == 0.0) return ""
+
+        val dec = when {
+            !hasSign && num > 1.0 && num < 100.0 -> num
+            num > 0.0 -> (num / 100.0) + 1.0
+            else -> (100.0 / kotlin.math.abs(num)) + 1.0
+        }
+        return if (dec <= 1.0 || dec.isNaN() || dec.isInfinite()) {
+            ""
+        } else {
+            String.format(Locale.US, "%.2f", dec)
+        }
     }
 
     private fun optCleanString(obj: JSONObject, key: String): String {
@@ -279,6 +303,14 @@ object NbaJsonParser {
         val list = mutableListOf<PlayerBoxScore>()
         for (i in 0 until arr.length()) {
             val p = arr.optJSONObject(i) ?: continue
+            val athleteId = optCleanString(p, "athleteId")
+            val rawHeadshot = optCleanString(p, "headshotUrl")
+            val headshotUrl = when {
+                rawHeadshot.isNotBlank() -> rawHeadshot
+                athleteId.isNotBlank() && athleteId.all { it.isDigit() } ->
+                    "https://a.espncdn.com/i/headshots/nba/players/full/$athleteId.png"
+                else -> ""
+            }
             list.add(
                 PlayerBoxScore(
                     name = p.optString("name", "-"),
@@ -293,7 +325,10 @@ object NbaJsonParser {
                     blk = p.optString("blk", "-"),
                     fg = p.optString("fg", "-"),
                     threePt = p.optString("threePt", "-"),
-                    ft = p.optString("ft", "-")
+                    ft = p.optString("ft", "-"),
+                    athleteId = athleteId,
+                    headshotUrl = headshotUrl,
+                    jersey = optCleanString(p, "jersey")
                 )
             )
         }
