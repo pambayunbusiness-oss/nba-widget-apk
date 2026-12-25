@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/standing_row_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/widget_row_dark"
+    android:gravity="center_vertical"
+    android:minHeight="40dp"
+    android:orientation="horizontal"
+    android:paddingEnd="8dp"
+    android:paddingTop="5dp"
+    android:paddingBottom="5dp">
+
+    <!-- Qualification indicator stripe (color from noteColor) -->
+    <View
+        android:id="@+id/view_qual_bar"
+        android:layout_width="3dp"
+        android:layout_height="28dp"
+        android:layout_marginEnd="6dp"
+        android:background="@android:color/transparent" />
+
+    <TextView
+        android:id="@+id/tv_pos"
+        android:layout_width="24dp"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:text="1"
+        android:textColor="@color/text_primary"
+        android:textSize="11.5sp"
+        android:textStyle="bold" />
+
+    <ImageView
+        android:id="@+id/iv_club_logo"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:layout_marginStart="2dp"
+        android:contentDescription="Logo Klub"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_football_team_fallback" />
+
+    <TextView
+        android:id="@+id/tv_club_name"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="Arsenal"
+        android:textColor="@color/text_primary"
+        android:textSize="11.5sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/tv_played"
+        android:layout_width="22dp"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:text="16"
+        android:textColor="@color/text_secondary"
+        android:textSize="10.5sp" />
+
+    <TextView
+        android:id="@+id/tv_won"
+        android:layout_width="22dp"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:text="11"
+        android:textColor="@color/text_secondary"
+        android:textSize="10.5sp" />
+
+    <TextView
+        android:id="@+id/tv_drawn"
+        android:layout_width="22dp"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:text="4"
+        android:textColor="@color/text_secondary"
+        android:textSize="10.5sp" />
+
+    <TextView
+        android:id="@+id/tv_lost"
+        android:layout_width="22dp"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:text="1"
+        android:textColor="@color/text_secondary"
+        android:textSize="10.5sp" />
+
+    <TextView
+        android:id="@+id/tv_gd"
+        android:layout_width="28dp"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:text="+14"
+        android:textColor="@color/text_secondary"
+        android:textSize="10.5sp" />
+
+    <TextView
+        android:id="@+id/tv_pts"
+        android:layout_width="28dp"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:text="37"
+        android:textColor="@color/accent_favorite_green"
+        android:textSize="11.5sp"
+        android:textStyle="bold" />
+</LinearLayout>

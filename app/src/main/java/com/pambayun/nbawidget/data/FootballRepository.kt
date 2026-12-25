@@ -84,7 +84,7 @@ object FootballRepository {
             if (parsed != null) {
                 runCatching { scheduleFile(context, league).writeText(body, Charsets.UTF_8) }
                 downloadAndCacheLogo(context, "league_${league.key}", parsed.leagueLogoUrl)
-                parsed.games.take(12).forEach { game ->
+                parsed.games.take(15).forEach { game ->
                     downloadAndCacheLogo(context, "${league.key}_${game.home.code}", game.home.logo)
                     downloadAndCacheLogo(context, "${league.key}_${game.away.code}", game.away.logo)
                 }
@@ -209,6 +209,21 @@ object FootballRepository {
             minifaceMemoryCache.put(safeKey, circular)
             circular
         }.getOrNull()
+    }
+
+    suspend fun loadOrFetchMinifaceForPlayer(
+        context: Context,
+        player: FootballLineupPlayer
+    ): Bitmap? {
+        val headshot = player.headshotUrl?.takeIf { it.isNotBlank() }
+        if (headshot != null) {
+            loadOrFetchMinifaceBitmap(context, "${player.cacheKey}_hs", headshot)?.let { return it }
+        }
+        val jerseyImg = player.jerseyImageUrl?.takeIf { it.isNotBlank() }
+        if (jerseyImg != null) {
+            loadOrFetchMinifaceBitmap(context, "${player.cacheKey}_jr", jerseyImg)?.let { return it }
+        }
+        return null
     }
 
     private fun cropCircle(src: Bitmap, targetSize: Int): Bitmap {

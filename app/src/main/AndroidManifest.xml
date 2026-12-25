@@ -47,6 +47,56 @@
             android:exported="false"
             android:permission="android.permission.BIND_REMOTEVIEWS" />
 
+        <activity
+            android:name=".ui.FootballMatchDetailActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.MainActivity"
+            android:theme="@style/Theme.NbaWidget" />
+
+        <receiver
+            android:name=".widget.EplWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_epl_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.pambayun.nbawidget.ACTION_REFRESH_EPL" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/epl_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.SerieAWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_seriea_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.pambayun.nbawidget.ACTION_REFRESH_SERIEA" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/seriea_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.UclWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_ucl_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.pambayun.nbawidget.ACTION_REFRESH_UCL" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/ucl_widget_info" />
+        </receiver>
+
+        <service
+            android:name=".widget.FootballWidgetListService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+
     </application>
 
 </manifest>

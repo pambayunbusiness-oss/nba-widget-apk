@@ -31,4 +31,21 @@
     <string name="empty_stats">Statistik belum tersedia (laga belum dimulai).</string>
     <string name="empty_boxscore">Box score pemain belum tersedia.</string>
     <string name="empty_plays">Play-by-play belum tersedia.</string>
+
+    <!-- Football Widgets & Screens -->
+    <string name="widget_epl_name">Premier League Widget</string>
+    <string name="widget_epl_title">Premier League</string>
+    <string name="widget_epl_description">Jadwal, skor live WIB, dan favorit klub Premier League dengan warna &amp; transparansi kustom.</string>
+    <string name="widget_seriea_name">Serie A Widget</string>
+    <string name="widget_seriea_title">Serie A</string>
+    <string name="widget_seriea_description">Jadwal, skor live WIB, dan favorit klub Serie A dengan warna &amp; transparansi kustom.</string>
+    <string name="widget_ucl_name">UCL Widget</string>
+    <string name="widget_ucl_title">UCL</string>
+    <string name="widget_ucl_description">Jadwal, skor live WIB, dan favorit klub UEFA Champions League dengan warna &amp; transparansi kustom.</string>
+    <string name="tab_standings">Standings</string>
+    <string name="tab_lineups">Lineups</string>
+    <string name="tab_h2h">H2H</string>
+    <string name="lineup_unavailable">Lineup belum diumumkan</string>
+    <string name="h2h_unavailable">Data Head-to-Head belum tersedia</string>
+    <string name="football_standings_empty">Data klasemen belum tersedia saat ini</string>
 </resources>

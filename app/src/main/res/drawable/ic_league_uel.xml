@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#1A1108"
+        android:pathData="M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2z" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FF6B00"
+        android:strokeWidth="1.4"
+        android:pathData="M12,2.7C6.86,2.7 2.7,6.86 2.7,12s4.16,9.3 9.3,9.3 9.3,-4.16 9.3,-9.3S17.14,2.7 12,2.7z" />
+    <!-- Dynamic cup wave -->
+    <path
+        android:fillColor="#FF7A00"
+        android:pathData="M8.5,7.2h7l-0.7,5.2c-0.3,1.9 -1.4,3.1 -2.8,3.4v2.1h2.2v1.3H9.8v-1.3H12v-2.1c-1.4,-0.3 -2.5,-1.5 -2.8,-3.4L8.5,7.2z" />
+</vector>

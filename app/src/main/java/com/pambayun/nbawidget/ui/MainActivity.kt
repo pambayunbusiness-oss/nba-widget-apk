@@ -1,5 +1,6 @@
 package com.pambayun.nbawidget.ui
 
+import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.View
@@ -18,6 +19,7 @@ import com.pambayun.nbawidget.data.NbaRepository
 import com.pambayun.nbawidget.data.ScheduleFeed
 import com.pambayun.nbawidget.data.SeasonResultsFeed
 import com.pambayun.nbawidget.databinding.ActivityMainBinding
+import com.pambayun.nbawidget.widget.FootballWidgetRenderer
 import com.pambayun.nbawidget.widget.WidgetRenderer
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -31,16 +33,9 @@ interface MainDataListener {
 class MainActivity : AppCompatActivity() {
 
     private enum class SportSection { FOOTBALL, NBA, AMERICAN_FOOTBALL }
-    private enum class FootballLeague(val label: String) {
-        PREMIER_LEAGUE("Premier League"),
-        SERIE_A("Serie A"),
-        UCL("UCL"),
-        UEL("UEL")
-    }
 
     private lateinit var binding: ActivityMainBinding
     private var activeSport: SportSection = SportSection.NBA
-    private var activeFootballLeague: FootballLeague = FootballLeague.PREMIER_LEAGUE
 
     var scheduleFeed: ScheduleFeed? = null
         private set
@@ -64,11 +59,26 @@ class MainActivity : AppCompatActivity() {
             }
         }.attach()
 
-        setupSportCapsules()
-        setupFootballLeagueCapsules()
-        selectSport(SportSection.NBA)
+        if (savedInstanceState == null) {
+            val fragment = FootballSectionFragment().apply {
+                arguments = Bundle().apply {
+                    putString(FootballSectionFragment.ARG_INITIAL_LEAGUE, intent.getStringExtra(EXTRA_OPEN_LEAGUE))
+                }
+            }
+            supportFragmentManager.beginTransaction()
+                .replace(R.id.football_fragment_container, fragment, TAG_FOOTBALL_SECTION)
+                .commit()
+        }
 
-        binding.btnSync.setOnClickListener { refreshAll() }
+        setupSportCapsules()
+        handleNavigationIntent(intent)
+
+        binding.btnSync.setOnClickListener {
+            refreshAll()
+            if (activeSport == SportSection.FOOTBALL) {
+                footballSectionFragment()?.refreshFromParent()
+            }
+        }
 
         // Instant offline cache load
         NbaRepository.loadCachedSchedule(this)?.let {
@@ -80,6 +90,29 @@ class MainActivity : AppCompatActivity() {
         }
 
         refreshAll()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleNavigationIntent(intent)
+    }
+
+    private fun handleNavigationIntent(intent: Intent?) {
+        val targetSport = intent?.getStringExtra(EXTRA_OPEN_SPORT)?.lowercase()
+        val targetLeague = intent?.getStringExtra(EXTRA_OPEN_LEAGUE)
+        if (targetSport == SPORT_FOOTBALL) {
+            selectSport(SportSection.FOOTBALL)
+            if (!targetLeague.isNullOrBlank()) {
+                footballSectionFragment()?.selectLeagueByKey(targetLeague)
+            }
+        } else if (activeSport != SportSection.FOOTBALL && activeSport != SportSection.AMERICAN_FOOTBALL) {
+            selectSport(SportSection.NBA)
+        }
+    }
+
+    private fun footballSectionFragment(): FootballSectionFragment? {
+        return supportFragmentManager.findFragmentByTag(TAG_FOOTBALL_SECTION) as? FootballSectionFragment
     }
 
     private fun setupSportCapsules() {
@@ -125,35 +158,10 @@ class MainActivity : AppCompatActivity() {
         binding.sectionNba.visibility = if (sport == SportSection.NBA) View.VISIBLE else View.GONE
         binding.sectionAmericanFootball.visibility =
             if (sport == SportSection.AMERICAN_FOOTBALL) View.VISIBLE else View.GONE
-    }
 
-    private fun setupFootballLeagueCapsules() {
-        binding.leagueEpl.setOnClickListener { selectFootballLeague(FootballLeague.PREMIER_LEAGUE) }
-        binding.leagueSerieA.setOnClickListener { selectFootballLeague(FootballLeague.SERIE_A) }
-        binding.leagueUcl.setOnClickListener { selectFootballLeague(FootballLeague.UCL) }
-        binding.leagueUel.setOnClickListener { selectFootballLeague(FootballLeague.UEL) }
-        selectFootballLeague(FootballLeague.PREMIER_LEAGUE)
-    }
-
-    private fun selectFootballLeague(league: FootballLeague) {
-        activeFootballLeague = league
-        val activeColor = ContextCompat.getColor(this, R.color.accent_favorite_green)
-        val inactiveColor = ContextCompat.getColor(this, R.color.text_secondary)
-
-        val mapping = listOf(
-            FootballLeague.PREMIER_LEAGUE to binding.leagueEpl,
-            FootballLeague.SERIE_A to binding.leagueSerieA,
-            FootballLeague.UCL to binding.leagueUcl,
-            FootballLeague.UEL to binding.leagueUel
-        )
-        mapping.forEach { (item, tv) ->
-            val isActive = item == league
-            tv.setBackgroundResource(
-                if (isActive) R.drawable.sport_capsule_active else R.drawable.sport_capsule_inactive
-            )
-            tv.setTextColor(if (isActive) activeColor else inactiveColor)
+        if (sport == SportSection.FOOTBALL) {
+            footballSectionFragment()?.syncSharedStyleUi()
         }
-        binding.tvFootballLeagueTitle.text = league.label
     }
 
     fun refreshAll(onDone: (() -> Unit)? = null) {
@@ -183,6 +191,12 @@ class MainActivity : AppCompatActivity() {
 
     fun notifyPreferencesUpdated() {
         WidgetRenderer.updateAllWidgets(this, scheduleFeed)
+        FootballWidgetRenderer.updateAllFootballWidgets(this)
+        footballSectionFragment()?.syncSharedStyleUi()
+        notifyListeners { it.onPreferencesChanged() }
+    }
+
+    fun syncNbaPreferencesSilently() {
         notifyListeners { it.onPreferencesChanged() }
     }
 
@@ -211,5 +225,12 @@ class MainActivity : AppCompatActivity() {
                 else -> HistoryTabFragment()
             }
         }
+    }
+
+    companion object {
+        const val EXTRA_OPEN_SPORT = "extra_open_sport"
+        const val EXTRA_OPEN_LEAGUE = "extra_open_league"
+        const val SPORT_FOOTBALL = "football"
+        private const val TAG_FOOTBALL_SECTION = "football_section_fragment"
     }
 }

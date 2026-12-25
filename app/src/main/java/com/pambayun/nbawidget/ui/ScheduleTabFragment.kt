@@ -92,6 +92,7 @@ class ScheduleTabFragment : Fragment(), MainDataListener {
             override fun onStopTrackingTouch(seekBar: SeekBar?) {
                 val c = context ?: return
                 WidgetRenderer.updateAllWidgets(c, (activity as? MainActivity)?.scheduleFeed)
+                com.pambayun.nbawidget.widget.FootballWidgetRenderer.updateAllFootballWidgets(c)
             }
         })
 
@@ -109,6 +110,7 @@ class ScheduleTabFragment : Fragment(), MainDataListener {
             NbaPreferences.saveWidgetOpacity(c, pct)
             syncWidgetStyleUi()
             WidgetRenderer.updateAllWidgets(c, (activity as? MainActivity)?.scheduleFeed)
+            com.pambayun.nbawidget.widget.FootballWidgetRenderer.updateAllFootballWidgets(c)
         }
 
         binding.chipGroupRows.setOnCheckedStateChangeListener { _, checkedIds ->
@@ -198,6 +200,7 @@ class ScheduleTabFragment : Fragment(), MainDataListener {
                 buildColorPresetSwatches()
                 updateWidgetPreview(ctx)
                 WidgetRenderer.updateAllWidgets(ctx, (activity as? MainActivity)?.scheduleFeed)
+                com.pambayun.nbawidget.widget.FootballWidgetRenderer.updateAllFootballWidgets(ctx)
             }
             container.addView(pill)
         }
