@@ -6,6 +6,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import com.pambayun.nbawidget.R
 import com.pambayun.nbawidget.data.FeedStatusHelper
@@ -17,7 +18,9 @@ import com.pambayun.nbawidget.data.FootballStandingGroup
 import com.pambayun.nbawidget.databinding.ItemFootballStandingBinding
 import com.pambayun.nbawidget.databinding.ItemScheduleDayHeaderBinding
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 class FootballStandingsAdapter(
@@ -49,6 +52,11 @@ class FootballStandingsAdapter(
             formByTeam = emptyMap()
             formLoadAttempted = false
         }
+        val previousRows = rows
+        val previousFavorites = favorites
+        val previousHome = homeHighlight
+        val previousAway = awayHighlight
+        val previousLeague = leagueKey
         leagueKey = key
         favorites = favs
         homeHighlight = homeHighlightCode.trim().uppercase(Locale.US)
@@ -61,9 +69,41 @@ class FootballStandingsAdapter(
             }
             group.entries.forEach { built.add(Row.EntryRow(it)) }
         }
+        val marksUnchanged = previousFavorites == favs &&
+            previousHome == homeHighlight &&
+            previousAway == awayHighlight &&
+            previousLeague == key
+        if (previousRows == built && marksUnchanged) return
         rows = built
-        formLoadAttempted = false
-        notifyDataSetChanged()
+        formLoadAttempted = previousLeague == key && formLoadAttempted
+        DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+            override fun getOldListSize(): Int = previousRows.size
+            override fun getNewListSize(): Int = built.size
+            override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
+                val oldRow = previousRows[oldItemPosition]
+                val newRow = built[newItemPosition]
+                return when {
+                    oldRow is Row.GroupHeader && newRow is Row.GroupHeader -> oldRow.title == newRow.title
+                    oldRow is Row.EntryRow && newRow is Row.EntryRow ->
+                        oldRow.entry.team.code.equals(newRow.entry.team.code, ignoreCase = true)
+                    else -> false
+                }
+            }
+            override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
+                if (!marksUnchanged) return false
+                return previousRows[oldItemPosition] == built[newItemPosition]
+            }
+        }).dispatchUpdatesTo(this)
+    }
+
+    suspend fun preloadFormMap(ctx: Context, key: String) {
+        if (formLoadAttempted && leagueKey == key) return
+        val loaded = withContext(Dispatchers.Default) {
+            runCatching { loadFormMap(ctx, key) }.getOrDefault(emptyMap())
+        }
+        formByTeam = loaded
+        formLoadAttempted = true
+        leagueKey = key
     }
 
     override fun getItemViewType(position: Int): Int {
@@ -215,7 +255,17 @@ class FootballStandingsAdapter(
     private fun ensureFormMap(ctx: Context) {
         if (formLoadAttempted) return
         formLoadAttempted = true
-        formByTeam = runCatching { loadFormMap(ctx, leagueKey) }.getOrDefault(emptyMap())
+        formByTeam = emptyMap()
+        val key = leagueKey
+        scope.launch {
+            val loaded = withContext(Dispatchers.Default) {
+                runCatching { loadFormMap(ctx, key) }.getOrDefault(emptyMap())
+            }
+            if (leagueKey == key) {
+                formByTeam = loaded
+                notifyItemRangeChanged(0, rows.size)
+            }
+        }
     }
 
     private fun loadFormMap(ctx: Context, key: String): Map<String, String> {

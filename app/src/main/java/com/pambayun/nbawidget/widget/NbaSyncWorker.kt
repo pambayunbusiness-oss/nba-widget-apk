@@ -42,6 +42,8 @@ class NbaSyncWorker(
                 NbaRepository.fetchSeasonResults(applicationContext, forceRefresh = forceRefresh)
             }
             if (feed != null && (!feed.fromCache || (feed.liveOverrideApplied && !feed.stale))) Result.success() else Result.retry()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             runCatching {
                 WidgetRenderer.updateAllWidgets(

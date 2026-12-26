@@ -14,6 +14,8 @@ import com.pambayun.nbawidget.data.FootballPreferences
 import com.pambayun.nbawidget.data.FootballRepository
 import com.pambayun.nbawidget.data.FootballStandingsFeed
 import com.pambayun.nbawidget.databinding.FragmentFootballMatchStandingsBinding
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 class FootballMatchStandingsFragment : Fragment(), FootballMatchDetailListener {
@@ -24,6 +26,8 @@ class FootballMatchStandingsFragment : Fragment(), FootballMatchDetailListener {
     private lateinit var adapter: FootballStandingsAdapter
     private var standingsFeed: FootballStandingsFeed? = null
     private var lastLeagueKey: String = ""
+    private var loadJob: Job? = null
+    private var loadGeneration: Int = 0
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -61,6 +65,11 @@ class FootballMatchStandingsFragment : Fragment(), FootballMatchDetailListener {
         loadStandings(forceFetch = true)
     }
 
+    fun refreshFromHost() {
+        if (_binding == null) return
+        loadStandings(forceFetch = true)
+    }
+
     override fun onFootballDetailUpdated(detail: FootballGameDetail) {
         if (_binding == null) return
         if (detail.leagueKey.isNotBlank() && detail.leagueKey != lastLeagueKey) {
@@ -88,27 +97,39 @@ class FootballMatchStandingsFragment : Fragment(), FootballMatchDetailListener {
         }
         val league = activeLeague()
         lastLeagueKey = league.key
+        val generation = ++loadGeneration
+        loadJob?.cancel()
+        loadJob = viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                if (standingsFeed == null || standingsFeed?.leagueKey != league.key) {
+                    standingsFeed = FootballRepository.loadCachedStandingsAsync(ctx, league)
+                    if (generation != loadGeneration || _binding == null) return@launch
+                    renderState()
+                } else {
+                    renderState()
+                }
 
-        // Show cached table immediately
-        if (standingsFeed == null || standingsFeed?.leagueKey != league.key) {
-            standingsFeed = FootballRepository.loadCachedStandings(ctx, league)
-        }
-        renderState()
+                if (!forceFetch) {
+                    return@launch
+                }
 
-        if (!forceFetch) {
-            onDone?.invoke()
-            return
-        }
-
-        viewLifecycleOwner.lifecycleScope.launch {
-            val fetched = FootballRepository.fetchStandings(ctx, league)
-            if (fetched != null) {
-                standingsFeed = fetched
-            }
-            if (_binding != null) {
+                val fetched = FootballRepository.fetchStandings(ctx, league, forceRefresh = true)
+                if (generation != loadGeneration || _binding == null) return@launch
+                if (fetched != null) {
+                    standingsFeed = fetched
+                }
                 renderState()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (generation == loadGeneration && _binding != null) {
+                    renderState()
+                }
+            } finally {
+                if (generation == loadGeneration) {
+                    onDone?.invoke()
+                }
             }
-            onDone?.invoke()
         }
     }
 
@@ -209,6 +230,9 @@ class FootballMatchStandingsFragment : Fragment(), FootballMatchDetailListener {
     }
 
     override fun onDestroyView() {
+        loadGeneration += 1
+        loadJob?.cancel()
+        loadJob = null
         super.onDestroyView()
         _binding = null
     }

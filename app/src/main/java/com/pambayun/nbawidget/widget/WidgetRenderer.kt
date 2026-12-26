@@ -164,8 +164,7 @@ object WidgetRenderer {
         }
 
         // Notify ListView factory to reload latest cached schedule, favorites, opacity, and row count
-        @Suppress("DEPRECATION")
-        manager.notifyAppWidgetViewDataChanged(widgetIds, R.id.widget_list)
+        WidgetUpdateDebouncer.notifyViewDataChanged(manager, widgetIds, R.id.widget_list, "nba")
     }
 
     /**

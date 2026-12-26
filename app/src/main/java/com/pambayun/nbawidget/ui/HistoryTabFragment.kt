@@ -15,6 +15,7 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.chip.Chip
@@ -284,9 +285,22 @@ class HistoryTabFragment : Fragment(), MainDataListener {
         private var favorites: Set<String> = emptySet()
 
         fun submit(newItems: List<SeasonGameSummary>, favs: Set<String>) {
+            val previousItems = items
+            val previousFavorites = favorites
+            if (previousItems == newItems && previousFavorites == favs) return
             items = newItems
             favorites = favs
-            notifyDataSetChanged()
+            DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+                override fun getOldListSize(): Int = previousItems.size
+                override fun getNewListSize(): Int = newItems.size
+                override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
+                    return previousItems[oldItemPosition].eventId == newItems[newItemPosition].eventId
+                }
+                override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
+                    return previousFavorites == favs &&
+                        previousItems[oldItemPosition] == newItems[newItemPosition]
+                }
+            }).dispatchUpdatesTo(this)
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {

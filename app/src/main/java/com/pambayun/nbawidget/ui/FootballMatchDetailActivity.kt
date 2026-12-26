@@ -22,8 +22,11 @@ import com.pambayun.nbawidget.data.FootballRepository
 import com.pambayun.nbawidget.data.PreparedFootballMatch
 import com.pambayun.nbawidget.databinding.ActivityFootballMatchDetailBinding
 import com.pambayun.nbawidget.widget.FootballWidgetRenderer
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 interface FootballMatchDetailListener {
     fun onFootballDetailUpdated(detail: FootballGameDetail)
@@ -76,6 +79,9 @@ class FootballMatchDetailActivity : AppCompatActivity() {
         binding.btnBack.setOnClickListener { finishWithoutAnimation() }
         binding.btnDetailRefresh.setOnClickListener {
             HapticTick.light(it)
+            if (loadJob?.isActive == true && binding.btnDetailRefresh.isEnabled.not()) {
+                return@setOnClickListener
+            }
             cancelMatchJobs()
             fetchLatestDetail(forceRefresh = true, generation = loadGeneration)
         }
@@ -301,14 +307,28 @@ class FootballMatchDetailActivity : AppCompatActivity() {
                 if (prepared != null) {
                     applyPrepared(prepared)
                     liveSyncCompleted = true
+                    if (forceRefresh) {
+                        supportFragmentManager.fragments
+                            .filterIsInstance<FootballMatchStandingsFragment>()
+                            .forEach { it.refreshFromHost() }
+                    }
                     if (forceRefresh && prepared.detail.isLiveOverride) {
                         val league = FootballLeague.fromKey(prepared.detail.leagueKey)
-                        FootballWidgetRenderer.updateLeagueWidgets(this@FootballMatchDetailActivity, league, forceRefresh = true)
-                        FootballWidgetRenderer.dispatchLeagueWidgetUpdate(this@FootballMatchDetailActivity, league)
+                        withContext(Dispatchers.IO) {
+                            FootballWidgetRenderer.updateLeagueWidgets(
+                                this@FootballMatchDetailActivity,
+                                league,
+                                forceRefresh = true
+                            )
+                        }
                     }
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Keep the last rendered snapshot if the refresh fails.
             } finally {
-                if (::binding.isInitialized && !isDestroyed) {
+                if (generation == loadGeneration && ::binding.isInitialized && !isDestroyed) {
                     binding.progressDetail.visibility = View.GONE
                     binding.btnDetailRefresh.isEnabled = true
                 }

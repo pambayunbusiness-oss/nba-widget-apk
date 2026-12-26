@@ -18,6 +18,7 @@ class FootballH2hFragment : Fragment(), FootballMatchDetailListener {
 
     private var _binding: FragmentFootballH2hBinding? = null
     private val binding get() = _binding!!
+    private var boundSignature: String = ""
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -39,6 +40,7 @@ class FootballH2hFragment : Fragment(), FootballMatchDetailListener {
     }
 
     private fun showEmpty() {
+        boundSignature = ""
         binding.h2hContentContainer.visibility = View.GONE
         binding.h2hEmptyContainer.visibility = View.VISIBLE
     }
@@ -49,6 +51,15 @@ class FootballH2hFragment : Fragment(), FootballMatchDetailListener {
             showEmpty()
             return
         }
+        val signature = listOf(
+            detail.eventId,
+            h2h.homeWins.toString(),
+            h2h.draws.toString(),
+            h2h.awayWins.toString(),
+            h2h.meetings.joinToString(",") { "${it.dateIso}:${it.home.score}:${it.away.score}" }
+        ).joinToString("|")
+        if (signature == boundSignature && binding.h2hContentContainer.visibility == View.VISIBLE) return
+        boundSignature = signature
 
         binding.h2hEmptyContainer.visibility = View.GONE
         binding.h2hContentContainer.visibility = View.VISIBLE
