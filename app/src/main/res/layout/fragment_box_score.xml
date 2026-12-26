@@ -87,14 +87,11 @@
             android:textSize="10sp"
             android:textStyle="bold" />
 
-        <HorizontalScrollView
+        <com.pambayun.nbawidget.ui.SyncedStatsScrollView
             android:id="@+id/hsv_box_header"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:fillViewport="false"
-            android:overScrollMode="never"
-            android:scrollbars="none">
+            android:layout_weight="1">
 
             <LinearLayout
                 android:id="@+id/box_header_stats"
@@ -103,14 +100,16 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingEnd="6dp" />
-        </HorizontalScrollView>
+        </com.pambayun.nbawidget.ui.SyncedStatsScrollView>
     </LinearLayout>
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rv_box_score"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1" />
+        android:layout_weight="1"
+        android:nestedScrollingEnabled="true"
+        android:overScrollMode="never" />
 
     <TextView
         android:id="@+id/tv_box_empty"

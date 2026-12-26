@@ -1,11 +1,14 @@
 package com.pambayun.nbawidget.ui
 
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.View
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.viewpager2.adapter.FragmentStateAdapter
+import androidx.viewpager2.widget.ViewPager2
 import com.google.android.material.tabs.TabLayoutMediator
 import com.pambayun.nbawidget.R
 import com.google.android.material.tabs.TabLayout
@@ -13,10 +16,14 @@ import com.pambayun.nbawidget.data.FeedStatusHelper
 import com.pambayun.nbawidget.data.GameDetail
 import com.pambayun.nbawidget.data.NbaRepository
 import com.pambayun.nbawidget.databinding.ActivityMatchDetailBinding
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 interface MatchDetailListener {
     fun onGameDetailUpdated(detail: GameDetail)
@@ -31,12 +38,15 @@ class MatchDetailActivity : AppCompatActivity() {
 
     private var loadJob: Job? = null
     private var livePollJob: Job? = null
+    private var logoJob: Job? = null
     private var loadGeneration: Int = 0
     private var ownsLaunchGuard: Boolean = false
     private var launchKey: String = ""
     private var lastAppliedSignature: String = ""
     private var liveSyncCompleted: Boolean = false
     private var momentStrip: MatchMomentStripBinder? = null
+    private var lastFetchElapsedMs: Long = 0L
+    private val fetchMutex = Mutex()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,11 +70,17 @@ class MatchDetailActivity : AppCompatActivity() {
         )
         bindHeaderFromIntent()
 
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                cancelMatchJobs()
+                finish()
+            }
+        })
         binding.btnBack.setOnClickListener { finish() }
         binding.btnDetailRefresh.setOnClickListener {
             HapticTick.light(it)
             cancelMatchJobs()
-            fetchLatestDetail(forceRefresh = true, generation = loadGeneration, showProgress = true)
+            requestFetch(forceRefresh = true, generation = loadGeneration, showProgress = true)
         }
         binding.btnShareMatchCard.setOnClickListener {
             MatchCardShare.shareNba(
@@ -86,7 +102,12 @@ class MatchDetailActivity : AppCompatActivity() {
 
         val adapter = DetailPagerAdapter(this)
         binding.viewPager.adapter = adapter
-        binding.viewPager.offscreenPageLimit = 3
+        binding.viewPager.offscreenPageLimit = 1
+        binding.viewPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
+            override fun onPageSelected(position: Int) {
+                latestDetail?.let { notifyVisibleFragments(it) }
+            }
+        })
 
         TabLayoutMediator(binding.tabLayout, binding.viewPager) { tab, position ->
             tab.text = when (position) {
@@ -126,6 +147,7 @@ class MatchDetailActivity : AppCompatActivity() {
         latestDetail = null
         lastAppliedSignature = ""
         liveSyncCompleted = false
+        lastFetchElapsedMs = 0L
         momentStrip?.reset()
         bindHeaderFromIntent()
         openMatch(allowNetwork = true)
@@ -143,7 +165,11 @@ class MatchDetailActivity : AppCompatActivity() {
         if (latestDetail == null || latestStatus == FeedStatusHelper.STATUS_LIVE ||
             (launchLive && !liveSyncCompleted) || (emptyBox && (pastTipoff || launchLive))
         ) {
-            openMatch(allowNetwork = true)
+            if (livePollJob?.isActive == true && latestDetail != null && liveSyncCompleted) {
+                maybeStartLivePolling()
+            } else {
+                openMatch(allowNetwork = true)
+            }
         } else {
             maybeStartLivePolling()
         }
@@ -176,6 +202,8 @@ class MatchDetailActivity : AppCompatActivity() {
         loadJob = null
         livePollJob?.cancel()
         livePollJob = null
+        logoJob?.cancel()
+        logoJob = null
         momentStrip?.cancel()
     }
 
@@ -186,7 +214,7 @@ class MatchDetailActivity : AppCompatActivity() {
         loadJob = lifecycleScope.launch {
             val cached = NbaRepository.loadCachedGameDetailAsync(this@MatchDetailActivity, eventId)
             if (generation != loadGeneration || isFinishing || isDestroyed) return@launch
-            if (cached != null) applyDetail(cached)
+            if (cached != null) applyDetail(cached, generation)
 
             val cachedStatus = FeedStatusHelper.normalizeStatus(cached?.status.orEmpty())
             val launchStatus = FeedStatusHelper.normalizeStatus(intent.getStringExtra(EXTRA_STATUS).orEmpty())
@@ -199,7 +227,7 @@ class MatchDetailActivity : AppCompatActivity() {
                 nowEpoch >= tipoff - 5L * 60L &&
                 nowEpoch <= tipoff + 18L * 3600L
             if (allowNetwork && (needsLiveFallback || cached == null || inActiveWindow || (emptyBox && needsLiveFallback))) {
-                fetchLatestDetail(forceRefresh = false, generation = generation, showProgress = cached == null)
+                performFetch(forceRefresh = false, generation = generation, showProgress = cached == null)
             } else {
                 liveSyncCompleted = true
             }
@@ -227,50 +255,72 @@ class MatchDetailActivity : AppCompatActivity() {
         binding.tvDetailVenue.text = venue
         updateScoreAndStatus(status, statusText, awayScore, homeScore, isStale = false, fromCache = false)
         momentStrip?.reset()
-
-        lifecycleScope.launch {
-            NbaRepository.loadOrFetchLogoBitmap(this@MatchDetailActivity, awayCode, awayLogo)
-                ?.let { binding.ivDetailAwayLogo.setImageBitmap(it) }
-            NbaRepository.loadOrFetchLogoBitmap(this@MatchDetailActivity, homeCode, homeLogo)
-                ?.let { binding.ivDetailHomeLogo.setImageBitmap(it) }
-        }
+        loadHeaderLogos(awayCode, awayLogo, homeCode, homeLogo)
     }
 
-    private fun fetchLatestDetail(
+    private fun requestFetch(
         forceRefresh: Boolean = false,
         generation: Int = loadGeneration,
         showProgress: Boolean = true
     ) {
         if (eventId.isEmpty() || !::binding.isInitialized) return
-        if (showProgress) {
-            binding.progressDetail.visibility = View.VISIBLE
-            binding.btnDetailRefresh.isEnabled = false
-        }
+        loadJob?.cancel()
         loadJob = lifecycleScope.launch {
+            performFetch(forceRefresh, generation, showProgress)
+            maybeStartLivePolling()
+        }
+    }
+
+    private suspend fun performFetch(
+        forceRefresh: Boolean,
+        generation: Int,
+        showProgress: Boolean
+    ) {
+        if (eventId.isEmpty() || !::binding.isInitialized) return
+        if (!forceRefresh) {
+            val elapsed = SystemClock.elapsedRealtime() - lastFetchElapsedMs
+            if (lastFetchElapsedMs > 0L && elapsed < LIVE_FETCH_DEBOUNCE_MS && latestDetail != null) {
+                return
+            }
+        }
+        fetchMutex.withLock {
+            if (generation != loadGeneration || isFinishing || isDestroyed) return
+            if (!forceRefresh) {
+                val elapsed = SystemClock.elapsedRealtime() - lastFetchElapsedMs
+                if (lastFetchElapsedMs > 0L && elapsed < LIVE_FETCH_DEBOUNCE_MS && latestDetail != null) {
+                    return
+                }
+            }
+            if (showProgress) {
+                binding.progressDetail.visibility = View.VISIBLE
+                binding.btnDetailRefresh.isEnabled = false
+            }
             try {
                 val detail = NbaRepository.fetchGameDetail(
                     this@MatchDetailActivity,
                     eventId,
                     forceRefresh = forceRefresh
                 )
-                if (generation != loadGeneration || isFinishing || isDestroyed) return@launch
+                lastFetchElapsedMs = SystemClock.elapsedRealtime()
+                if (generation != loadGeneration || isFinishing || isDestroyed) return
                 if (detail != null) {
-                    applyDetail(detail)
+                    applyDetail(detail, generation)
                     liveSyncCompleted = true
-                    maybeStartLivePolling()
                     if (forceRefresh) {
                         supportFragmentManager.fragments
                             .filterIsInstance<NbaMatchStandingsFragment>()
                             .forEach { it.refreshFromHost(preferEspn = true) }
                     }
                     if (forceRefresh && detail.isLiveOverride) {
-                        com.pambayun.nbawidget.widget.WidgetRenderer.updateAllWidgets(
-                            this@MatchDetailActivity,
-                            forceRefresh = true
-                        )
-                        com.pambayun.nbawidget.widget.WidgetRenderer.dispatchAppWidgetUpdate(
-                            this@MatchDetailActivity
-                        )
+                        withContext(Dispatchers.Default) {
+                            com.pambayun.nbawidget.widget.WidgetRenderer.updateAllWidgets(
+                                this@MatchDetailActivity,
+                                forceRefresh = true
+                            )
+                            com.pambayun.nbawidget.widget.WidgetRenderer.dispatchAppWidgetUpdate(
+                                this@MatchDetailActivity
+                            )
+                        }
                     }
                 }
             } finally {
@@ -305,8 +355,7 @@ class MatchDetailActivity : AppCompatActivity() {
                 if (isFinishing || isDestroyed) break
                 val currentStatus = FeedStatusHelper.normalizeStatus(latestDetail?.status.orEmpty())
                 if (currentStatus == FeedStatusHelper.STATUS_FINAL) break
-                if (loadJob?.isActive == true) continue
-                fetchLatestDetail(
+                performFetch(
                     forceRefresh = false,
                     generation = loadGeneration,
                     showProgress = false
@@ -341,8 +390,15 @@ class MatchDetailActivity : AppCompatActivity() {
         MatchDetailExitHelper.applyCloseTransition(this)
     }
 
-    private fun applyDetail(detail: GameDetail) {
-        val signature = detailSignature(detail)
+    private suspend fun applyDetail(detail: GameDetail, generation: Int) {
+        val signature = withContext(Dispatchers.Default) { detailSignature(detail) }
+        if (generation != loadGeneration || isFinishing || isDestroyed || !::binding.isInitialized) {
+            return
+        }
+        applyDetailUi(detail, signature)
+    }
+
+    private fun applyDetailUi(detail: GameDetail, signature: String) {
         if (signature == lastAppliedSignature && latestDetail?.eventId == detail.eventId) {
             momentStrip?.bindNba(detail)
             return
@@ -413,20 +469,47 @@ class MatchDetailActivity : AppCompatActivity() {
             else -> binding.tvDetailCacheNotice.visibility = View.GONE
         }
 
-        lifecycleScope.launch {
-            NbaRepository.loadOrFetchLogoBitmap(this@MatchDetailActivity, detail.away.code, detail.away.logo)
-                ?.let { binding.ivDetailAwayLogo.setImageBitmap(it) }
-            NbaRepository.loadOrFetchLogoBitmap(this@MatchDetailActivity, detail.home.code, detail.home.logo)
-                ?.let { binding.ivDetailHomeLogo.setImageBitmap(it) }
-        }
+        loadHeaderLogos(detail.away.code, detail.away.logo, detail.home.code, detail.home.logo)
+        notifyVisibleFragments(detail)
+        momentStrip?.bindNba(detail)
+    }
 
+    private fun notifyVisibleFragments(detail: GameDetail) {
+        val current = if (::binding.isInitialized) binding.viewPager.currentItem else 0
         supportFragmentManager.fragments.forEach { fragment ->
-            if (fragment is MatchDetailListener && fragment.isAdded) {
-                fragment.onGameDetailUpdated(detail)
+            if (fragment is MatchDetailListener && fragment.isAdded && fragment.view != null) {
+                val position = fragmentPosition(fragment)
+                if (fragment.isResumed || fragment.isVisible || position == current) {
+                    fragment.onGameDetailUpdated(detail)
+                }
             }
         }
+    }
 
-        momentStrip?.bindNba(detail)
+    private fun fragmentPosition(fragment: Fragment): Int {
+        return when (fragment) {
+            is TeamStatsFragment -> 0
+            is BoxScoreFragment -> 1
+            is PlayByPlayFragment -> 2
+            is OddsFragment -> 3
+            is NbaMatchStandingsFragment -> 4
+            else -> -1
+        }
+    }
+
+    private fun loadHeaderLogos(
+        awayCode: String,
+        awayLogo: String,
+        homeCode: String,
+        homeLogo: String
+    ) {
+        logoJob?.cancel()
+        logoJob = lifecycleScope.launch {
+            NbaRepository.loadOrFetchLogoBitmap(this@MatchDetailActivity, awayCode, awayLogo)
+                ?.let { binding.ivDetailAwayLogo.setImageBitmap(it) }
+            NbaRepository.loadOrFetchLogoBitmap(this@MatchDetailActivity, homeCode, homeLogo)
+                ?.let { binding.ivDetailHomeLogo.setImageBitmap(it) }
+        }
     }
 
     private fun detailSignature(detail: GameDetail): String {
@@ -513,5 +596,6 @@ class MatchDetailActivity : AppCompatActivity() {
         const val EXTRA_VENUE = "extra_venue"
         const val EXTRA_DEFAULT_TAB = "extra_default_tab"
         private const val LIVE_POLL_INTERVAL_MS = 12_000L
+        private const val LIVE_FETCH_DEBOUNCE_MS = 8_000L
     }
 }

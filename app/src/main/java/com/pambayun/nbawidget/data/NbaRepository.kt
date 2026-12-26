@@ -10,6 +10,7 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.RectF
 import android.net.http.HttpResponseCache
+import android.os.Looper
 import android.util.LruCache
 import com.pambayun.nbawidget.BuildConfig
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +30,7 @@ object NbaRepository {
     private const val READ_TIMEOUT_MS = 12000
     private const val LOGO_TARGET_PX = 72
     private const val HEADSHOT_TARGET_PX = 96
+    private const val HEADSHOT_DECODE_PX = 192
     private const val ESPN_NBA_STANDINGS_URL =
         "https://site.api.espn.com/apis/v2/sports/basketball/nba/standings"
 
@@ -215,7 +217,9 @@ object NbaRepository {
         val body = httpGetText(url, forceNoCache = true)
         var repoFeed: ScheduleFeed? = null
         if (!body.isNullOrBlank()) {
-            val parsed = runCatching { NbaJsonParser.parseSchedule(body, fromCache = false) }.getOrNull()
+            val parsed = withContext(Dispatchers.Default) {
+                runCatching { NbaJsonParser.parseSchedule(body, fromCache = false) }.getOrNull()
+            }
             if (parsed != null) {
                 writeTextAtomic(scheduleFile(context), body)
                 repoFeed = parsed
@@ -277,7 +281,9 @@ object NbaRepository {
         val url = buildFreshUrl("season_results.json", forceRefresh)
         val body = httpGetText(url, forceNoCache = true)
         if (!body.isNullOrBlank()) {
-            val parsed = runCatching { NbaJsonParser.parseSeasonResults(body, fromCache = false) }.getOrNull()
+            val parsed = withContext(Dispatchers.Default) {
+                runCatching { NbaJsonParser.parseSeasonResults(body, fromCache = false) }.getOrNull()
+            }
             if (parsed != null) {
                 writeTextAtomic(seasonResultsFile(context), body)
                 return@withContext parsed
@@ -355,9 +361,16 @@ object NbaRepository {
                 downloadAndCacheLogo(context, parsed.home.code, parsed.home.logo)
             }
         }
-        val cachedPlayers = loadLiveBoxScoreCache(context, eventId)
+        val cachedPlayers = withContext(Dispatchers.Default) {
+            loadLiveBoxScoreCache(context, eventId)
+        }
+        val cachedRepoDetail = if (repoDetail == null) {
+            withContext(Dispatchers.Default) { loadCachedRepoGameDetail(context, eventId) }
+        } else {
+            null
+        }
         val baseDetail = mergeBoxScorePreferFilled(
-            primary = repoDetail ?: loadCachedRepoGameDetail(context, eventId) ?: return@withContext null,
+            primary = repoDetail ?: cachedRepoDetail ?: return@withContext null,
             cached = cachedPlayers
         )
 
@@ -381,12 +394,14 @@ object NbaRepository {
             coroutineContext.ensureActive()
             val summaryJson = EspnLiveFallbackClient.fetchNbaSummaryJson(eventId)
             if (!summaryJson.isNullOrBlank()) {
-                val summaryEntry = EspnLiveFallbackClient.parseSummaryJson(
-                    jsonText = summaryJson,
-                    fallbackEventId = eventId,
-                    isBasketball = true,
-                    fetchedAtEpoch = nowEpoch
-                )
+                val summaryEntry = withContext(Dispatchers.Default) {
+                    EspnLiveFallbackClient.parseSummaryJson(
+                        jsonText = summaryJson,
+                        fallbackEventId = eventId,
+                        isBasketball = true,
+                        fetchedAtEpoch = nowEpoch
+                    )
+                }
                 if (summaryEntry != null) {
                     val savedSnap = LiveOverrideStore.saveSnapshot(
                         context = context,
@@ -394,12 +409,14 @@ object NbaRepository {
                         newEntries = listOf(summaryEntry),
                         fetchedAtEpoch = nowEpoch
                     )
-                    working = LiveOverrideStore.mergeNbaGameDetail(
-                        detail = working,
-                        snapshot = savedSnap,
-                        nowEpoch = nowEpoch,
-                        overrideFetchFailed = false
-                    )
+                    working = withContext(Dispatchers.Default) {
+                        LiveOverrideStore.mergeNbaGameDetail(
+                            detail = working,
+                            snapshot = savedSnap,
+                            nowEpoch = nowEpoch,
+                            overrideFetchFailed = false
+                        )
+                    }
                 }
                 working = mergeEspnSummaryBoxScore(
                     context = context,
@@ -415,10 +432,12 @@ object NbaRepository {
         }
 
         val existingOverride = LiveOverrideStore.loadSnapshot(context, LiveOverrideStore.SCOPE_NBA)
-        val merged = mergeCachedLiveBoxScore(
-            context,
-            LiveOverrideStore.mergeNbaGameDetail(working, existingOverride, nowEpoch = nowEpoch)
-        )
+        val merged = withContext(Dispatchers.Default) {
+            mergeCachedLiveBoxScore(
+                context,
+                LiveOverrideStore.mergeNbaGameDetail(working, existingOverride, nowEpoch = nowEpoch)
+            )
+        }
         detailMemory.put(eventId, CachedNbaDetail(nbaDetailStamp(context, eventId), merged))
         merged
     }
@@ -681,14 +700,20 @@ object NbaRepository {
         return out
     }
 
-    fun getCachedLogoBitmap(context: Context, teamCode: String): Bitmap? {
+    fun peekCachedLogoBitmap(teamCode: String): Bitmap? {
         if (teamCode.isBlank()) return null
         val key = teamCode.uppercase()
-        logoMemoryCache.get(key)?.let { if (!it.isRecycled) return it }
+        return logoMemoryCache.get(key)?.takeIf { !it.isRecycled }
+    }
+
+    fun getCachedLogoBitmap(context: Context, teamCode: String): Bitmap? {
+        peekCachedLogoBitmap(teamCode)?.let { return it }
+        if (teamCode.isBlank()) return null
+        val key = teamCode.uppercase()
         val file = File(logosCacheDir(context), "$key.png")
         if (!file.exists()) return null
         return runCatching {
-            BitmapFactory.decodeFile(file.absolutePath)?.also { logoMemoryCache.put(key, it) }
+            decodeSampledFile(file, LOGO_TARGET_PX)?.also { logoMemoryCache.put(key, it) }
         }.getOrNull()
     }
 
@@ -708,12 +733,12 @@ object NbaRepository {
         val target = File(logosCacheDir(context), "$key.png")
         if (target.exists() && target.length() > 0L) {
             return runCatching {
-                BitmapFactory.decodeFile(target.absolutePath)?.also { logoMemoryCache.put(key, it) }
+                decodeSampledFile(target, LOGO_TARGET_PX)?.also { logoMemoryCache.put(key, it) }
             }.getOrNull()
         }
         val bytes = httpGetBytes(logoUrl) ?: return null
         return runCatching {
-            val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@runCatching null
+            val decoded = decodeSampledBytes(bytes, LOGO_TARGET_PX) ?: return@runCatching null
             val scaled = if (decoded.width > LOGO_TARGET_PX || decoded.height > LOGO_TARGET_PX) {
                 Bitmap.createScaledBitmap(decoded, LOGO_TARGET_PX, LOGO_TARGET_PX, true).also {
                     if (it !== decoded) decoded.recycle()
@@ -729,14 +754,21 @@ object NbaRepository {
         }.getOrNull()
     }
 
-    fun getCachedHeadshotBitmap(context: Context, cacheKey: String): Bitmap? {
+    fun peekCachedHeadshotBitmap(cacheKey: String): Bitmap? {
         if (cacheKey.isBlank()) return null
         val safeKey = sanitizeCacheKey(cacheKey)
-        headshotMemoryCache.get(safeKey)?.let { if (!it.isRecycled) return it }
+        return headshotMemoryCache.get(safeKey)?.takeIf { !it.isRecycled }
+    }
+
+    fun getCachedHeadshotBitmap(context: Context, cacheKey: String): Bitmap? {
+        peekCachedHeadshotBitmap(cacheKey)?.let { return it }
+        if (Looper.myLooper() == Looper.getMainLooper()) return null
+        if (cacheKey.isBlank()) return null
+        val safeKey = sanitizeCacheKey(cacheKey)
         val file = File(headshotsCacheDir(context), "$safeKey.png")
         if (!file.exists() || file.length() == 0L) return null
         return runCatching {
-            BitmapFactory.decodeFile(file.absolutePath)?.also { headshotMemoryCache.put(safeKey, it) }
+            decodeSampledFile(file, HEADSHOT_TARGET_PX)?.also { headshotMemoryCache.put(safeKey, it) }
         }.getOrNull()
     }
 
@@ -751,7 +783,7 @@ object NbaRepository {
         val target = File(headshotsCacheDir(context), "$safeKey.png")
         val bytes = httpGetBytes(headshotUrl) ?: return@withContext null
         runCatching {
-            val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@runCatching null
+            val decoded = decodeSampledBytes(bytes, HEADSHOT_DECODE_PX) ?: return@runCatching null
             val circular = cropHeadshotCircle(decoded, HEADSHOT_TARGET_PX)
             if (circular !== decoded) decoded.recycle()
             FileOutputStream(target).use { out ->
@@ -782,6 +814,38 @@ object NbaRepository {
 
     private fun sanitizeCacheKey(raw: String): String {
         return raw.replace(Regex("[^a-zA-Z0-9_-]"), "_").take(48)
+    }
+
+    private fun decodeSampledBytes(bytes: ByteArray, targetPx: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        val opts = BitmapFactory.Options().apply {
+            inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, targetPx, targetPx)
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+    }
+
+    private fun decodeSampledFile(file: File, targetPx: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        val opts = BitmapFactory.Options().apply {
+            inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, targetPx, targetPx)
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        return BitmapFactory.decodeFile(file.absolutePath, opts)
+    }
+
+    private fun calculateInSampleSize(width: Int, height: Int, reqWidth: Int, reqHeight: Int): Int {
+        var inSampleSize = 1
+        if (height > reqHeight || width > reqWidth) {
+            var halfHeight = height / 2
+            var halfWidth = width / 2
+            while (halfHeight / inSampleSize >= reqHeight && halfWidth / inSampleSize >= reqWidth) {
+                inSampleSize *= 2
+            }
+        }
+        return inSampleSize.coerceAtLeast(1)
     }
 
     private suspend fun httpGetText(urlString: String, forceNoCache: Boolean = false): String? {

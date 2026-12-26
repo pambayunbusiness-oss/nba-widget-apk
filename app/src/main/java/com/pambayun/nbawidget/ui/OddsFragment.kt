@@ -37,6 +37,11 @@ class OddsFragment : Fragment(), MatchDetailListener {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        (activity as? MatchDetailActivity)?.latestDetail?.let { render(it) } ?: showEmpty()
+    }
+
     override fun onGameDetailUpdated(detail: GameDetail) {
         if (_binding != null) render(detail)
     }
