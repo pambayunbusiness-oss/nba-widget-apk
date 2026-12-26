@@ -29,6 +29,8 @@ object NbaRepository {
     private const val READ_TIMEOUT_MS = 12000
     private const val LOGO_TARGET_PX = 72
     private const val HEADSHOT_TARGET_PX = 96
+    private const val ESPN_NBA_STANDINGS_URL =
+        "https://site.api.espn.com/apis/v2/sports/basketball/nba/standings"
 
     private val requestNonce = AtomicInteger(0)
 
@@ -73,6 +75,9 @@ object NbaRepository {
 
     private fun seasonResultsFile(context: Context): File =
         File(cacheDir(context), "season_results.json")
+
+    private fun standingsFile(context: Context): File =
+        File(cacheDir(context), "nba_standings.json")
 
     private fun gameDetailFile(context: Context, eventId: String): File =
         File(gamesCacheDir(context), "$eventId.json")
@@ -148,6 +153,19 @@ object NbaRepository {
             NbaJsonParser.parseSeasonResults(file.readText(Charsets.UTF_8), fromCache = true)
         }.getOrNull()
     }
+
+    fun loadCachedStandings(context: Context): NbaStandingsFeed? {
+        val file = standingsFile(context)
+        if (!file.exists()) return null
+        return runCatching {
+            NbaJsonParser.parseStandings(file.readText(Charsets.UTF_8), fromCache = true)
+        }.getOrNull()?.takeIf { it.groups.any { group -> group.entries.isNotEmpty() } }
+    }
+
+    suspend fun loadCachedStandingsAsync(context: Context): NbaStandingsFeed? =
+        withContext(Dispatchers.Default) {
+            loadCachedStandings(context)
+        }
 
     private fun loadCachedRepoGameDetail(context: Context, eventId: String): GameDetail? {
         val file = gameDetailFile(context, eventId)
@@ -268,6 +286,53 @@ object NbaRepository {
         loadCachedSeasonResults(context)
     }
 
+    suspend fun fetchStandings(
+        context: Context,
+        forceRefresh: Boolean = false,
+        preferEspn: Boolean = false
+    ): NbaStandingsFeed? = withContext(Dispatchers.IO) {
+        if (forceRefresh) {
+            clearHttpResponseCache()
+        }
+
+        var feedResult: NbaStandingsFeed? = null
+        if (!preferEspn) {
+            val url = buildFreshUrl("nba_standings.json", forceRefresh)
+            val body = httpGetText(url, forceNoCache = true)
+            if (!body.isNullOrBlank()) {
+                val parsed = withContext(Dispatchers.Default) {
+                    runCatching { NbaJsonParser.parseStandings(body, fromCache = false) }.getOrNull()
+                }
+                if (parsed != null && parsed.groups.any { it.entries.isNotEmpty() }) {
+                    writeTextAtomic(standingsFile(context), NbaStandingsParser.toNormalizedJson(parsed))
+                    feedResult = parsed
+                }
+            }
+        }
+
+        val shouldFetchEspn = preferEspn || forceRefresh || feedResult == null
+        if (shouldFetchEspn) {
+            coroutineContext.ensureActive()
+            val espnBody = httpGetText(ESPN_NBA_STANDINGS_URL, forceNoCache = true)
+            if (!espnBody.isNullOrBlank()) {
+                val parsedEspn = withContext(Dispatchers.Default) {
+                    runCatching { NbaJsonParser.parseStandings(espnBody, fromCache = false) }.getOrNull()
+                }
+                if (parsedEspn != null && parsedEspn.groups.any { it.entries.isNotEmpty() }) {
+                    writeTextAtomic(standingsFile(context), NbaStandingsParser.toNormalizedJson(parsedEspn))
+                    parsedEspn.groups.forEach { group ->
+                        group.entries.forEach { entry ->
+                            runCatching { downloadAndCacheLogo(context, entry.team.code, entry.team.logo) }
+                        }
+                    }
+                    return@withContext parsedEspn
+                }
+            }
+        }
+
+        feedResult ?: loadCachedStandings(context)
+    }
+
     suspend fun fetchGameDetail(
         context: Context,
         eventId: String,
@@ -302,10 +367,12 @@ object NbaRepository {
             nowEpoch >= baseDetail.tipoffEpoch - 5L * 60L &&
             nowEpoch <= baseDetail.tipoffEpoch + 18L * 3600L
         val emptyBox = !baseDetail.hasBoxScorePlayers()
+        val missingExtendedBox = baseDetail.hasBoxScorePlayers() && !baseDetail.hasEspnExtendedBoxScore()
         val shouldTryEspn = forceRefresh ||
             baseDetail.fromCache ||
             baseDetail.stale ||
             emptyBox ||
+            missingExtendedBox ||
             normStatus == FeedStatusHelper.STATUS_LIVE ||
             (normStatus != FeedStatusHelper.STATUS_FINAL && inActiveWindow)
 
@@ -442,7 +509,12 @@ object NbaRepository {
         val newerLivePlayers = cached.hasPlayers() &&
             cached.fetchedAtEpoch >= primary.updatedAtEpoch &&
             FeedStatusHelper.normalizeStatus(primary.status) != FeedStatusHelper.STATUS_FINAL
-        if (!useCachedPlayers && !newerLivePlayers) {
+        val cachedHasExtended = cached.hasPlayers() &&
+            (cached.away + cached.home).any { it.hasEspnExtendedStats() }
+        val fillExtendedFromCache = cachedHasExtended &&
+            primary.hasBoxScorePlayers() &&
+            !primary.hasEspnExtendedBoxScore()
+        if (!useCachedPlayers && !newerLivePlayers && !fillExtendedFromCache) {
             if (primary.hasBoxScorePlayers()) return primary
             return primary.copy(boxScoreParseFailed = cached.parseFailed)
         }
@@ -496,6 +568,11 @@ object NbaRepository {
                         put("fg", p.fg)
                         put("threePt", p.threePt)
                         put("ft", p.ft)
+                        put("pf", p.pf)
+                        put("tov", p.tov)
+                        put("oreb", p.oreb)
+                        put("dreb", p.dreb)
+                        put("plusMinus", p.plusMinus)
                     }
                 )
             }

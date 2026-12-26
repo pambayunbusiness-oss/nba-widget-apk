@@ -235,6 +235,10 @@ object NbaJsonParser {
         )
     }
 
+    fun parseStandings(jsonText: String, fromCache: Boolean): NbaStandingsFeed {
+        return NbaStandingsParser.parse(jsonText, fromCache)
+    }
+
     fun parseGameDetail(jsonText: String, fromCache: Boolean): GameDetail {
         val root = JSONObject(jsonText)
         if (NbaEspnBoxScoreParser.looksLikeEspnSummary(root) && !root.has("boxScore") && !root.has("eventId")) {
@@ -531,7 +535,18 @@ object NbaJsonParser {
                     ft = NbaEspnBoxScoreParser.normalizeCountingStat(optCleanString(p, "ft"), dnp, shooting = true),
                     athleteId = athleteId,
                     headshotUrl = headshotUrl,
-                    jersey = optCleanString(p, "jersey")
+                    jersey = optCleanString(p, "jersey"),
+                    pf = NbaEspnBoxScoreParser.normalizeOptionalStat(optCleanString(p, "pf"), dnp),
+                    tov = NbaEspnBoxScoreParser.normalizeOptionalStat(
+                        optCleanString(p, "tov").ifBlank { optCleanString(p, "to") },
+                        dnp
+                    ),
+                    oreb = NbaEspnBoxScoreParser.normalizeOptionalStat(optCleanString(p, "oreb"), dnp),
+                    dreb = NbaEspnBoxScoreParser.normalizeOptionalStat(optCleanString(p, "dreb"), dnp),
+                    plusMinus = NbaEspnBoxScoreParser.normalizeOptionalStat(
+                        optCleanString(p, "plusMinus").ifBlank { optCleanString(p, "plus_minus") },
+                        dnp
+                    )
                 )
             )
         }

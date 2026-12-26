@@ -228,7 +228,7 @@
         android:background="@color/bg_dark_purple"
         app:tabIndicatorColor="@color/accent_favorite_green"
         app:tabIndicatorHeight="3dp"
-        app:tabMode="fixed"
+        app:tabMode="scrollable"
         app:tabSelectedTextColor="@color/accent_favorite_green"
         app:tabTextColor="@color/text_secondary" />
 

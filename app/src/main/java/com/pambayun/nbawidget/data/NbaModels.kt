@@ -159,8 +159,63 @@ data class PlayerBoxScore(
     val ft: String,
     val athleteId: String = "",
     val headshotUrl: String = "",
-    val jersey: String = ""
+    val jersey: String = "",
+    val pf: String = "-",
+    val tov: String = "-",
+    val oreb: String = "-",
+    val dreb: String = "-",
+    val plusMinus: String = "-"
+) {
+    fun hasEspnExtendedStats(): Boolean {
+        if (dnp) return false
+        return listOf(pf, tov, oreb, dreb, plusMinus).any { it.isNotBlank() && it != "-" }
+    }
+}
+
+data class NbaStandingTeam(
+    val code: String,
+    val name: String,
+    val shortName: String,
+    val logo: String
 )
+
+data class NbaStandingEntry(
+    val rank: Int,
+    val team: NbaStandingTeam,
+    val wins: String,
+    val losses: String,
+    val record: String,
+    val pct: String,
+    val streak: String
+)
+
+data class NbaStandingGroup(
+    val name: String,
+    val abbreviation: String = "",
+    val entries: List<NbaStandingEntry> = emptyList()
+)
+
+data class NbaStandingsFeed(
+    val updatedAt: String,
+    val season: String = "2026-27",
+    val groups: List<NbaStandingGroup> = emptyList(),
+    val fromCache: Boolean = false,
+    val stale: Boolean = false,
+    val updatedAtEpoch: Long = 0L,
+    val fetchedAtEpochMs: Long = 0L,
+    val source: String = ""
+) {
+    fun conferenceForTeam(code: String): String? {
+        val canon = NbaEspnBoxScoreParser.canonicalNbaCode(code)
+        if (canon.isBlank()) return null
+        groups.forEach { group ->
+            if (group.entries.any { NbaEspnBoxScoreParser.canonicalNbaCode(it.team.code) == canon }) {
+                return group.abbreviation.ifBlank { group.name }
+            }
+        }
+        return null
+    }
+}
 
 data class PlayEvent(
     val sequence: Int,
@@ -203,10 +258,14 @@ data class GameDetail(
 ) {
     fun hasBoxScorePlayers(): Boolean = awayBoxScore.isNotEmpty() || homeBoxScore.isNotEmpty()
 
+    fun hasEspnExtendedBoxScore(): Boolean {
+        return (awayBoxScore + homeBoxScore).any { it.hasEspnExtendedStats() }
+    }
+
     fun boxScoreFingerprint(): String {
         fun side(players: List<PlayerBoxScore>): String {
             return players.joinToString(";") { p ->
-                "${p.athleteId}:${p.min}:${p.pts}:${p.reb}:${p.ast}:${p.stl}:${p.blk}:${p.dnp}"
+                "${p.athleteId}:${p.min}:${p.pts}:${p.reb}:${p.ast}:${p.stl}:${p.blk}:${p.pf}:${p.tov}:${p.oreb}:${p.dreb}:${p.fg}:${p.ft}:${p.threePt}:${p.plusMinus}:${p.dnp}"
             }
         }
         return "${side(awayBoxScore)}/${side(homeBoxScore)}"

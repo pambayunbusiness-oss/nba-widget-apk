@@ -188,6 +188,15 @@ object NbaEspnBoxScoreParser {
         return cleaned
     }
 
+    fun normalizeOptionalStat(raw: String, dnp: Boolean): String {
+        if (dnp) return "-"
+        val cleaned = raw.trim()
+        if (cleaned.isEmpty() || cleaned == "-" || cleaned.equals("null", true) || cleaned.equals("DNP", true)) {
+            return "-"
+        }
+        return cleaned
+    }
+
     private fun parseTeamPlayers(teamEntry: JSONObject): List<PlayerBoxScore>? {
         val groups = teamEntry.optJSONArray("statistics") ?: return emptyList()
         if (groups.length() == 0) return emptyList()
@@ -228,7 +237,12 @@ object NbaEspnBoxScoreParser {
                         ft = "-",
                         athleteId = athleteId,
                         headshotUrl = headshotUrl,
-                        jersey = jersey
+                        jersey = jersey,
+                        pf = "-",
+                        tov = "-",
+                        oreb = "-",
+                        dreb = "-",
+                        plusMinus = "-"
                     )
                 )
                 continue
@@ -262,7 +276,17 @@ object NbaEspnBoxScoreParser {
                     ),
                     athleteId = athleteId,
                     headshotUrl = headshotUrl,
-                    jersey = jersey
+                    jersey = jersey,
+                    pf = normalizeOptionalStat(statValue(statsList, index, "PF", "fouls"), dnp),
+                    tov = normalizeOptionalStat(
+                        statValue(statsList, index, "TO", "turnovers").ifBlank {
+                            statValue(statsList, index, "TOV", "turnovers")
+                        },
+                        dnp
+                    ),
+                    oreb = normalizeOptionalStat(statValue(statsList, index, "OREB", "offensiveRebounds"), dnp),
+                    dreb = normalizeOptionalStat(statValue(statsList, index, "DREB", "defensiveRebounds"), dnp),
+                    plusMinus = normalizeOptionalStat(statValue(statsList, index, "+/-", "plusMinus"), dnp)
                 )
             )
         }

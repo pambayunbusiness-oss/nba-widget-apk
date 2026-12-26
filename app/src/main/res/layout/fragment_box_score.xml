@@ -7,7 +7,6 @@
     android:orientation="vertical"
     android:padding="10dp">
 
-    <!-- AWAY / HOME toggle -->
     <com.google.android.material.button.MaterialButtonToggleGroup
         android:id="@+id/toggle_team"
         android:layout_width="match_parent"
@@ -33,140 +32,78 @@
             android:text="HOME" />
     </com.google.android.material.button.MaterialButtonToggleGroup>
 
-    <TextView
-        android:id="@+id/tv_sort_hint"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginBottom="6dp"
-        android:gravity="end"
-        android:text="Ketuk kolom MIN/PTS/REB/AST/STL/BLK untuk sortir (▼/▲)"
-        android:textColor="@color/text_muted"
-        android:textSize="10sp" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
-    <!-- Sortable Table Header (aligned with item_box_score_row weights) -->
+        <TextView
+            android:id="@+id/tv_sort_hint"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Ketuk kolom statistik untuk sortir (▼/▲)"
+            android:textColor="@color/text_muted"
+            android:textSize="10sp" />
+
+        <TextView
+            android:id="@+id/btn_box_legend"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:contentDescription="@string/boxscore_legend_title"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="?"
+            android:textColor="@color/accent_favorite_green"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
     <LinearLayout
+        android:id="@+id/box_header_row"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@color/bg_card_elevated"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="6dp"
         android:paddingTop="4dp"
-        android:paddingEnd="6dp"
         android:paddingBottom="4dp">
 
         <TextView
-            android:layout_width="0dp"
+            android:id="@+id/th_player"
+            android:layout_width="148dp"
             android:layout_height="wrap_content"
-            android:layout_weight="3.3"
+            android:background="@color/bg_card_elevated"
+            android:paddingStart="6dp"
             android:paddingTop="6dp"
+            android:paddingEnd="4dp"
             android:paddingBottom="6dp"
             android:text="PEMAIN"
             android:textColor="@color/text_secondary"
             android:textSize="10sp"
             android:textStyle="bold" />
 
-        <TextView
-            android:id="@+id/th_min"
+        <HorizontalScrollView
+            android:id="@+id/hsv_box_header"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="0.82"
-            android:background="?attr/selectableItemBackground"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:maxLines="1"
-            android:paddingTop="6dp"
-            android:paddingBottom="6dp"
-            android:text="MIN▼"
-            android:textColor="@color/accent_favorite_green"
-            android:textSize="9.5sp"
-            android:textStyle="bold" />
+            android:layout_weight="1"
+            android:fillViewport="false"
+            android:overScrollMode="never"
+            android:scrollbars="none">
 
-        <TextView
-            android:id="@+id/th_pts"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="0.85"
-            android:background="?attr/selectableItemBackground"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:maxLines="1"
-            android:paddingTop="6dp"
-            android:paddingBottom="6dp"
-            android:text="PTS"
-            android:textColor="@color/text_secondary"
-            android:textSize="9.5sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/th_reb"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="0.78"
-            android:background="?attr/selectableItemBackground"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:maxLines="1"
-            android:paddingTop="6dp"
-            android:paddingBottom="6dp"
-            android:text="REB"
-            android:textColor="@color/text_secondary"
-            android:textSize="9.5sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/th_ast"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="0.78"
-            android:background="?attr/selectableItemBackground"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:maxLines="1"
-            android:paddingTop="6dp"
-            android:paddingBottom="6dp"
-            android:text="AST"
-            android:textColor="@color/text_secondary"
-            android:textSize="9.5sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/th_stl"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="0.70"
-            android:background="?attr/selectableItemBackground"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:maxLines="1"
-            android:paddingTop="6dp"
-            android:paddingBottom="6dp"
-            android:text="STL"
-            android:textColor="@color/text_secondary"
-            android:textSize="9.5sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/th_blk"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="0.70"
-            android:background="?attr/selectableItemBackground"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:maxLines="1"
-            android:paddingTop="6dp"
-            android:paddingBottom="6dp"
-            android:text="BLK"
-            android:textColor="@color/text_secondary"
-            android:textSize="9.5sp"
-            android:textStyle="bold" />
+            <LinearLayout
+                android:id="@+id/box_header_stats"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingEnd="6dp" />
+        </HorizontalScrollView>
     </LinearLayout>
 
     <androidx.recyclerview.widget.RecyclerView

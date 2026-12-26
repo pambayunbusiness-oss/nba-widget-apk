@@ -5,18 +5,16 @@
     android:background="@color/bg_card"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingStart="6dp"
     android:paddingTop="7dp"
-    android:paddingEnd="6dp"
     android:paddingBottom="7dp">
 
-    <!-- Player cell: circular miniface + mini team badge bottom-left + 2-line text -->
     <LinearLayout
-        android:layout_width="0dp"
+        android:id="@+id/box_player_cell"
+        android:layout_width="148dp"
         android:layout_height="wrap_content"
-        android:layout_weight="3.3"
         android:gravity="center_vertical"
         android:orientation="horizontal"
+        android:paddingStart="6dp"
         android:paddingEnd="4dp">
 
         <FrameLayout
@@ -74,70 +72,21 @@
         </LinearLayout>
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/tv_p_min"
+    <HorizontalScrollView
+        android:id="@+id/hsv_box_stats"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_weight="0.82"
-        android:gravity="center"
-        android:maxLines="1"
-        android:text="0"
-        android:textColor="@color/text_secondary"
-        android:textSize="10.5sp" />
+        android:layout_weight="1"
+        android:fillViewport="false"
+        android:overScrollMode="never"
+        android:scrollbars="none">
 
-    <TextView
-        android:id="@+id/tv_p_pts"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="0.85"
-        android:gravity="center"
-        android:maxLines="1"
-        android:text="0"
-        android:textColor="@color/accent_favorite_green"
-        android:textSize="11sp"
-        android:textStyle="bold" />
-
-    <TextView
-        android:id="@+id/tv_p_reb"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="0.78"
-        android:gravity="center"
-        android:maxLines="1"
-        android:text="0"
-        android:textColor="@color/text_primary"
-        android:textSize="11sp" />
-
-    <TextView
-        android:id="@+id/tv_p_ast"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="0.78"
-        android:gravity="center"
-        android:maxLines="1"
-        android:text="0"
-        android:textColor="@color/text_primary"
-        android:textSize="11sp" />
-
-    <TextView
-        android:id="@+id/tv_p_stl"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="0.70"
-        android:gravity="center"
-        android:maxLines="1"
-        android:text="0"
-        android:textColor="@color/text_secondary"
-        android:textSize="11sp" />
-
-    <TextView
-        android:id="@+id/tv_p_blk"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="0.70"
-        android:gravity="center"
-        android:maxLines="1"
-        android:text="0"
-        android:textColor="@color/text_secondary"
-        android:textSize="11sp" />
+        <LinearLayout
+            android:id="@+id/box_stats_row"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingEnd="6dp" />
+    </HorizontalScrollView>
 </LinearLayout>

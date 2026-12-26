@@ -641,6 +641,11 @@ def parse_box_score(boxscore: dict[str, Any], away_code: str, home_code: str) ->
                     "fg": "-",
                     "threePt": "-",
                     "ft": "-",
+                    "pf": "-",
+                    "tov": "-",
+                    "oreb": "-",
+                    "dreb": "-",
+                    "plusMinus": "-",
                 })
                 continue
 
@@ -661,6 +666,11 @@ def parse_box_score(boxscore: dict[str, Any], away_code: str, home_code: str) ->
                 "fg": val(stats_list, "FG", "0-0"),
                 "threePt": val(stats_list, "3PT", "0-0"),
                 "ft": val(stats_list, "FT", "0-0"),
+                "pf": val(stats_list, "PF", "-"),
+                "tov": val(stats_list, "TO", val(stats_list, "TOV", "-")),
+                "oreb": val(stats_list, "OREB", "-"),
+                "dreb": val(stats_list, "DREB", "-"),
+                "plusMinus": val(stats_list, "+/-", "-"),
             })
         result[side] = players_out
     return result
