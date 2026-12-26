@@ -42,7 +42,7 @@ class MatchDetailActivity : AppCompatActivity() {
             return
         }
         ownsLaunchGuard = true
-        overridePendingTransition(0, 0)
+        MatchDetailExitHelper.applyOpenTransition(this)
 
         binding = ActivityMatchDetailBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -112,21 +112,24 @@ class MatchDetailActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
-        cancelMatchJobs()
-        if (::binding.isInitialized) {
-            binding.progressDetail.visibility = View.GONE
-            binding.btnDetailRefresh.isEnabled = true
-        }
         super.onStop()
+        if (isFinishing) deferMatchCleanup() else cancelMatchJobs()
     }
 
     override fun onDestroy() {
-        cancelMatchJobs()
         if (ownsLaunchGuard) {
             MatchDetailLaunchGuard.release(launchKey)
             ownsLaunchGuard = false
         }
+        cancelMatchJobs()
         super.onDestroy()
+    }
+
+    private fun deferMatchCleanup() {
+        val root = if (::binding.isInitialized) binding.detailRoot else null
+        root?.post {
+            cancelMatchJobs()
+        } ?: cancelMatchJobs()
     }
 
     private fun cancelMatchJobs() {
@@ -219,8 +222,12 @@ class MatchDetailActivity : AppCompatActivity() {
     }
 
     override fun finish() {
+        MatchDetailExitHelper.prepareExit(
+            this,
+            if (::binding.isInitialized) binding.detailRoot else null
+        )
         super.finish()
-        overridePendingTransition(0, 0)
+        MatchDetailExitHelper.applyCloseTransition(this)
     }
 
     private fun applyDetail(detail: GameDetail) {

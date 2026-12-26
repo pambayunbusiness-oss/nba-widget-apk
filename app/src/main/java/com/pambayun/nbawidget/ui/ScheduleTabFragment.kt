@@ -48,6 +48,8 @@ class ScheduleTabFragment : Fragment(), MainDataListener {
         }
         binding.rvSchedule.layoutManager = LinearLayoutManager(ctx)
         binding.rvSchedule.adapter = adapter
+        binding.rvSchedule.setHasFixedSize(true)
+        binding.rvSchedule.itemAnimator = null
 
         syncFavoritesUi()
         syncRowCountChip(NbaPreferences.getWidgetRowCount(ctx))

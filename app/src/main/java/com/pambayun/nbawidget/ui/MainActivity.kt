@@ -23,8 +23,10 @@ import com.pambayun.nbawidget.data.SeasonResultsFeed
 import com.pambayun.nbawidget.databinding.ActivityMainBinding
 import com.pambayun.nbawidget.widget.FootballWidgetRenderer
 import com.pambayun.nbawidget.widget.WidgetRenderer
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 interface MainDataListener {
     fun onScheduleUpdated(feed: ScheduleFeed)
@@ -166,13 +168,17 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        val cached = NbaRepository.loadCachedSchedule(this)
-        val current = scheduleFeed
-        if (cached != null && nbaScheduleSnapshotChanged(current, cached)) {
-            scheduleFeed = cached
-            notifyListeners { it.onScheduleUpdated(cached) }
+        lifecycleScope.launch {
+            val cached = withContext(Dispatchers.Default) {
+                NbaRepository.loadCachedSchedule(this@MainActivity)
+            }
+            val current = scheduleFeed
+            if (cached != null && nbaScheduleSnapshotChanged(current, cached)) {
+                scheduleFeed = cached
+                notifyListeners { it.onScheduleUpdated(cached) }
+            }
+            updateHeaderStatusForActiveSport()
         }
-        updateHeaderStatusForActiveSport()
     }
 
     fun refreshHeaderStatus() {

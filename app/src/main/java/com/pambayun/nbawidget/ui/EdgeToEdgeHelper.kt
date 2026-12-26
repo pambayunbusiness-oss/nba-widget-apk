@@ -20,8 +20,9 @@ object EdgeToEdgeHelper {
      * gradient background extends cleanly behind the status bar/notch while text stays safe.
      */
     fun applySafeArea(activity: Activity, rootView: View, headerView: View? = null) {
-        if (rootView.getTag(R.id.tag_safe_area_applied) == true) return
-        rootView.setTag(R.id.tag_safe_area_applied, true)
+        if (rootView.getTag(R.id.tag_safe_area_applied) is SafeAreaState) return
+        val state = SafeAreaState()
+        rootView.setTag(R.id.tag_safe_area_applied, state)
         WindowCompat.setDecorFitsSystemWindows(activity.window, false)
         activity.window.statusBarColor = Color.TRANSPARENT
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -45,10 +46,18 @@ object EdgeToEdgeHelper {
         val statusFallbackPx = resolveStatusBarHeightPx(activity)
 
         ViewCompat.setOnApplyWindowInsetsListener(rootView) { view, windowInsets ->
+            if (activity.isFinishing || activity.isDestroyed || state.released) {
+                return@setOnApplyWindowInsetsListener windowInsets
+            }
             val sysInsets = windowInsets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
             val safeTop = maxOf(sysInsets.top, statusFallbackPx)
+            val applied = AppliedInsets(safeTop, sysInsets.left, sysInsets.right, sysInsets.bottom)
+            if (state.lastApplied == applied) {
+                return@setOnApplyWindowInsetsListener windowInsets
+            }
+            state.lastApplied = applied
 
             if (headerView != null) {
                 headerView.updatePadding(
@@ -75,8 +84,26 @@ object EdgeToEdgeHelper {
         ViewCompat.requestApplyInsets(rootView)
     }
 
+    fun releaseSafeArea(rootView: View) {
+        val state = rootView.getTag(R.id.tag_safe_area_applied) as? SafeAreaState ?: return
+        state.released = true
+        ViewCompat.setOnApplyWindowInsetsListener(rootView, null)
+    }
+
     private fun resolveStatusBarHeightPx(activity: Activity): Int {
         val resId = activity.resources.getIdentifier("status_bar_height", "dimen", "android")
         return if (resId > 0) activity.resources.getDimensionPixelSize(resId) else 0
     }
+
+    private class SafeAreaState {
+        var released: Boolean = false
+        var lastApplied: AppliedInsets? = null
+    }
+
+    private data class AppliedInsets(
+        val top: Int,
+        val left: Int,
+        val right: Int,
+        val bottom: Int
+    )
 }

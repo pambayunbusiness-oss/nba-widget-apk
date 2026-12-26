@@ -76,6 +76,8 @@ class FootballSectionFragment : Fragment() {
         }
         binding.rvFootballSchedule.layoutManager = LinearLayoutManager(ctx)
         binding.rvFootballSchedule.adapter = scheduleAdapter
+        binding.rvFootballSchedule.setHasFixedSize(true)
+        binding.rvFootballSchedule.itemAnimator = null
 
         standingsAdapter = FootballStandingsAdapter(viewLifecycleOwner.lifecycleScope) { code ->
             val nowFav = FootballPreferences.toggleFavoriteClub(requireContext(), code)
@@ -581,13 +583,63 @@ class FootballSectionFragment : Fragment() {
         super.onResume()
         val ctx = context ?: return
         val league = activeFootballLeague() ?: return
-        val mergedDisk = FootballRepository.loadCachedSchedule(ctx, league) ?: return
-        val current = scheduleCache[league]
-        if (scheduleSnapshotChanged(current, mergedDisk)) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val mergedDisk = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                FootballRepository.loadCachedSchedule(ctx, league)
+            } ?: return@launch
+            if (_binding == null || activeFootballLeague() != league) return@launch
+            val current = scheduleCache[league]
+            if (!scheduleSnapshotChanged(current, mergedDisk)) return@launch
             scheduleCache[league] = mergedDisk
-            if (_binding != null) renderActiveLeague()
+            if (activeSubTab == SubTab.SCHEDULE) {
+                renderSchedule()
+                renderScheduleMeta(league)
+            } else {
+                renderActiveLeague()
+            }
             (activity as? MainActivity)?.refreshHeaderStatus()
         }
+    }
+
+    private fun renderScheduleMeta(league: FootballLeague) {
+        val sched = scheduleCache[league] ?: return
+        val updated = sched.updatedAt
+        val updatedEpoch = sched.updatedAtEpoch
+        val hasLive = sched.games.any {
+            com.pambayun.nbawidget.data.FeedStatusHelper.normalizeStatus(it.status) ==
+                com.pambayun.nbawidget.data.FeedStatusHelper.STATUS_LIVE
+        }
+        val isStale = com.pambayun.nbawidget.data.FeedStatusHelper.isFeedStale(
+            updatedEpoch,
+            sched.stale,
+            hasLive
+        )
+        val formattedTs = com.pambayun.nbawidget.data.FeedStatusHelper.formatFeedTimestampWib(
+            rawUpdatedAt = updated,
+            updatedAtEpoch = updatedEpoch,
+            compact = false
+        )
+        val liveOverrideFresh = sched.liveOverrideApplied && !sched.fromCache && !isStale
+        val stateSuffix = when {
+            sched.fromCache && isStale -> " • Cache (Stale)"
+            sched.fromCache -> " • Cache"
+            isStale -> " • Stale"
+            liveOverrideFresh -> " • Live ESPN"
+            else -> ""
+        }
+        binding.tvFootballLeagueMeta.text = if (formattedTs.isNotBlank()) {
+            "Musim ${sched.season.ifBlank { "2026-27" }} • Update $formattedTs$stateSuffix"
+        } else {
+            "Musim ${sched.season.ifBlank { "2026-27" }} • Menunggu sinkronisasi$stateSuffix"
+        }
+        (activity as? MainActivity)?.updateHeaderStatusFromFootball(
+            leagueName = league.displayName,
+            updatedAt = updated,
+            updatedAtEpoch = updatedEpoch,
+            fromCache = sched.fromCache,
+            isStale = isStale,
+            isLiveOverride = liveOverrideFresh
+        )
     }
 
     private fun scheduleSnapshotChanged(
