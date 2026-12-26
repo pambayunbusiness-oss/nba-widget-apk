@@ -15,9 +15,10 @@
     <View
         android:id="@+id/view_qual_bar"
         android:layout_width="3dp"
-        android:layout_height="28dp"
+        android:layout_height="match_parent"
         android:layout_marginEnd="6dp"
-        android:background="@android:color/transparent" />
+        android:background="@android:color/transparent"
+        android:minHeight="28dp" />
 
     <TextView
         android:id="@+id/tv_pos"
@@ -38,18 +39,95 @@
         android:scaleType="fitCenter"
         android:src="@drawable/ic_football_team_fallback" />
 
-    <TextView
-        android:id="@+id/tv_club_name"
+    <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="6dp"
         android:layout_weight="1"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:text="Arsenal"
-        android:textColor="@color/text_primary"
-        android:textSize="11.5sp"
-        android:textStyle="bold" />
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/tv_club_name"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="Arsenal"
+            android:textColor="@color/text_primary"
+            android:textSize="11.5sp"
+            android:textStyle="bold" />
+
+        <!-- Compact last-5 form strip (W-D-L). Hidden when form data is unavailable. -->
+        <LinearLayout
+            android:id="@+id/layout_form_strip"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:contentDescription="Form 5 Laga"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/tv_form_1"
+                android:layout_width="13dp"
+                android:layout_height="13dp"
+                android:layout_marginEnd="2dp"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:textColor="@color/text_primary"
+                android:textSize="8sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/tv_form_2"
+                android:layout_width="13dp"
+                android:layout_height="13dp"
+                android:layout_marginEnd="2dp"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:textColor="@color/text_primary"
+                android:textSize="8sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/tv_form_3"
+                android:layout_width="13dp"
+                android:layout_height="13dp"
+                android:layout_marginEnd="2dp"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:textColor="@color/text_primary"
+                android:textSize="8sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/tv_form_4"
+                android:layout_width="13dp"
+                android:layout_height="13dp"
+                android:layout_marginEnd="2dp"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:textColor="@color/text_primary"
+                android:textSize="8sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/tv_form_5"
+                android:layout_width="13dp"
+                android:layout_height="13dp"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:textColor="@color/text_primary"
+                android:textSize="8sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+        </LinearLayout>
+    </LinearLayout>
 
     <TextView
         android:id="@+id/tv_played"
