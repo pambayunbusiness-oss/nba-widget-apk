@@ -15,6 +15,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.viewpager2.adapter.FragmentStateAdapter
 import com.google.android.material.tabs.TabLayoutMediator
 import com.pambayun.nbawidget.R
+import com.pambayun.nbawidget.data.FootballLeague
+import com.pambayun.nbawidget.data.FootballRepository
 import com.pambayun.nbawidget.data.NbaRepository
 import com.pambayun.nbawidget.data.ScheduleFeed
 import com.pambayun.nbawidget.data.SeasonResultsFeed
@@ -162,11 +164,22 @@ class MainActivity : AppCompatActivity() {
         updateHeaderStatusForActiveSport()
     }
 
+    override fun onResume() {
+        super.onResume()
+        val cached = NbaRepository.loadCachedSchedule(this)
+        val current = scheduleFeed
+        if (cached != null && (current == null || cached.updatedAtEpoch > current.updatedAtEpoch || (cached.liveOverrideApplied && cached.liveOverrideEpoch > current.liveOverrideEpoch))) {
+            scheduleFeed = cached
+            notifyListeners { it.onScheduleUpdated(cached) }
+        }
+        updateHeaderStatusForActiveSport()
+    }
+
     fun refreshAll(forceRefresh: Boolean = true, onDone: (() -> Unit)? = null) {
         binding.progressMain.visibility = View.VISIBLE
         binding.btnSync.isEnabled = false
         if (forceRefresh) {
-            binding.tvLastUpdated.text = "Menyegarkan feed live..."
+            binding.tvLastUpdated.text = "Menyegarkan feed & skor live ESPN..."
             WidgetRenderer.updateAllWidgets(this, scheduleFeed, isSyncing = true, forceRefresh = true)
             FootballWidgetRenderer.updateAllFootballWidgets(this, isSyncing = true, forceRefresh = true)
         }
@@ -181,6 +194,28 @@ class MainActivity : AppCompatActivity() {
                     )
                 } else null
 
+                val fallbackFootballJob = if (forceRefresh && footballJob == null) {
+                    async {
+                        FootballLeague.values().forEach { league ->
+                            runCatching {
+                                val fbFeed = FootballRepository.fetchSchedule(
+                                    this@MainActivity,
+                                    league,
+                                    forceRefresh = true
+                                )
+                                FootballWidgetRenderer.updateLeagueWidgets(
+                                    this@MainActivity,
+                                    league,
+                                    feed = fbFeed,
+                                    isSyncing = false,
+                                    forceRefresh = true
+                                )
+                                FootballWidgetRenderer.dispatchLeagueWidgetUpdate(this@MainActivity, league)
+                            }
+                        }
+                    }
+                } else null
+
                 val sched = schedDeferred.await()
                 val hist = histDeferred.await()
 
@@ -190,9 +225,9 @@ class MainActivity : AppCompatActivity() {
                         this@MainActivity,
                         sched,
                         isSyncing = false,
-                        forceRefresh = forceRefresh
+                        forceRefresh = forceRefresh || sched.liveOverrideApplied
                     )
-                    if (forceRefresh) {
+                    if (forceRefresh || sched.liveOverrideApplied) {
                         WidgetRenderer.dispatchAppWidgetUpdate(this@MainActivity)
                     }
                     notifyListeners { it.onScheduleUpdated(sched) }
@@ -206,7 +241,8 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 footballJob?.join()
-                if (forceRefresh && footballJob == null) {
+                fallbackFootballJob?.await()
+                if (forceRefresh && footballJob == null && fallbackFootballJob == null) {
                     FootballWidgetRenderer.updateAllFootballWidgets(
                         this@MainActivity,
                         isSyncing = false,
@@ -243,7 +279,8 @@ class MainActivity : AppCompatActivity() {
         updatedAt: String,
         updatedAtEpoch: Long,
         fromCache: Boolean,
-        isStale: Boolean
+        isStale: Boolean,
+        isLiveOverride: Boolean = false
     ) {
         if (activeSport != SportSection.FOOTBALL) return
         binding.tvLastUpdated.text = com.pambayun.nbawidget.data.FeedStatusHelper.buildAppHeaderStatus(
@@ -251,7 +288,8 @@ class MainActivity : AppCompatActivity() {
             rawUpdatedAt = updatedAt,
             updatedAtEpoch = updatedAtEpoch,
             fromCache = fromCache,
-            isStale = isStale
+            isStale = isStale,
+            isLiveOverride = isLiveOverride
         )
     }
 
@@ -279,7 +317,8 @@ class MainActivity : AppCompatActivity() {
                 rawUpdatedAt = sched.updatedAt,
                 updatedAtEpoch = sched.updatedAtEpoch,
                 fromCache = sched.fromCache,
-                isStale = stale
+                isStale = stale,
+                isLiveOverride = sched.liveOverrideApplied && !sched.fromCache && !stale
             )
         } else {
             val hist = seasonResultsFeed

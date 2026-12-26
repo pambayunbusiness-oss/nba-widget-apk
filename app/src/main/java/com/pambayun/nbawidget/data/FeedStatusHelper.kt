@@ -46,25 +46,217 @@ object FeedStatusHelper {
 
     /**
      * Normalizes heterogeneous ESPN/feed status strings into LIVE, FINAL, or PRE.
+     * Case-insensitive and safe for halftime, end-of-period, overtime, stoppage time, and delays.
      */
     fun normalizeStatus(raw: String?): String {
-        val cleaned = raw.orEmpty().trim().uppercase(Locale.US)
-        return when {
-            cleaned.isEmpty() -> STATUS_PRE
-            cleaned in setOf(
-                "LIVE", "IN", "IN_PROGRESS", "IN-PROGRESS", "INPROGRESS",
-                "HALFTIME", "HT", "OT", "END OF PERIOD", "DELAYED"
-            ) -> STATUS_LIVE
-            cleaned.startsWith("LIVE") || cleaned.contains("HALF") ||
-                cleaned.contains("Q1") || cleaned.contains("Q2") ||
-                cleaned.contains("Q3") || cleaned.contains("Q4") -> STATUS_LIVE
-            cleaned in setOf(
-                "FINAL", "POST", "FT", "AET", "PEN", "FULL TIME", "FULL_TIME",
-                "FULL-TIME", "FINISHED", "COMPLETED", "RESULT"
-            ) -> STATUS_FINAL
-            cleaned.startsWith("FINAL") || cleaned.startsWith("FT") -> STATUS_FINAL
-            else -> STATUS_PRE
+        val cleaned = raw.orEmpty()
+            .trim()
+            .uppercase(Locale.US)
+            .replace('-', '_')
+            .replace(Regex("""\s+"""), "_")
+            .removePrefix("STATUS_")
+        if (cleaned.isEmpty()) return STATUS_PRE
+
+        // Postponed / canceled / abandoned must not show as LIVE
+        if (cleaned in setOf(
+                "POSTPONED", "CANCELED", "CANCELLED", "ABANDONED",
+                "SCHEDULED", "PRE", "TBD", "NOT_STARTED"
+            )
+        ) {
+            return STATUS_PRE
         }
+
+        // Check FINAL states BEFORE LIVE so FINAL_OT / FT_AET / FINAL_PEN never match OT/ET
+        if (cleaned in setOf(
+                "FINAL", "POST", "FT", "AET", "PEN", "PENS", "FT_PENS", "FT_PEN",
+                "FULL_TIME", "FULLTIME", "FINAL_OT", "FINAL_AET", "FINAL_PEN", "FINAL_SO",
+                "FT_OT", "FT_AET", "FINAL/OT", "FINAL/2OT", "FINAL/3OT", "FULL_PEN",
+                "FINISHED", "COMPLETED", "RESULT", "ENDED"
+            ) ||
+            cleaned.startsWith("FINAL") ||
+            cleaned.startsWith("FULL_TIME") ||
+            cleaned.startsWith("FT_") ||
+            cleaned.startsWith("FT/") ||
+            cleaned.startsWith("FT(")
+        ) {
+            return STATUS_FINAL
+        }
+
+        // Live, in-progress, breaks, halftime, overtime, extra time, shootout, and delays
+        if (cleaned in setOf(
+                "LIVE", "IN", "IN_PROGRESS", "INPROGRESS", "PLAY_IN_PROGRESS",
+                "FIRST_HALF", "SECOND_HALF", "HALFTIME", "HALF_TIME", "HT", "HALF",
+                "OVERTIME", "OT", "2OT", "3OT", "4OT", "EXTRA_TIME", "ET",
+                "END_PERIOD", "END_OF_PERIOD", "END_OF_REGULATION", "END_OF_HALF",
+                "END_OF_1ST", "END_OF_2ND", "END_OF_3RD", "END_OF_4TH",
+                "END_Q1", "END_Q2", "END_Q3", "END_Q4",
+                "SHOOTOUT", "PENALTY_SHOOTOUT", "PENALTIES",
+                "DELAYED", "RAIN_DELAY", "WEATHER_DELAY", "INTERRUPTED", "SUSPENDED",
+                "Q1", "Q2", "Q3", "Q4", "1H", "2H", "1ST", "2ND", "3RD", "4TH"
+            ) ||
+            cleaned.startsWith("LIVE") ||
+            cleaned.contains("IN_PROGRESS") ||
+            cleaned.contains("INPROGRESS") ||
+            cleaned.contains("HALFTIME") ||
+            cleaned.contains("HALF_TIME") ||
+            cleaned.contains("FIRST_HALF") ||
+            cleaned.contains("SECOND_HALF") ||
+            cleaned.contains("OVERTIME") ||
+            cleaned.contains("EXTRA_TIME") ||
+            cleaned.contains("END_OF_") ||
+            cleaned.contains("END_PERIOD") ||
+            cleaned.contains("SHOOTOUT") ||
+            cleaned.contains("HALF") ||
+            Regex("""\bQ[1-4]\b""").containsMatchIn(cleaned) ||
+            Regex("""^\d+OT$""").matches(cleaned) ||
+            Regex("""^\d+'(\+\d+')?$""").matches(cleaned)
+        ) {
+            return STATUS_LIVE
+        }
+
+        return STATUS_PRE
+    }
+
+    /**
+     * Normalizes structured ESPN status fields (state + name + detail + shortDetail).
+     * Guarantees state="in" (including halftime, end-of-period, OT, delays) stays LIVE.
+     */
+    fun normalizeEspnStatus(
+        state: String?,
+        name: String? = null,
+        detail: String? = null,
+        shortDetail: String? = null
+    ): String {
+        val st = state.orEmpty().trim().lowercase(Locale.US)
+        val nm = name.orEmpty().trim().uppercase(Locale.US)
+        val det = detail.orEmpty().trim().uppercase(Locale.US)
+        val sdet = shortDetail.orEmpty().trim().uppercase(Locale.US)
+
+        if (nm.contains("POSTPONED") || nm.contains("CANCEL") || nm.contains("ABANDONED") ||
+            sdet == "PPD" || sdet == "CANC" || det.contains("POSTPONED") || det.contains("CANCEL")
+        ) {
+            return STATUS_PRE
+        }
+
+        if (st == "post") {
+            return STATUS_FINAL
+        }
+        if (st == "in" || st == "live") {
+            val fromName = normalizeStatus(nm)
+            return if (fromName == STATUS_FINAL) STATUS_FINAL else STATUS_LIVE
+        }
+        if (st == "pre") {
+            // Still check name/shortDetail in case a feed mislabels an active match as "pre"
+            val fromName = normalizeStatus(nm)
+            if (fromName == STATUS_LIVE || fromName == STATUS_FINAL) return fromName
+            return STATUS_PRE
+        }
+
+        // Fallback when ESPN state is missing
+        listOf(nm, sdet, det).forEach { candidate ->
+            val normalized = normalizeStatus(candidate)
+            if (normalized != STATUS_PRE) return normalized
+        }
+        return STATUS_PRE
+    }
+
+    /**
+     * Formats a clean display clock/status text from ESPN live scoreboard/summary fields.
+     */
+    fun formatEspnDisplayStatus(
+        isBasketball: Boolean,
+        normalizedStatus: String,
+        statusName: String?,
+        shortDetail: String?,
+        detail: String?,
+        period: Int,
+        clock: String?
+    ): String {
+        val nm = statusName.orEmpty().trim().uppercase(Locale.US)
+        val sd = shortDetail.orEmpty().trim()
+        val dt = detail.orEmpty().trim()
+        val clk = clock.orEmpty().trim()
+
+        if (normalizedStatus == STATUS_FINAL) {
+            return if (isBasketball) {
+                when {
+                    sd.isNotBlank() && sd.contains("OT", ignoreCase = true) -> sd
+                    dt.isNotBlank() && dt.contains("OT", ignoreCase = true) -> dt
+                    else -> "Final"
+                }
+            } else {
+                when {
+                    nm.contains("PEN") || sd.contains("PEN", ignoreCase = true) -> "FT (Pen)"
+                    nm.contains("AET") || sd.contains("AET", ignoreCase = true) -> "FT (AET)"
+                    sd.isNotBlank() -> sd
+                    else -> "FT"
+                }
+            }
+        }
+
+        if (normalizedStatus == STATUS_PRE) {
+            return when {
+                nm.contains("POSTPONED") || sd.equals("PPD", ignoreCase = true) -> "Ditunda"
+                nm.contains("CANCEL") || sd.equals("CANC", ignoreCase = true) -> "Dibatalkan"
+                sd.isNotBlank() -> sd
+                else -> ""
+            }
+        }
+
+        // STATUS_LIVE
+        val isHalftime = nm.contains("HALFTIME") ||
+            sd.equals("HT", ignoreCase = true) ||
+            sd.equals("Halftime", ignoreCase = true) ||
+            dt.equals("Halftime", ignoreCase = true)
+        if (isHalftime) return "HT"
+
+        val isEndPeriod = nm.contains("END_PERIOD") || nm.contains("END_OF_PERIOD") ||
+            sd.startsWith("End", ignoreCase = true) || dt.startsWith("End", ignoreCase = true)
+        if (isEndPeriod) {
+            return when {
+                sd.isNotBlank() -> sd
+                dt.isNotBlank() -> dt
+                period > 0 && isBasketball -> if (period <= 4) "End Q$period" else "End ${if (period == 5) "OT" else "${period - 4}OT"}"
+                else -> "Jeda"
+            }
+        }
+
+        if (nm.contains("DELAY") || nm.contains("SUSPEND") || nm.contains("INTERRUPT")) {
+            return sd.ifBlank { "Delayed" }
+        }
+
+        if (isBasketball) {
+            val periodLabel = when {
+                period in 1..4 -> "Q$period"
+                period == 5 -> "OT"
+                period > 5 -> "${period - 4}OT"
+                else -> ""
+            }
+            return when {
+                periodLabel.isNotBlank() && clk.isNotBlank() && clk != "0:00" && clk != "0.0" -> "$periodLabel $clk"
+                sd.isNotBlank() -> sd
+                periodLabel.isNotBlank() && clk.isNotBlank() -> "$periodLabel $clk"
+                periodLabel.isNotBlank() -> periodLabel
+                clk.isNotBlank() -> clk
+                else -> "LIVE"
+            }
+        } else {
+            return when {
+                clk.isNotBlank() && clk != "0'" && clk != "0" -> if (clk.contains("'")) clk else "${clk}'"
+                sd.isNotBlank() -> sd
+                dt.isNotBlank() -> dt
+                nm.contains("EXTRA_TIME") -> "ET"
+                nm.contains("SHOOTOUT") || nm.contains("PEN") -> "PEN"
+                else -> "LIVE"
+            }
+        }
+    }
+
+    fun formatIsoUtc(epochSeconds: Long): String {
+        val sdf = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+        return sdf.format(Date(epochSeconds * 1000L))
     }
 
     /**
@@ -241,41 +433,47 @@ object FeedStatusHelper {
     }
 
     /**
-     * Compact status header label for widgets, clearly distinguishing fresh feed vs cache vs stale.
+     * Compact status header label for widgets, clearly distinguishing fresh feed, live ESPN override,
+     * cache, and stale states.
      */
     fun buildWidgetHeaderLabel(
         rawUpdatedAt: String,
         updatedAtEpoch: Long,
         fromCache: Boolean,
         isStale: Boolean,
-        isSyncing: Boolean = false
+        isSyncing: Boolean = false,
+        isLiveOverride: Boolean = false
     ): String {
         if (isSyncing) return "Memuat..."
         val ts = formatFeedTimestampWib(rawUpdatedAt, updatedAtEpoch, compact = true)
         return when {
             ts.isBlank() && fromCache -> "Cache"
             ts.isBlank() -> "Belum sync"
+            fromCache && isStale -> "Cache $ts"
             fromCache -> "Cache $ts"
             isStale -> "Stale $ts"
+            isLiveOverride -> "Live $ts"
             else -> "Upd $ts"
         }
     }
 
     /**
-     * App header label showing actual feed timestamp plus cache/stale tags.
+     * App header label showing actual feed timestamp plus live override / cache / stale tags.
      */
     fun buildAppHeaderStatus(
         prefix: String,
         rawUpdatedAt: String,
         updatedAtEpoch: Long,
         fromCache: Boolean,
-        isStale: Boolean
+        isStale: Boolean,
+        isLiveOverride: Boolean = false
     ): String {
         val ts = formatFeedTimestampWib(rawUpdatedAt, updatedAtEpoch, compact = false)
         val tag = when {
             fromCache && isStale -> " • Cache (Stale)"
             fromCache -> " • Cache"
             isStale -> " • Stale"
+            isLiveOverride -> " • Live ESPN"
             else -> ""
         }
         return if (ts.isNotBlank()) {

@@ -82,7 +82,9 @@ data class FootballGame(
     val feedUpdatedAt: String = "",
     val feedUpdatedAtEpoch: Long = 0L,
     val feedStale: Boolean = false,
-    val fromCache: Boolean = false
+    val fromCache: Boolean = false,
+    val isLiveOverride: Boolean = false,
+    val liveOverrideEpoch: Long = 0L
 )
 
 data class FootballScheduleFeed(
@@ -101,7 +103,9 @@ data class FootballScheduleFeed(
     val fromCache: Boolean = false,
     val stale: Boolean = false,
     val updatedAtEpoch: Long = 0L,
-    val fetchedAtEpochMs: Long = 0L
+    val fetchedAtEpochMs: Long = 0L,
+    val liveOverrideApplied: Boolean = false,
+    val liveOverrideEpoch: Long = 0L
 )
 
 data class FootballStandingEntry(
@@ -326,7 +330,9 @@ data class FootballGameDetail(
     val fromCache: Boolean = false,
     val stale: Boolean = false,
     val updatedAtEpoch: Long = 0L,
-    val fetchedAtEpochMs: Long = 0L
+    val fetchedAtEpochMs: Long = 0L,
+    val isLiveOverride: Boolean = false,
+    val liveOverrideEpoch: Long = 0L
 ) {
     fun isKnockoutMatch(): Boolean {
         val k = knockoutStage.lowercase()

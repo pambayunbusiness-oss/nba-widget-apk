@@ -56,8 +56,19 @@ class FootballMatchDetailActivity : AppCompatActivity() {
         }.attach()
 
         if (eventId.isNotEmpty()) {
-            FootballRepository.loadCachedGameDetail(this, eventId)?.let { applyDetail(it) }
+            FootballRepository.loadCachedGameDetail(this, eventId, leagueKeyHint = leagueKey)?.let { applyDetail(it) }
             fetchLatestDetail(forceRefresh = false)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (eventId.isNotEmpty()) {
+            val cached = FootballRepository.loadCachedGameDetail(this, eventId, leagueKeyHint = leagueKey)
+            val current = latestDetail
+            if (cached != null && (current == null || cached.updatedAtEpoch > current.updatedAtEpoch || (cached.isLiveOverride && cached.liveOverrideEpoch > current.liveOverrideEpoch))) {
+                applyDetail(cached)
+            }
         }
     }
 
@@ -147,10 +158,16 @@ class FootballMatchDetailActivity : AppCompatActivity() {
                 val detail = FootballRepository.fetchGameDetail(
                     this@FootballMatchDetailActivity,
                     eventId,
-                    forceRefresh = forceRefresh
+                    forceRefresh = forceRefresh,
+                    leagueKeyHint = leagueKey
                 )
                 if (detail != null) {
                     applyDetail(detail)
+                    if (forceRefresh && detail.isLiveOverride) {
+                        val league = FootballLeague.fromKey(detail.leagueKey)
+                        FootballWidgetRenderer.updateLeagueWidgets(this@FootballMatchDetailActivity, league, forceRefresh = true)
+                        FootballWidgetRenderer.dispatchLeagueWidgetUpdate(this@FootballMatchDetailActivity, league)
+                    }
                 }
             } finally {
                 binding.progressDetail.visibility = View.GONE
@@ -215,6 +232,14 @@ class FootballMatchDetailActivity : AppCompatActivity() {
                     "Cache offline • Update $feedTs"
                 } else {
                     getString(R.string.offline_cache_notice)
+                }
+            }
+            detail.isLiveOverride -> {
+                binding.tvDetailCacheNotice.visibility = View.VISIBLE
+                binding.tvDetailCacheNotice.text = if (feedTs.isNotBlank()) {
+                    "Skor live diperbarui langsung dari ESPN ($feedTs)"
+                } else {
+                    "Skor live diperbarui langsung dari ESPN"
                 }
             }
             else -> binding.tvDetailCacheNotice.visibility = View.GONE

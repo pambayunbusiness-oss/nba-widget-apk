@@ -80,12 +80,18 @@ object NbaRepository {
         }
     }
 
-    fun loadCachedSchedule(context: Context): ScheduleFeed? {
+    private fun loadCachedRepoSchedule(context: Context): ScheduleFeed? {
         val file = scheduleFile(context)
         if (!file.exists()) return null
         return runCatching {
             NbaJsonParser.parseSchedule(file.readText(Charsets.UTF_8), fromCache = true)
         }.getOrNull()
+    }
+
+    fun loadCachedSchedule(context: Context): ScheduleFeed? {
+        val repoFeed = loadCachedRepoSchedule(context) ?: return null
+        val overrideSnap = LiveOverrideStore.loadSnapshot(context, LiveOverrideStore.SCOPE_NBA)
+        return LiveOverrideStore.mergeNbaSchedule(repoFeed, overrideSnap)
     }
 
     fun loadCachedSeasonResults(context: Context): SeasonResultsFeed? {
@@ -96,12 +102,18 @@ object NbaRepository {
         }.getOrNull()
     }
 
-    fun loadCachedGameDetail(context: Context, eventId: String): GameDetail? {
+    private fun loadCachedRepoGameDetail(context: Context, eventId: String): GameDetail? {
         val file = gameDetailFile(context, eventId)
         if (!file.exists()) return null
         return runCatching {
             NbaJsonParser.parseGameDetail(file.readText(Charsets.UTF_8), fromCache = true)
         }.getOrNull()
+    }
+
+    fun loadCachedGameDetail(context: Context, eventId: String): GameDetail? {
+        val repoDetail = loadCachedRepoGameDetail(context, eventId) ?: return null
+        val overrideSnap = LiveOverrideStore.loadSnapshot(context, LiveOverrideStore.SCOPE_NBA)
+        return LiveOverrideStore.mergeNbaGameDetail(repoDetail, overrideSnap)
     }
 
     suspend fun fetchSchedule(
@@ -113,19 +125,52 @@ object NbaRepository {
         }
         val url = buildFreshUrl("schedule.json", forceRefresh)
         val body = httpGetText(url, forceNoCache = true)
+        var repoFeed: ScheduleFeed? = null
         if (!body.isNullOrBlank()) {
             val parsed = runCatching { NbaJsonParser.parseSchedule(body, fromCache = false) }.getOrNull()
             if (parsed != null) {
                 writeTextAtomic(scheduleFile(context), body)
+                repoFeed = parsed
                 // Pre-cache missing logos for nearest widget candidate games without failing feed refresh
                 parsed.games.take(15).forEach { game ->
                     runCatching { downloadAndCacheLogo(context, game.away.code, game.away.logo) }
                     runCatching { downloadAndCacheLogo(context, game.home.code, game.home.logo) }
                 }
-                return@withContext parsed
             }
         }
-        loadCachedSchedule(context)
+        val baseFeed = repoFeed ?: loadCachedRepoSchedule(context) ?: return@withContext null
+
+        val shouldFetchLive = EspnLiveFallbackClient.shouldFetchNbaLive(
+            feed = baseFeed,
+            forceRefresh = forceRefresh
+        )
+        if (shouldFetchLive) {
+            val liveResult = EspnLiveFallbackClient.fetchNbaScoreboardOverrides(baseFeed)
+            if (liveResult.success && liveResult.entries.isNotEmpty()) {
+                val savedSnap = LiveOverrideStore.saveSnapshot(
+                    context = context,
+                    scope = LiveOverrideStore.SCOPE_NBA,
+                    newEntries = liveResult.entries,
+                    fetchedAtEpoch = liveResult.fetchedAtEpoch
+                )
+                return@withContext LiveOverrideStore.mergeNbaSchedule(
+                    repoFeed = baseFeed,
+                    snapshot = savedSnap,
+                    nowEpoch = liveResult.fetchedAtEpoch,
+                    overrideFetchFailed = false
+                )
+            } else if (!liveResult.success) {
+                val failedSnap = LiveOverrideStore.markLastFetchFailed(context, LiveOverrideStore.SCOPE_NBA)
+                return@withContext LiveOverrideStore.mergeNbaSchedule(
+                    repoFeed = baseFeed,
+                    snapshot = failedSnap,
+                    overrideFetchFailed = true
+                )
+            }
+        }
+
+        val existingOverride = LiveOverrideStore.loadSnapshot(context, LiveOverrideStore.SCOPE_NBA)
+        LiveOverrideStore.mergeNbaSchedule(baseFeed, existingOverride)
     }
 
     suspend fun fetchSeasonResults(
@@ -157,16 +202,48 @@ object NbaRepository {
         }
         val url = buildFreshUrl("games/$eventId.json", forceRefresh)
         val body = httpGetText(url, forceNoCache = true)
+        var repoDetail: GameDetail? = null
         if (!body.isNullOrBlank()) {
             val parsed = runCatching { NbaJsonParser.parseGameDetail(body, fromCache = false) }.getOrNull()
             if (parsed != null) {
                 writeTextAtomic(gameDetailFile(context, eventId), body)
+                repoDetail = parsed
                 runCatching { downloadAndCacheLogo(context, parsed.away.code, parsed.away.logo) }
                 runCatching { downloadAndCacheLogo(context, parsed.home.code, parsed.home.logo) }
-                return@withContext parsed
             }
         }
-        loadCachedGameDetail(context, eventId)
+        val baseDetail = repoDetail ?: loadCachedRepoGameDetail(context, eventId) ?: return@withContext null
+
+        val nowEpoch = FeedStatusHelper.nowEpochSeconds()
+        val normStatus = FeedStatusHelper.normalizeStatus(baseDetail.status)
+        val inActiveWindow = baseDetail.tipoffEpoch > 0L &&
+            nowEpoch >= baseDetail.tipoffEpoch - 5L * 60L &&
+            nowEpoch <= baseDetail.tipoffEpoch + 18L * 3600L
+        val shouldTryEspn = baseDetail.fromCache ||
+            baseDetail.stale ||
+            normStatus == FeedStatusHelper.STATUS_LIVE ||
+            (normStatus != FeedStatusHelper.STATUS_FINAL && inActiveWindow)
+
+        if (shouldTryEspn && (forceRefresh || baseDetail.stale || baseDetail.fromCache || normStatus == FeedStatusHelper.STATUS_LIVE)) {
+            val summaryEntry = EspnLiveFallbackClient.fetchNbaSummaryOverride(eventId, nowEpoch)
+            if (summaryEntry != null) {
+                val savedSnap = LiveOverrideStore.saveSnapshot(
+                    context = context,
+                    scope = LiveOverrideStore.SCOPE_NBA,
+                    newEntries = listOf(summaryEntry),
+                    fetchedAtEpoch = nowEpoch
+                )
+                return@withContext LiveOverrideStore.mergeNbaGameDetail(
+                    detail = baseDetail,
+                    snapshot = savedSnap,
+                    nowEpoch = nowEpoch,
+                    overrideFetchFailed = false
+                )
+            }
+        }
+
+        val existingOverride = LiveOverrideStore.loadSnapshot(context, LiveOverrideStore.SCOPE_NBA)
+        LiveOverrideStore.mergeNbaGameDetail(baseDetail, existingOverride, nowEpoch = nowEpoch)
     }
 
     fun getCachedLogoBitmap(context: Context, teamCode: String): Bitmap? {

@@ -60,7 +60,8 @@ object WidgetRenderer {
             updatedAtEpoch = resolvedFeed?.updatedAtEpoch ?: 0L,
             fromCache = fromCache,
             isStale = isFeedStale,
-            isSyncing = isSyncing
+            isSyncing = isSyncing,
+            isLiveOverride = resolvedFeed?.liveOverrideApplied == true && !fromCache && !isFeedStale
         )
         val dotColor = when {
             isSyncing -> ContextCompat.getColor(context, R.color.accent_gold)

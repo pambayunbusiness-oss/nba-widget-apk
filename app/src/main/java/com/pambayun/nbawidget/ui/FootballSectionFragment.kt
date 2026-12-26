@@ -145,9 +145,9 @@ class FootballSectionFragment : Fragment() {
                                 league,
                                 feed = sched,
                                 isSyncing = false,
-                                forceRefresh = forceRefresh
+                                forceRefresh = forceRefresh || sched.liveOverrideApplied
                             )
-                            if (forceRefresh) {
+                            if (forceRefresh || sched.liveOverrideApplied) {
                                 FootballWidgetRenderer.dispatchLeagueWidgetUpdate(ctx, league)
                             }
                         } else {
@@ -193,7 +193,8 @@ class FootballSectionFragment : Fragment() {
             rawUpdatedAt = updated,
             updatedAtEpoch = updatedEpoch,
             fromCache = fromCache,
-            isStale = stale
+            isStale = stale,
+            isLiveOverride = sched?.liveOverrideApplied == true && !fromCache && !stale
         )
     }
 
@@ -471,9 +472,9 @@ class FootballSectionFragment : Fragment() {
                         league,
                         feed = sched,
                         isSyncing = false,
-                        forceRefresh = forceRefresh
+                        forceRefresh = forceRefresh || sched.liveOverrideApplied
                     )
-                    if (forceRefresh) {
+                    if (forceRefresh || sched.liveOverrideApplied) {
                         FootballWidgetRenderer.dispatchLeagueWidgetUpdate(ctx, league)
                     }
                 } else {
@@ -530,10 +531,12 @@ class FootballSectionFragment : Fragment() {
             updatedAtEpoch = updatedEpoch,
             compact = false
         )
+        val liveOverrideFresh = sched?.liveOverrideApplied == true && !isOffline && !isStale
         val stateSuffix = when {
             isOffline && isStale -> " • Cache (Stale)"
             isOffline -> " • Cache"
             isStale -> " • Stale"
+            liveOverrideFresh -> " • Live ESPN"
             else -> ""
         }
         binding.tvFootballLeagueMeta.text = if (formattedTs.isNotBlank()) {
@@ -547,7 +550,8 @@ class FootballSectionFragment : Fragment() {
             updatedAt = updated,
             updatedAtEpoch = updatedEpoch,
             fromCache = isOffline,
-            isStale = isStale
+            isStale = isStale,
+            isLiveOverride = liveOverrideFresh
         )
 
         when {
@@ -570,6 +574,21 @@ class FootballSectionFragment : Fragment() {
         renderStandings()
         if (league == FootballLeague.UCL) {
             renderKnockout()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val ctx = context ?: return
+        val league = activeFootballLeague() ?: return
+        val mergedDisk = FootballRepository.loadCachedSchedule(ctx, league) ?: return
+        val current = scheduleCache[league]
+        if (current == null ||
+            mergedDisk.updatedAtEpoch > current.updatedAtEpoch ||
+            (mergedDisk.liveOverrideApplied && mergedDisk.liveOverrideEpoch > current.liveOverrideEpoch)
+        ) {
+            scheduleCache[league] = mergedDisk
+            if (_binding != null) renderActiveLeague()
         }
     }
 

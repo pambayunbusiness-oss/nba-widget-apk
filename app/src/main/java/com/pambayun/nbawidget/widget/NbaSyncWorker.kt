@@ -41,7 +41,7 @@ class NbaSyncWorker(
             runCatching {
                 NbaRepository.fetchSeasonResults(applicationContext, forceRefresh = forceRefresh)
             }
-            if (feed != null && !feed.fromCache) Result.success() else Result.retry()
+            if (feed != null && (!feed.fromCache || (feed.liveOverrideApplied && !feed.stale))) Result.success() else Result.retry()
         } catch (_: Exception) {
             runCatching {
                 WidgetRenderer.updateAllWidgets(

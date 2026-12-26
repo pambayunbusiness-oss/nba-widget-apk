@@ -33,7 +33,9 @@ data class ScheduleGame(
     val feedUpdatedAt: String = "",
     val feedUpdatedAtEpoch: Long = 0L,
     val feedStale: Boolean = false,
-    val fromCache: Boolean = false
+    val fromCache: Boolean = false,
+    val isLiveOverride: Boolean = false,
+    val liveOverrideEpoch: Long = 0L
 )
 
 data class ScheduleFeed(
@@ -48,7 +50,9 @@ data class ScheduleFeed(
     val fromCache: Boolean = false,
     val stale: Boolean = false,
     val updatedAtEpoch: Long = 0L,
-    val fetchedAtEpochMs: Long = 0L
+    val fetchedAtEpochMs: Long = 0L,
+    val liveOverrideApplied: Boolean = false,
+    val liveOverrideEpoch: Long = 0L
 )
 
 data class SeasonGameSummary(
@@ -192,5 +196,7 @@ data class GameDetail(
     val fromCache: Boolean = false,
     val stale: Boolean = false,
     val updatedAtEpoch: Long = 0L,
-    val fetchedAtEpochMs: Long = 0L
+    val fetchedAtEpochMs: Long = 0L,
+    val isLiveOverride: Boolean = false,
+    val liveOverrideEpoch: Long = 0L
 )

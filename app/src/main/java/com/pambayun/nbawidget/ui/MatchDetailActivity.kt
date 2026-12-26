@@ -64,6 +64,17 @@ class MatchDetailActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (eventId.isNotEmpty()) {
+            val cached = NbaRepository.loadCachedGameDetail(this, eventId)
+            val current = latestDetail
+            if (cached != null && (current == null || cached.updatedAtEpoch > current.updatedAtEpoch || (cached.isLiveOverride && cached.liveOverrideEpoch > current.liveOverrideEpoch))) {
+                applyDetail(cached)
+            }
+        }
+    }
+
     private fun bindHeaderFromIntent() {
         val awayCode = intent.getStringExtra(EXTRA_AWAY_CODE).orEmpty()
         val homeCode = intent.getStringExtra(EXTRA_HOME_CODE).orEmpty()
@@ -105,6 +116,15 @@ class MatchDetailActivity : AppCompatActivity() {
                 )
                 if (detail != null) {
                     applyDetail(detail)
+                    if (forceRefresh && detail.isLiveOverride) {
+                        com.pambayun.nbawidget.widget.WidgetRenderer.updateAllWidgets(
+                            this@MatchDetailActivity,
+                            forceRefresh = true
+                        )
+                        com.pambayun.nbawidget.widget.WidgetRenderer.dispatchAppWidgetUpdate(
+                            this@MatchDetailActivity
+                        )
+                    }
                 }
             } finally {
                 binding.progressDetail.visibility = View.GONE
@@ -166,6 +186,14 @@ class MatchDetailActivity : AppCompatActivity() {
                     "Cache offline • Update $feedTs"
                 } else {
                     getString(R.string.offline_cache_notice)
+                }
+            }
+            detail.isLiveOverride -> {
+                binding.tvDetailCacheNotice.visibility = View.VISIBLE
+                binding.tvDetailCacheNotice.text = if (feedTs.isNotBlank()) {
+                    "Skor live diperbarui langsung dari ESPN ($feedTs)"
+                } else {
+                    "Skor live diperbarui langsung dari ESPN"
                 }
             }
             else -> binding.tvDetailCacheNotice.visibility = View.GONE

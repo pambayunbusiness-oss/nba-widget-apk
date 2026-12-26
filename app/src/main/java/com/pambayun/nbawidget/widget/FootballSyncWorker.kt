@@ -41,7 +41,7 @@ class FootballSyncWorker(
                     league,
                     forceRefresh = forceRefresh
                 )
-                if (feed != null && !feed.fromCache) {
+                if (feed != null && (!feed.fromCache || (feed.liveOverrideApplied && !feed.stale))) {
                     anyFreshSuccess = true
                 }
                 FootballWidgetRenderer.updateLeagueWidgets(

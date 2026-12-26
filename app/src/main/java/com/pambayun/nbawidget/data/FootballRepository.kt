@@ -83,12 +83,18 @@ object FootballRepository {
         }
     }
 
-    fun loadCachedSchedule(context: Context, league: FootballLeague): FootballScheduleFeed? {
+    private fun loadCachedRepoSchedule(context: Context, league: FootballLeague): FootballScheduleFeed? {
         val file = scheduleFile(context, league)
         if (!file.exists()) return null
         return runCatching {
             FootballJsonParser.parseSchedule(file.readText(Charsets.UTF_8), fromCache = true)
         }.getOrNull()
+    }
+
+    fun loadCachedSchedule(context: Context, league: FootballLeague): FootballScheduleFeed? {
+        val repoFeed = loadCachedRepoSchedule(context, league) ?: return null
+        val overrideSnap = LiveOverrideStore.loadSnapshot(context, league.key)
+        return LiveOverrideStore.mergeFootballSchedule(repoFeed, overrideSnap)
     }
 
     fun loadCachedStandings(context: Context, league: FootballLeague): FootballStandingsFeed? {
@@ -99,12 +105,23 @@ object FootballRepository {
         }.getOrNull()
     }
 
-    fun loadCachedGameDetail(context: Context, eventId: String): FootballGameDetail? {
+    private fun loadCachedRepoGameDetail(context: Context, eventId: String): FootballGameDetail? {
         val file = gameDetailFile(context, eventId)
         if (!file.exists()) return null
         return runCatching {
             FootballJsonParser.parseGameDetail(file.readText(Charsets.UTF_8), fromCache = true)
         }.getOrNull()
+    }
+
+    fun loadCachedGameDetail(
+        context: Context,
+        eventId: String,
+        leagueKeyHint: String? = null
+    ): FootballGameDetail? {
+        val repoDetail = loadCachedRepoGameDetail(context, eventId) ?: return null
+        val scope = repoDetail.leagueKey.ifBlank { leagueKeyHint.orEmpty().ifBlank { FootballLeague.EPL.key } }
+        val overrideSnap = LiveOverrideStore.loadSnapshot(context, scope)
+        return LiveOverrideStore.mergeFootballGameDetail(repoDetail, overrideSnap)
     }
 
     fun loadCachedUclKnockout(context: Context): UclKnockoutFeed? {
@@ -125,19 +142,52 @@ object FootballRepository {
         }
         val url = buildFreshUrl(league.scheduleFileName, forceRefresh)
         val body = httpGetText(url, forceNoCache = true)
+        var repoFeed: FootballScheduleFeed? = null
         if (!body.isNullOrBlank()) {
             val parsed = runCatching { FootballJsonParser.parseSchedule(body, fromCache = false) }.getOrNull()
             if (parsed != null) {
                 writeTextAtomic(scheduleFile(context, league), body)
+                repoFeed = parsed
                 runCatching { downloadAndCacheLogo(context, "league_${league.key}", parsed.leagueLogoUrl) }
                 parsed.games.take(15).forEach { game ->
                     runCatching { downloadAndCacheLogo(context, "${league.key}_${game.home.code}", game.home.logo) }
                     runCatching { downloadAndCacheLogo(context, "${league.key}_${game.away.code}", game.away.logo) }
                 }
-                return@withContext parsed
             }
         }
-        loadCachedSchedule(context, league)
+        val baseFeed = repoFeed ?: loadCachedRepoSchedule(context, league) ?: return@withContext null
+
+        val shouldFetchLive = EspnLiveFallbackClient.shouldFetchFootballLive(
+            feed = baseFeed,
+            forceRefresh = forceRefresh
+        )
+        if (shouldFetchLive) {
+            val liveResult = EspnLiveFallbackClient.fetchFootballScoreboardOverrides(league, baseFeed)
+            if (liveResult.success && liveResult.entries.isNotEmpty()) {
+                val savedSnap = LiveOverrideStore.saveSnapshot(
+                    context = context,
+                    scope = league.key,
+                    newEntries = liveResult.entries,
+                    fetchedAtEpoch = liveResult.fetchedAtEpoch
+                )
+                return@withContext LiveOverrideStore.mergeFootballSchedule(
+                    repoFeed = baseFeed,
+                    snapshot = savedSnap,
+                    nowEpoch = liveResult.fetchedAtEpoch,
+                    overrideFetchFailed = false
+                )
+            } else if (!liveResult.success) {
+                val failedSnap = LiveOverrideStore.markLastFetchFailed(context, league.key)
+                return@withContext LiveOverrideStore.mergeFootballSchedule(
+                    repoFeed = baseFeed,
+                    snapshot = failedSnap,
+                    overrideFetchFailed = true
+                )
+            }
+        }
+
+        val existingOverride = LiveOverrideStore.loadSnapshot(context, league.key)
+        LiveOverrideStore.mergeFootballSchedule(baseFeed, existingOverride)
     }
 
     suspend fun fetchStandings(
@@ -189,24 +239,58 @@ object FootballRepository {
     suspend fun fetchGameDetail(
         context: Context,
         eventId: String,
-        forceRefresh: Boolean = false
+        forceRefresh: Boolean = false,
+        leagueKeyHint: String? = null
     ): FootballGameDetail? = withContext(Dispatchers.IO) {
         if (forceRefresh) {
             clearHttpResponseCache()
         }
         val url = buildFreshUrl("football_games/$eventId.json", forceRefresh)
         val body = httpGetText(url, forceNoCache = true)
+        var repoDetail: FootballGameDetail? = null
         if (!body.isNullOrBlank()) {
             val parsed = runCatching { FootballJsonParser.parseGameDetail(body, fromCache = false) }.getOrNull()
             if (parsed != null) {
                 writeTextAtomic(gameDetailFile(context, eventId), body)
+                repoDetail = parsed
                 runCatching { downloadAndCacheLogo(context, "league_${parsed.leagueKey}", parsed.leagueLogoUrl) }
                 runCatching { downloadAndCacheLogo(context, "${parsed.leagueKey}_${parsed.home.code}", parsed.home.logo) }
                 runCatching { downloadAndCacheLogo(context, "${parsed.leagueKey}_${parsed.away.code}", parsed.away.logo) }
-                return@withContext parsed
             }
         }
-        loadCachedGameDetail(context, eventId)
+        val baseDetail = repoDetail ?: loadCachedRepoGameDetail(context, eventId) ?: return@withContext null
+        val league = FootballLeague.fromKey(baseDetail.leagueKey.ifBlank { leagueKeyHint.orEmpty() })
+
+        val nowEpoch = FeedStatusHelper.nowEpochSeconds()
+        val normStatus = FeedStatusHelper.normalizeStatus(baseDetail.status)
+        val inActiveWindow = baseDetail.kickoffEpoch > 0L &&
+            nowEpoch >= baseDetail.kickoffEpoch - 5L * 60L &&
+            nowEpoch <= baseDetail.kickoffEpoch + 18L * 3600L
+        val shouldTryEspn = baseDetail.fromCache ||
+            baseDetail.stale ||
+            normStatus == FeedStatusHelper.STATUS_LIVE ||
+            (normStatus != FeedStatusHelper.STATUS_FINAL && inActiveWindow)
+
+        if (shouldTryEspn && (forceRefresh || baseDetail.stale || baseDetail.fromCache || normStatus == FeedStatusHelper.STATUS_LIVE)) {
+            val summaryEntry = EspnLiveFallbackClient.fetchFootballSummaryOverride(league, eventId, nowEpoch)
+            if (summaryEntry != null) {
+                val savedSnap = LiveOverrideStore.saveSnapshot(
+                    context = context,
+                    scope = league.key,
+                    newEntries = listOf(summaryEntry),
+                    fetchedAtEpoch = nowEpoch
+                )
+                return@withContext LiveOverrideStore.mergeFootballGameDetail(
+                    detail = baseDetail,
+                    snapshot = savedSnap,
+                    nowEpoch = nowEpoch,
+                    overrideFetchFailed = false
+                )
+            }
+        }
+
+        val existingOverride = LiveOverrideStore.loadSnapshot(context, league.key)
+        LiveOverrideStore.mergeFootballGameDetail(baseDetail, existingOverride, nowEpoch = nowEpoch)
     }
 
     fun getCachedLogoBitmap(context: Context, cacheKey: String): Bitmap? {
