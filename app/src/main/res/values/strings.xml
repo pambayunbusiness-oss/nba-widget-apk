@@ -30,6 +30,7 @@
     <string name="offline_cache_notice">Menampilkan data cache offline</string>
     <string name="empty_stats">Statistik belum tersedia (laga belum dimulai).</string>
     <string name="empty_boxscore">Box score pemain belum tersedia.</string>
+    <string name="boxscore_parse_failed">Gagal memuat box score. Coba segarkan.</string>
     <string name="empty_plays">Play-by-play belum tersedia.</string>
 
     <!-- Football Widgets & Screens -->

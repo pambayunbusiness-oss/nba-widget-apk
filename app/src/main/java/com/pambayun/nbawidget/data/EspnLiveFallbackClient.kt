@@ -1,7 +1,9 @@
 package com.pambayun.nbawidget.data
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -147,10 +149,17 @@ object EspnLiveFallbackClient {
         eventId: String,
         nowEpoch: Long = FeedStatusHelper.nowEpochSeconds()
     ): LiveOverrideStore.LiveOverrideEntry? = withContext(Dispatchers.IO) {
+        val body = fetchNbaSummaryJson(eventId) ?: return@withContext null
+        parseSummaryJson(body, eventId, isBasketball = true, fetchedAtEpoch = nowEpoch)
+    }
+
+    /**
+     * Raw ESPN NBA summary JSON used to refresh live score/clock and player box scores.
+     */
+    suspend fun fetchNbaSummaryJson(eventId: String): String? = withContext(Dispatchers.IO) {
         if (eventId.isBlank()) return@withContext null
         val url = buildCacheBustedUrl("$NBA_SUMMARY_BASE?event=$eventId")
-        val body = httpGetNoCache(url) ?: return@withContext null
-        parseSummaryJson(body, eventId, isBasketball = true, fetchedAtEpoch = nowEpoch)
+        httpGetNoCache(url)
     }
 
     suspend fun fetchFootballSummaryOverride(
@@ -176,7 +185,7 @@ object EspnLiveFallbackClient {
         httpGetNoCache(url)
     }
 
-    private fun fetchScoreboardUrls(
+    private suspend fun fetchScoreboardUrls(
         urls: Collection<String>,
         isBasketball: Boolean,
         fetchedAtEpoch: Long
@@ -184,6 +193,7 @@ object EspnLiveFallbackClient {
         var anyOk = false
         val byKey = LinkedHashMap<String, LiveOverrideStore.LiveOverrideEntry>()
         for (url in urls) {
+            coroutineContext.ensureActive()
             val body = httpGetNoCache(url) ?: continue
             val parsed = runCatching {
                 parseScoreboardJson(body, isBasketball = isBasketball, fetchedAtEpoch = fetchedAtEpoch)
@@ -387,9 +397,10 @@ object EspnLiveFallbackClient {
         return sdf.format(Date(epochSeconds * 1000L))
     }
 
-    private fun httpGetNoCache(urlString: String): String? {
+    private suspend fun httpGetNoCache(urlString: String): String? {
         var conn: HttpURLConnection? = null
         return try {
+            coroutineContext.ensureActive()
             conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = CONNECT_TIMEOUT_MS
@@ -401,11 +412,14 @@ object EspnLiveFallbackClient {
                 setRequestProperty("Pragma", "no-cache")
                 setRequestProperty("Expires", "0")
             }
+            coroutineContext.ensureActive()
             if (conn.responseCode == HttpURLConnection.HTTP_OK) {
                 conn.inputStream.use { String(it.readBytes(), Charsets.UTF_8) }
             } else {
                 null
             }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             null
         } finally {

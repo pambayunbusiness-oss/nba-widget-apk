@@ -78,8 +78,8 @@
             android:maxLines="1"
             android:paddingTop="6dp"
             android:paddingBottom="6dp"
-            android:text="MIN"
-            android:textColor="@color/text_secondary"
+            android:text="MIN▼"
+            android:textColor="@color/accent_favorite_green"
             android:textSize="9.5sp"
             android:textStyle="bold" />
 
@@ -95,8 +95,8 @@
             android:maxLines="1"
             android:paddingTop="6dp"
             android:paddingBottom="6dp"
-            android:text="PTS▼"
-            android:textColor="@color/accent_favorite_green"
+            android:text="PTS"
+            android:textColor="@color/text_secondary"
             android:textSize="9.5sp"
             android:textStyle="bold" />
 

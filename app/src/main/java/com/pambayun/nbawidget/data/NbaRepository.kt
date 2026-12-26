@@ -13,7 +13,11 @@ import android.net.http.HttpResponseCache
 import android.util.LruCache
 import com.pambayun.nbawidget.BuildConfig
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.coroutines.coroutineContext
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
@@ -32,6 +36,19 @@ object NbaRepository {
         val stamp: String,
         val detail: GameDetail
     )
+
+    private data class CachedLiveBoxScore(
+        val eventId: String,
+        val fetchedAtEpoch: Long,
+        val away: List<PlayerBoxScore>,
+        val home: List<PlayerBoxScore>,
+        val awayStats: TeamStats,
+        val homeStats: TeamStats,
+        val playByPlay: List<PlayEvent>,
+        val parseFailed: Boolean
+    ) {
+        fun hasPlayers(): Boolean = away.isNotEmpty() || home.isNotEmpty()
+    }
 
     private val detailMemory = LruCache<String, CachedNbaDetail>(32)
 
@@ -59,6 +76,9 @@ object NbaRepository {
 
     private fun gameDetailFile(context: Context, eventId: String): File =
         File(gamesCacheDir(context), "$eventId.json")
+
+    private fun liveBoxScoreFile(context: Context, eventId: String): File =
+        File(gamesCacheDir(context), "$eventId.boxscore.json")
 
     private fun clearHttpResponseCache() {
         runCatching {
@@ -124,7 +144,8 @@ object NbaRepository {
         }
         val repoDetail = loadCachedRepoGameDetail(context, eventId) ?: return null
         val overrideSnap = LiveOverrideStore.loadSnapshot(context, LiveOverrideStore.SCOPE_NBA)
-        val merged = LiveOverrideStore.mergeNbaGameDetail(repoDetail, overrideSnap)
+        val scored = LiveOverrideStore.mergeNbaGameDetail(repoDetail, overrideSnap)
+        val merged = mergeCachedLiveBoxScore(context, scored)
         detailMemory.put(eventId, CachedNbaDetail(nbaDetailStamp(context, eventId), merged))
         return merged
     }
@@ -136,12 +157,13 @@ object NbaRepository {
 
     private fun nbaDetailStamp(context: Context, eventId: String): String {
         val fileStamp = gameDetailFile(context, eventId).takeIf { it.exists() }?.lastModified() ?: 0L
+        val boxStamp = liveBoxScoreFile(context, eventId).takeIf { it.exists() }?.lastModified() ?: 0L
         val overrideEpoch = LiveOverrideStore.loadSnapshot(context, LiveOverrideStore.SCOPE_NBA)
             ?.entries
             ?.firstOrNull { it.eventId == eventId }
             ?.fetchedAtEpoch
             ?: 0L
-        return "$fileStamp:$overrideEpoch"
+        return "$fileStamp:$boxStamp:$overrideEpoch"
     }
 
     suspend fun fetchSchedule(
@@ -232,50 +254,328 @@ object NbaRepository {
         val body = httpGetText(url, forceNoCache = true)
         var repoDetail: GameDetail? = null
         if (!body.isNullOrBlank()) {
-            val parsed = runCatching { NbaJsonParser.parseGameDetail(body, fromCache = false) }.getOrNull()
+            val parsed = withContext(Dispatchers.Default) {
+                runCatching { NbaJsonParser.parseGameDetail(body, fromCache = false) }.getOrNull()
+            }
             if (parsed != null) {
                 writeTextAtomic(gameDetailFile(context, eventId), body)
                 repoDetail = parsed
-                runCatching { downloadAndCacheLogo(context, parsed.away.code, parsed.away.logo) }
-                runCatching { downloadAndCacheLogo(context, parsed.home.code, parsed.home.logo) }
+                downloadAndCacheLogo(context, parsed.away.code, parsed.away.logo)
+                downloadAndCacheLogo(context, parsed.home.code, parsed.home.logo)
             }
         }
-        val baseDetail = repoDetail ?: loadCachedRepoGameDetail(context, eventId) ?: return@withContext null
+        val cachedPlayers = loadLiveBoxScoreCache(context, eventId)
+        val baseDetail = mergeBoxScorePreferFilled(
+            primary = repoDetail ?: loadCachedRepoGameDetail(context, eventId) ?: return@withContext null,
+            cached = cachedPlayers
+        )
 
         val nowEpoch = FeedStatusHelper.nowEpochSeconds()
         val normStatus = FeedStatusHelper.normalizeStatus(baseDetail.status)
         val inActiveWindow = baseDetail.tipoffEpoch > 0L &&
             nowEpoch >= baseDetail.tipoffEpoch - 5L * 60L &&
             nowEpoch <= baseDetail.tipoffEpoch + 18L * 3600L
-        val shouldTryEspn = baseDetail.fromCache ||
+        val emptyBox = !baseDetail.hasBoxScorePlayers()
+        val shouldTryEspn = forceRefresh ||
+            baseDetail.fromCache ||
             baseDetail.stale ||
+            emptyBox ||
             normStatus == FeedStatusHelper.STATUS_LIVE ||
             (normStatus != FeedStatusHelper.STATUS_FINAL && inActiveWindow)
 
-        if (shouldTryEspn && (forceRefresh || baseDetail.stale || baseDetail.fromCache || normStatus == FeedStatusHelper.STATUS_LIVE)) {
-            val summaryEntry = EspnLiveFallbackClient.fetchNbaSummaryOverride(eventId, nowEpoch)
-            if (summaryEntry != null) {
-                val savedSnap = LiveOverrideStore.saveSnapshot(
-                    context = context,
-                    scope = LiveOverrideStore.SCOPE_NBA,
-                    newEntries = listOf(summaryEntry),
+        var working = baseDetail
+        if (shouldTryEspn) {
+            coroutineContext.ensureActive()
+            val summaryJson = EspnLiveFallbackClient.fetchNbaSummaryJson(eventId)
+            if (!summaryJson.isNullOrBlank()) {
+                val summaryEntry = EspnLiveFallbackClient.parseSummaryJson(
+                    jsonText = summaryJson,
+                    fallbackEventId = eventId,
+                    isBasketball = true,
                     fetchedAtEpoch = nowEpoch
                 )
-                val merged = LiveOverrideStore.mergeNbaGameDetail(
-                    detail = baseDetail,
-                    snapshot = savedSnap,
-                    nowEpoch = nowEpoch,
-                    overrideFetchFailed = false
+                if (summaryEntry != null) {
+                    val savedSnap = LiveOverrideStore.saveSnapshot(
+                        context = context,
+                        scope = LiveOverrideStore.SCOPE_NBA,
+                        newEntries = listOf(summaryEntry),
+                        fetchedAtEpoch = nowEpoch
+                    )
+                    working = LiveOverrideStore.mergeNbaGameDetail(
+                        detail = working,
+                        snapshot = savedSnap,
+                        nowEpoch = nowEpoch,
+                        overrideFetchFailed = false
+                    )
+                }
+                working = mergeEspnSummaryBoxScore(
+                    context = context,
+                    eventId = eventId,
+                    detail = working,
+                    summaryJson = summaryJson,
+                    fetchedAtEpoch = nowEpoch,
+                    previousCache = cachedPlayers
                 )
-                detailMemory.put(eventId, CachedNbaDetail(nbaDetailStamp(context, eventId), merged))
-                return@withContext merged
+                detailMemory.put(eventId, CachedNbaDetail(nbaDetailStamp(context, eventId), working))
+                return@withContext working
             }
         }
 
         val existingOverride = LiveOverrideStore.loadSnapshot(context, LiveOverrideStore.SCOPE_NBA)
-        val merged = LiveOverrideStore.mergeNbaGameDetail(baseDetail, existingOverride, nowEpoch = nowEpoch)
+        val merged = mergeCachedLiveBoxScore(
+            context,
+            LiveOverrideStore.mergeNbaGameDetail(working, existingOverride, nowEpoch = nowEpoch)
+        )
         detailMemory.put(eventId, CachedNbaDetail(nbaDetailStamp(context, eventId), merged))
         merged
+    }
+
+    private suspend fun mergeEspnSummaryBoxScore(
+        context: Context,
+        eventId: String,
+        detail: GameDetail,
+        summaryJson: String,
+        fetchedAtEpoch: Long,
+        previousCache: CachedLiveBoxScore?
+    ): GameDetail = withContext(Dispatchers.Default) {
+        val root = runCatching { JSONObject(summaryJson) }.getOrNull()
+            ?: return@withContext detail.copy(boxScoreParseFailed = !detail.hasBoxScorePlayers())
+        val parsedBox = NbaEspnBoxScoreParser.parseBoxScore(
+            root = root,
+            awayCode = detail.away.code,
+            homeCode = detail.home.code
+        )
+        val parsedStats = NbaEspnBoxScoreParser.parseTeamStats(
+            root = root,
+            awayCode = detail.away.code,
+            homeCode = detail.home.code
+        )
+        val parsedPlays = NbaEspnBoxScoreParser.parsePlayByPlay(root)
+
+        val nextAway = when {
+            parsedBox.away.isNotEmpty() -> parsedBox.away
+            detail.awayBoxScore.isNotEmpty() -> detail.awayBoxScore
+            previousCache?.away?.isNotEmpty() == true -> previousCache.away
+            else -> emptyList()
+        }
+        val nextHome = when {
+            parsedBox.home.isNotEmpty() -> parsedBox.home
+            detail.homeBoxScore.isNotEmpty() -> detail.homeBoxScore
+            previousCache?.home?.isNotEmpty() == true -> previousCache.home
+            else -> emptyList()
+        }
+        val nextAwayStats = if (parsedStats.away.hasAnyData()) parsedStats.away else {
+            if (detail.awayStats.hasAnyData()) detail.awayStats else previousCache?.awayStats ?: detail.awayStats
+        }
+        val nextHomeStats = if (parsedStats.home.hasAnyData()) parsedStats.home else {
+            if (detail.homeStats.hasAnyData()) detail.homeStats else previousCache?.homeStats ?: detail.homeStats
+        }
+        val nextPlays = when {
+            parsedPlays.size >= detail.playByPlay.size && parsedPlays.isNotEmpty() -> parsedPlays
+            detail.playByPlay.isNotEmpty() -> detail.playByPlay
+            previousCache?.playByPlay?.isNotEmpty() == true -> previousCache.playByPlay
+            else -> parsedPlays
+        }
+        val parseFailed = parsedBox.parseFailed && nextAway.isEmpty() && nextHome.isEmpty()
+        val merged = detail.copy(
+            awayBoxScore = nextAway,
+            homeBoxScore = nextHome,
+            awayStats = nextAwayStats,
+            homeStats = nextHomeStats,
+            playByPlay = nextPlays,
+            boxScoreParseFailed = parseFailed
+        )
+        if (nextAway.isNotEmpty() || nextHome.isNotEmpty() || parsedPlays.isNotEmpty()) {
+            saveLiveBoxScoreCache(
+                context = context,
+                cache = CachedLiveBoxScore(
+                    eventId = eventId,
+                    fetchedAtEpoch = fetchedAtEpoch,
+                    away = nextAway,
+                    home = nextHome,
+                    awayStats = nextAwayStats,
+                    homeStats = nextHomeStats,
+                    playByPlay = nextPlays,
+                    parseFailed = parseFailed
+                )
+            )
+        }
+        merged
+    }
+
+    private fun mergeCachedLiveBoxScore(context: Context, detail: GameDetail): GameDetail {
+        return mergeBoxScorePreferFilled(detail, loadLiveBoxScoreCache(context, detail.eventId))
+    }
+
+    private fun mergeBoxScorePreferFilled(
+        primary: GameDetail,
+        cached: CachedLiveBoxScore?
+    ): GameDetail {
+        if (cached == null) return primary
+        val useCachedPlayers = !primary.hasBoxScorePlayers() && cached.hasPlayers()
+        val newerLivePlayers = cached.hasPlayers() &&
+            cached.fetchedAtEpoch >= primary.updatedAtEpoch &&
+            FeedStatusHelper.normalizeStatus(primary.status) != FeedStatusHelper.STATUS_FINAL
+        if (!useCachedPlayers && !newerLivePlayers) {
+            if (primary.hasBoxScorePlayers()) return primary
+            return primary.copy(boxScoreParseFailed = cached.parseFailed)
+        }
+        return primary.copy(
+            awayBoxScore = if (cached.away.isNotEmpty()) cached.away else primary.awayBoxScore,
+            homeBoxScore = if (cached.home.isNotEmpty()) cached.home else primary.homeBoxScore,
+            awayStats = if (cached.awayStats.hasAnyData()) cached.awayStats else primary.awayStats,
+            homeStats = if (cached.homeStats.hasAnyData()) cached.homeStats else primary.homeStats,
+            playByPlay = if (cached.playByPlay.size >= primary.playByPlay.size) cached.playByPlay else primary.playByPlay,
+            boxScoreParseFailed = false
+        )
+    }
+
+    private val liveBoxMemory = LruCache<String, CachedLiveBoxScore>(32)
+
+    private fun loadLiveBoxScoreCache(context: Context, eventId: String): CachedLiveBoxScore? {
+        liveBoxMemory.get(eventId)?.let { return it }
+        val file = liveBoxScoreFile(context, eventId)
+        if (!file.exists()) return null
+        val parsed = runCatching {
+            deserializeLiveBoxScore(eventId, file.readText(Charsets.UTF_8))
+        }.getOrNull()
+        if (parsed != null) liveBoxMemory.put(eventId, parsed)
+        return parsed
+    }
+
+    private fun saveLiveBoxScoreCache(context: Context, cache: CachedLiveBoxScore) {
+        liveBoxMemory.put(cache.eventId, cache)
+        writeTextAtomic(liveBoxScoreFile(context, cache.eventId), serializeLiveBoxScore(cache))
+    }
+
+    private fun serializeLiveBoxScore(cache: CachedLiveBoxScore): String {
+        fun players(list: List<PlayerBoxScore>): JSONArray {
+            val arr = JSONArray()
+            list.forEach { p ->
+                arr.put(
+                    JSONObject().apply {
+                        put("athleteId", p.athleteId)
+                        put("headshotUrl", p.headshotUrl)
+                        put("jersey", p.jersey)
+                        put("name", p.name)
+                        put("position", p.position)
+                        put("starter", p.starter)
+                        put("dnp", p.dnp)
+                        put("min", p.min)
+                        put("pts", p.pts)
+                        put("reb", p.reb)
+                        put("ast", p.ast)
+                        put("stl", p.stl)
+                        put("blk", p.blk)
+                        put("fg", p.fg)
+                        put("threePt", p.threePt)
+                        put("ft", p.ft)
+                    }
+                )
+            }
+            return arr
+        }
+        fun stats(s: TeamStats) = JSONObject().apply {
+            put("rebounds", s.rebounds)
+            put("assists", s.assists)
+            put("steals", s.steals)
+            put("blocks", s.blocks)
+            put("turnovers", s.turnovers)
+            put("fgPct", s.fgPct)
+            put("threePct", s.threePct)
+            put("ftPct", s.ftPct)
+            put("fgMadeAtt", s.fgMadeAtt)
+            put("threeMadeAtt", s.threeMadeAtt)
+            put("ftMadeAtt", s.ftMadeAtt)
+        }
+        fun plays(list: List<PlayEvent>): JSONArray {
+            val arr = JSONArray()
+            list.forEach { p ->
+                arr.put(
+                    JSONObject().apply {
+                        put("sequence", p.sequence)
+                        put("period", p.period)
+                        put("periodLabel", p.periodLabel)
+                        put("clock", p.clock)
+                        put("text", p.text)
+                        put("awayScore", p.awayScore)
+                        put("homeScore", p.homeScore)
+                        put("scoringPlay", p.scoringPlay)
+                        put("team", p.team)
+                    }
+                )
+            }
+            return arr
+        }
+        return JSONObject().apply {
+            put("eventId", cache.eventId)
+            put("fetchedAtEpoch", cache.fetchedAtEpoch)
+            put("parseFailed", cache.parseFailed)
+            put("away", players(cache.away))
+            put("home", players(cache.home))
+            put("awayStats", stats(cache.awayStats))
+            put("homeStats", stats(cache.homeStats))
+            put("playByPlay", plays(cache.playByPlay))
+        }.toString()
+    }
+
+    private fun deserializeLiveBoxScore(eventId: String, jsonText: String): CachedLiveBoxScore {
+        val root = JSONObject(jsonText)
+        return CachedLiveBoxScore(
+            eventId = root.optString("eventId", eventId),
+            fetchedAtEpoch = root.optLong("fetchedAtEpoch", 0L),
+            away = NbaJsonParser.parseGameDetail(
+                JSONObject().put("boxScore", JSONObject().put("away", root.optJSONArray("away") ?: JSONArray())).toString(),
+                fromCache = true
+            ).awayBoxScore,
+            home = NbaJsonParser.parseGameDetail(
+                JSONObject().put("boxScore", JSONObject().put("home", root.optJSONArray("home") ?: JSONArray())).toString(),
+                fromCache = true
+            ).homeBoxScore,
+            awayStats = parseCachedTeamStats(root.optJSONObject("awayStats")),
+            homeStats = parseCachedTeamStats(root.optJSONObject("homeStats")),
+            playByPlay = parseCachedPlays(root.optJSONArray("playByPlay")),
+            parseFailed = root.optBoolean("parseFailed", false)
+        )
+    }
+
+    private fun parseCachedTeamStats(obj: JSONObject?): TeamStats {
+        if (obj == null) return TeamStats()
+        return TeamStats(
+            rebounds = obj.optString("rebounds", "-"),
+            assists = obj.optString("assists", "-"),
+            steals = obj.optString("steals", "-"),
+            blocks = obj.optString("blocks", "-"),
+            turnovers = obj.optString("turnovers", "-"),
+            fgPct = obj.optString("fgPct", "-"),
+            threePct = obj.optString("threePct", "-"),
+            ftPct = obj.optString("ftPct", "-"),
+            fgMadeAtt = obj.optString("fgMadeAtt", "-"),
+            threeMadeAtt = obj.optString("threeMadeAtt", "-"),
+            ftMadeAtt = obj.optString("ftMadeAtt", "-")
+        )
+    }
+
+    private fun parseCachedPlays(arr: JSONArray?): List<PlayEvent> {
+        if (arr == null) return emptyList()
+        val out = mutableListOf<PlayEvent>()
+        for (i in 0 until arr.length()) {
+            val p = arr.optJSONObject(i) ?: continue
+            out.add(
+                PlayEvent(
+                    sequence = p.optInt("sequence", 0),
+                    period = p.optInt("period", 0),
+                    periodLabel = p.optString("periodLabel", ""),
+                    clock = p.optString("clock", ""),
+                    text = p.optString("text", ""),
+                    awayScore = p.optInt("awayScore", 0),
+                    homeScore = p.optInt("homeScore", 0),
+                    scoringPlay = p.optBoolean("scoringPlay", false),
+                    team = p.optString("team", "")
+                )
+            )
+        }
+        return out
     }
 
     fun getCachedLogoBitmap(context: Context, teamCode: String): Bitmap? {
@@ -298,7 +598,7 @@ object NbaRepository {
         downloadAndCacheLogo(context, teamCode, logoUrl)
     }
 
-    private fun downloadAndCacheLogo(context: Context, teamCode: String, logoUrl: String): Bitmap? {
+    private suspend fun downloadAndCacheLogo(context: Context, teamCode: String, logoUrl: String): Bitmap? {
         if (teamCode.isBlank() || logoUrl.isBlank()) return null
         val key = teamCode.uppercase()
         logoMemoryCache.get(key)?.let { if (!it.isRecycled) return it }
@@ -381,14 +681,15 @@ object NbaRepository {
         return raw.replace(Regex("[^a-zA-Z0-9_-]"), "_").take(48)
     }
 
-    private fun httpGetText(urlString: String, forceNoCache: Boolean = false): String? {
+    private suspend fun httpGetText(urlString: String, forceNoCache: Boolean = false): String? {
         val bytes = httpGetBytes(urlString, forceNoCache = forceNoCache) ?: return null
         return String(bytes, Charsets.UTF_8)
     }
 
-    private fun httpGetBytes(urlString: String, forceNoCache: Boolean = false): ByteArray? {
+    private suspend fun httpGetBytes(urlString: String, forceNoCache: Boolean = false): ByteArray? {
         var conn: HttpURLConnection? = null
         return try {
+            coroutineContext.ensureActive()
             conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = CONNECT_TIMEOUT_MS
@@ -402,11 +703,14 @@ object NbaRepository {
                     setRequestProperty("Expires", "0")
                 }
             }
+            coroutineContext.ensureActive()
             if (conn.responseCode == HttpURLConnection.HTTP_OK) {
                 conn.inputStream.use { it.readBytes() }
             } else {
                 null
             }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             null
         } finally {

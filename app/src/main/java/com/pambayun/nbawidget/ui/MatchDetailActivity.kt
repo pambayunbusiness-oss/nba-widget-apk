@@ -13,6 +13,8 @@ import com.pambayun.nbawidget.data.GameDetail
 import com.pambayun.nbawidget.data.NbaRepository
 import com.pambayun.nbawidget.databinding.ActivityMatchDetailBinding
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 interface MatchDetailListener {
@@ -27,6 +29,7 @@ class MatchDetailActivity : AppCompatActivity() {
         private set
 
     private var loadJob: Job? = null
+    private var livePollJob: Job? = null
     private var loadGeneration: Int = 0
     private var ownsLaunchGuard: Boolean = false
     private var launchKey: String = ""
@@ -53,7 +56,7 @@ class MatchDetailActivity : AppCompatActivity() {
         binding.btnBack.setOnClickListener { finish() }
         binding.btnDetailRefresh.setOnClickListener {
             cancelMatchJobs()
-            fetchLatestDetail(forceRefresh = true, generation = loadGeneration)
+            fetchLatestDetail(forceRefresh = true, generation = loadGeneration, showProgress = true)
         }
 
         val adapter = DetailPagerAdapter(this)
@@ -106,8 +109,15 @@ class MatchDetailActivity : AppCompatActivity() {
         val latestStatus = FeedStatusHelper.normalizeStatus(latestDetail?.status.orEmpty())
         val launchLive = FeedStatusHelper.normalizeStatus(intent.getStringExtra(EXTRA_STATUS).orEmpty()) ==
             FeedStatusHelper.STATUS_LIVE
-        if (latestDetail == null || latestStatus == FeedStatusHelper.STATUS_LIVE || (launchLive && !liveSyncCompleted)) {
+        val emptyBox = latestDetail?.hasBoxScorePlayers() != true
+        val tipoff = latestDetail?.tipoffEpoch ?: 0L
+        val pastTipoff = tipoff > 0L && FeedStatusHelper.nowEpochSeconds() >= tipoff
+        if (latestDetail == null || latestStatus == FeedStatusHelper.STATUS_LIVE ||
+            (launchLive && !liveSyncCompleted) || (emptyBox && (pastTipoff || launchLive))
+        ) {
             openMatch(allowNetwork = true)
+        } else {
+            maybeStartLivePolling()
         }
     }
 
@@ -136,6 +146,8 @@ class MatchDetailActivity : AppCompatActivity() {
         loadGeneration += 1
         loadJob?.cancel()
         loadJob = null
+        livePollJob?.cancel()
+        livePollJob = null
     }
 
     private fun openMatch(allowNetwork: Boolean) {
@@ -151,11 +163,18 @@ class MatchDetailActivity : AppCompatActivity() {
             val launchStatus = FeedStatusHelper.normalizeStatus(intent.getStringExtra(EXTRA_STATUS).orEmpty())
             val needsLiveFallback = cachedStatus == FeedStatusHelper.STATUS_LIVE ||
                 launchStatus == FeedStatusHelper.STATUS_LIVE
-            if (allowNetwork && (needsLiveFallback || cached == null)) {
-                fetchLatestDetail(forceRefresh = false, generation = generation)
+            val emptyBox = cached?.hasBoxScorePlayers() != true
+            val nowEpoch = FeedStatusHelper.nowEpochSeconds()
+            val tipoff = cached?.tipoffEpoch ?: 0L
+            val inActiveWindow = tipoff > 0L &&
+                nowEpoch >= tipoff - 5L * 60L &&
+                nowEpoch <= tipoff + 18L * 3600L
+            if (allowNetwork && (needsLiveFallback || cached == null || inActiveWindow || (emptyBox && needsLiveFallback))) {
+                fetchLatestDetail(forceRefresh = false, generation = generation, showProgress = cached == null)
             } else {
                 liveSyncCompleted = true
             }
+            maybeStartLivePolling()
         }
     }
 
@@ -187,10 +206,16 @@ class MatchDetailActivity : AppCompatActivity() {
         }
     }
 
-    private fun fetchLatestDetail(forceRefresh: Boolean = false, generation: Int = loadGeneration) {
+    private fun fetchLatestDetail(
+        forceRefresh: Boolean = false,
+        generation: Int = loadGeneration,
+        showProgress: Boolean = true
+    ) {
         if (eventId.isEmpty() || !::binding.isInitialized) return
-        binding.progressDetail.visibility = View.VISIBLE
-        binding.btnDetailRefresh.isEnabled = false
+        if (showProgress) {
+            binding.progressDetail.visibility = View.VISIBLE
+            binding.btnDetailRefresh.isEnabled = false
+        }
         loadJob = lifecycleScope.launch {
             try {
                 val detail = NbaRepository.fetchGameDetail(
@@ -202,6 +227,7 @@ class MatchDetailActivity : AppCompatActivity() {
                 if (detail != null) {
                     applyDetail(detail)
                     liveSyncCompleted = true
+                    maybeStartLivePolling()
                     if (forceRefresh && detail.isLiveOverride) {
                         com.pambayun.nbawidget.widget.WidgetRenderer.updateAllWidgets(
                             this@MatchDetailActivity,
@@ -221,7 +247,41 @@ class MatchDetailActivity : AppCompatActivity() {
         }
     }
 
+    private fun maybeStartLivePolling() {
+        if (eventId.isEmpty() || isFinishing || isDestroyed) return
+        val status = FeedStatusHelper.normalizeStatus(
+            latestDetail?.status ?: intent.getStringExtra(EXTRA_STATUS).orEmpty()
+        )
+        val launchLive = FeedStatusHelper.normalizeStatus(intent.getStringExtra(EXTRA_STATUS).orEmpty()) ==
+            FeedStatusHelper.STATUS_LIVE
+        val tipoff = latestDetail?.tipoffEpoch ?: 0L
+        val pastTipoff = tipoff > 0L && FeedStatusHelper.nowEpochSeconds() >= tipoff
+        val shouldPoll = status == FeedStatusHelper.STATUS_LIVE || launchLive ||
+            (latestDetail?.hasBoxScorePlayers() != true && pastTipoff)
+        if (!shouldPoll) {
+            livePollJob?.cancel()
+            livePollJob = null
+            return
+        }
+        if (livePollJob?.isActive == true) return
+        livePollJob = lifecycleScope.launch {
+            while (isActive) {
+                delay(LIVE_POLL_INTERVAL_MS)
+                if (isFinishing || isDestroyed) break
+                val currentStatus = FeedStatusHelper.normalizeStatus(latestDetail?.status.orEmpty())
+                if (currentStatus == FeedStatusHelper.STATUS_FINAL) break
+                if (loadJob?.isActive == true) continue
+                fetchLatestDetail(
+                    forceRefresh = false,
+                    generation = loadGeneration,
+                    showProgress = false
+                )
+            }
+        }
+    }
+
     override fun finish() {
+        cancelMatchJobs()
         MatchDetailExitHelper.prepareExit(
             this,
             if (::binding.isInitialized) binding.detailRoot else null
@@ -324,7 +384,9 @@ class MatchDetailActivity : AppCompatActivity() {
             detail.liveOverrideEpoch.toString(),
             detail.homeBoxScore.size.toString(),
             detail.awayBoxScore.size.toString(),
-            detail.playByPlay.size.toString()
+            detail.boxScoreFingerprint(),
+            detail.playByPlay.size.toString(),
+            detail.boxScoreParseFailed.toString()
         ).joinToString("|")
     }
 
@@ -393,5 +455,6 @@ class MatchDetailActivity : AppCompatActivity() {
         const val EXTRA_STATUS_TEXT = "extra_status_text"
         const val EXTRA_VENUE = "extra_venue"
         const val EXTRA_DEFAULT_TAB = "extra_default_tab"
+        private const val LIVE_POLL_INTERVAL_MS = 12_000L
     }
 }

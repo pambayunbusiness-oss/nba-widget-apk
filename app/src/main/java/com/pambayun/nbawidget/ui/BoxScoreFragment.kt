@@ -9,6 +9,7 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -18,7 +19,10 @@ import com.pambayun.nbawidget.data.NbaRepository
 import com.pambayun.nbawidget.data.PlayerBoxScore
 import com.pambayun.nbawidget.databinding.FragmentBoxScoreBinding
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class BoxScoreFragment : Fragment(), MatchDetailListener {
 
@@ -32,8 +36,17 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
     }
 
     private data class SortState(
-        val column: SortColumn = SortColumn.PTS,
+        val column: SortColumn = SortColumn.MIN,
         val descending: Boolean = true
+    )
+
+    private data class PreparedBoxScore(
+        val players: List<PlayerBoxScore>,
+        val sortState: SortState,
+        val teamCode: String,
+        val teamLogoUrl: String,
+        val emptyMessage: String,
+        val diff: DiffUtil.DiffResult
     )
 
     private var _binding: FragmentBoxScoreBinding? = null
@@ -41,10 +54,12 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
     private lateinit var adapter: BoxScoreAdapter
     private var detail: GameDetail? = null
     private var showingAway = true
+    private var renderJob: Job? = null
+    private var renderGeneration: Int = 0
 
     // Independent sort states preserved per AWAY / HOME tab
-    private var awaySortState = SortState(SortColumn.PTS, descending = true)
-    private var homeSortState = SortState(SortColumn.PTS, descending = true)
+    private var awaySortState = SortState(SortColumn.MIN, descending = true)
+    private var homeSortState = SortState(SortColumn.MIN, descending = true)
 
     private fun currentSortState(): SortState = if (showingAway) awaySortState else homeSortState
 
@@ -70,6 +85,8 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
         adapter = BoxScoreAdapter(viewLifecycleOwner.lifecycleScope)
         binding.rvBoxScore.layoutManager = LinearLayoutManager(requireContext())
         binding.rvBoxScore.adapter = adapter
+        binding.rvBoxScore.setHasFixedSize(true)
+        binding.rvBoxScore.itemAnimator = null
         binding.rvBoxScore.addItemDecoration(
             DividerItemDecoration(requireContext(), DividerItemDecoration.VERTICAL)
         )
@@ -147,6 +164,7 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
     }
 
     private fun renderList() {
+        val b = _binding ?: return
         updateHeaderIndicators()
         val current = detail
         val rawPlayers = if (current == null) {
@@ -158,12 +176,29 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
         }
         val teamCode = current?.let { if (showingAway) it.away.code else it.home.code }.orEmpty()
         val teamLogoUrl = current?.let { if (showingAway) it.away.logo else it.home.logo }.orEmpty()
-
         val sortState = currentSortState()
-        val sorted = sortPlayers(rawPlayers, sortState)
-        adapter.submit(sorted, sortState.column, teamCode, teamLogoUrl)
-        binding.tvBoxEmpty.visibility = if (sorted.isEmpty()) View.VISIBLE else View.GONE
-        binding.rvBoxScore.visibility = if (sorted.isEmpty()) View.GONE else View.VISIBLE
+        val emptyMessage = when {
+            current?.boxScoreParseFailed == true -> getString(R.string.boxscore_parse_failed)
+            else -> getString(R.string.empty_boxscore)
+        }
+        val previous = adapter.snapshot()
+        val generation = ++renderGeneration
+        renderJob?.cancel()
+        renderJob = viewLifecycleOwner.lifecycleScope.launch {
+            val prepared = withContext(Dispatchers.Default) {
+                val sorted = sortPlayers(rawPlayers, sortState)
+                val diff = DiffUtil.calculateDiff(
+                    BoxScoreDiffCallback(previous, sorted, adapter.activeColumn(), sortState.column),
+                    false
+                )
+                PreparedBoxScore(sorted, sortState, teamCode, teamLogoUrl, emptyMessage, diff)
+            }
+            if (generation != renderGeneration || _binding == null) return@launch
+            adapter.applyPrepared(prepared)
+            b.tvBoxEmpty.text = prepared.emptyMessage
+            b.tvBoxEmpty.visibility = if (prepared.players.isEmpty()) View.VISIBLE else View.GONE
+            b.rvBoxScore.visibility = if (prepared.players.isEmpty()) View.GONE else View.VISIBLE
+        }
     }
 
     private fun sortPlayers(players: List<PlayerBoxScore>, state: SortState): List<PlayerBoxScore> {
@@ -216,29 +251,48 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
     }
 
     override fun onDestroyView() {
+        renderGeneration += 1
+        renderJob?.cancel()
+        renderJob = null
         super.onDestroyView()
         _binding = null
+    }
+
+    private class BoxScoreDiffCallback(
+        private val oldItems: List<PlayerBoxScore>,
+        private val newItems: List<PlayerBoxScore>,
+        private val oldCol: SortColumn,
+        private val newCol: SortColumn
+    ) : DiffUtil.Callback() {
+        override fun getOldListSize(): Int = oldItems.size
+        override fun getNewListSize(): Int = newItems.size
+        override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
+            val old = oldItems[oldItemPosition]
+            val new = newItems[newItemPosition]
+            return playerKey(old) == playerKey(new)
+        }
+        override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
+            return oldCol == newCol && oldItems[oldItemPosition] == newItems[newItemPosition]
+        }
     }
 
     private class BoxScoreAdapter(
         private val scope: CoroutineScope
     ) : RecyclerView.Adapter<BoxScoreAdapter.VH>() {
         private var items: List<PlayerBoxScore> = emptyList()
-        private var activeCol: SortColumn = SortColumn.PTS
+        private var activeCol: SortColumn = SortColumn.MIN
         private var teamCode: String = ""
         private var teamLogoUrl: String = ""
 
-        fun submit(
-            newItems: List<PlayerBoxScore>,
-            activeColumn: SortColumn,
-            teamCode: String,
-            teamLogoUrl: String
-        ) {
-            items = newItems
-            activeCol = activeColumn
-            this.teamCode = teamCode
-            this.teamLogoUrl = teamLogoUrl
-            notifyDataSetChanged()
+        fun snapshot(): List<PlayerBoxScore> = items
+        fun activeColumn(): SortColumn = activeCol
+
+        fun applyPrepared(prepared: PreparedBoxScore) {
+            items = prepared.players
+            activeCol = prepared.sortState.column
+            teamCode = prepared.teamCode
+            teamLogoUrl = prepared.teamLogoUrl
+            prepared.diff.dispatchUpdatesTo(this)
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
@@ -283,11 +337,9 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
                 val primary = ContextCompat.getColor(ctx, R.color.text_primary)
                 val secondary = ContextCompat.getColor(ctx, R.color.text_secondary)
 
-                // Line 1: Player name (star for starter)
                 name.text = if (p.starter) "★ ${p.name}" else p.name
                 name.alpha = if (p.dnp) 0.55f else 1f
 
-                // Line 2: Jersey number + position (e.g. "#23 • F", or just "F" / "DNP")
                 val metaParts = buildList {
                     if (p.jersey.isNotBlank()) add("#${p.jersey}")
                     if (p.position.isNotBlank()) add(p.position)
@@ -296,13 +348,15 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
                 meta.text = if (metaParts.isNotEmpty()) metaParts.joinToString(" • ") else "-"
                 meta.alpha = if (p.dnp) 0.55f else 1f
 
-                // Reset placeholders immediately to prevent flicker on recycled rows
-                headshot.setImageResource(R.drawable.ic_player_placeholder)
-                headshot.alpha = if (p.dnp) 0.65f else 1f
-                teamBadge.setImageResource(R.drawable.ic_nba_logo_fallback)
-
                 val cacheKey = p.athleteId.ifBlank { "${teamCode}_${p.name}" }
+                val samePlayer = itemView.tag == cacheKey
                 itemView.tag = cacheKey
+                headshot.alpha = if (p.dnp) 0.65f else 1f
+
+                if (!samePlayer) {
+                    headshot.setImageResource(R.drawable.ic_player_placeholder)
+                    teamBadge.setImageResource(R.drawable.ic_nba_logo_fallback)
+                }
 
                 val cachedHeadshot = NbaRepository.getCachedHeadshotBitmap(ctx, cacheKey)
                 if (cachedHeadshot != null) {
@@ -342,6 +396,12 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
                 stl.setTextColor(if (activeCol == SortColumn.STL) green else secondary)
                 blk.setTextColor(if (activeCol == SortColumn.BLK) green else secondary)
             }
+        }
+    }
+
+    companion object {
+        private fun playerKey(player: PlayerBoxScore): String {
+            return player.athleteId.ifBlank { player.name }
         }
     }
 }

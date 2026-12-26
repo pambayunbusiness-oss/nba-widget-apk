@@ -198,5 +198,17 @@ data class GameDetail(
     val updatedAtEpoch: Long = 0L,
     val fetchedAtEpochMs: Long = 0L,
     val isLiveOverride: Boolean = false,
-    val liveOverrideEpoch: Long = 0L
-)
+    val liveOverrideEpoch: Long = 0L,
+    val boxScoreParseFailed: Boolean = false
+) {
+    fun hasBoxScorePlayers(): Boolean = awayBoxScore.isNotEmpty() || homeBoxScore.isNotEmpty()
+
+    fun boxScoreFingerprint(): String {
+        fun side(players: List<PlayerBoxScore>): String {
+            return players.joinToString(";") { p ->
+                "${p.athleteId}:${p.min}:${p.pts}:${p.reb}:${p.ast}:${p.stl}:${p.blk}:${p.dnp}"
+            }
+        }
+        return "${side(awayBoxScore)}/${side(homeBoxScore)}"
+    }
+}
