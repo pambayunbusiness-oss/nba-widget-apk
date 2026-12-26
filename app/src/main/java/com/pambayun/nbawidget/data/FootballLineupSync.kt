@@ -102,20 +102,24 @@ object FootballLineupSync {
         clubCode: String,
         clubName: String
     ): FootballTeamLineup {
-        val starters = dedupe(team.starters).map { it.copy(starter = true) }
+        val uniqueStarters = dedupe(team.starters).map { it.copy(starter = true) }
             .sortedWith(compareBy<FootballLineupPlayer> { it.formationPlace ?: 99 }.thenBy { it.name })
+        val placed = uniqueStarters.filter { (it.formationPlace ?: 0) in 1..11 }
+        val starters = (if (placed.size >= 11) placed else uniqueStarters).take(11)
+        val overflow = uniqueStarters.filter { candidate -> starters.none { identityKey(it) == identityKey(candidate) } }
         val starterIds = starters.mapNotNull { it.athleteId?.takeIf { id -> id.isNotBlank() } }.toSet()
         val starterKeys = starters.map { identityKey(it) }.toSet()
-        val bench = dedupe(team.substitutes)
+        val bench = dedupe(overflow + team.substitutes)
             .filter { player ->
                 val id = player.athleteId?.takeIf { it.isNotBlank() }
                 if (id != null) id !in starterIds else identityKey(player) !in starterKeys
             }
             .map { it.copy(starter = false, formationPlace = null, coordX = null, coordY = null) }
-        val formation = team.formation
+        val formation = FootballPitchLayout.resolvedFormation(starters, team.formation)
         return team.copy(
             teamCode = clubCode.ifBlank { team.teamCode },
             teamName = team.teamName.ifBlank { clubName },
+            formation = formation,
             starters = FootballPitchLayout.withComputedCoords(starters, formation),
             substitutes = bench
         )

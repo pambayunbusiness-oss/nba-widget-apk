@@ -18,9 +18,9 @@ object FootballPitchLayout {
         formation: String?
     ): List<RawPoint> {
         if (starters.isEmpty()) return emptyList()
-        val lines = parseFormationLines(formation).ifEmpty { inferLines(starters) }
         val gkIndex = starters.indexOfFirst { isGoalkeeper(it) }.takeIf { it >= 0 } ?: 0
         val outfield = starters.indices.filter { it != gkIndex }
+        val lines = resolveLines(starters, formation, outfield.size)
 
         val rows = assignRows(starters, outfield, lines)
         val placed = MutableList(starters.size) { RawPoint(0.50f, 0.50f) }
@@ -105,6 +105,43 @@ object FootballPitchLayout {
         return rows
     }
 
+    fun resolvedFormation(
+        starters: List<FootballLineupPlayer>,
+        formation: String?
+    ): String? {
+        val xi = starters.take(11)
+        if (xi.isEmpty()) return formation?.takeIf { it.isNotBlank() }
+        val rows = outfieldRowCounts(xi, formation)
+        if (rows.isEmpty() || rows.sum() != xi.count { !isGoalkeeper(it) }) {
+            return formation?.takeIf { it.isNotBlank() }
+        }
+        val derived = rows.joinToString("-")
+        val declared = parseFormationLines(formation)
+        return if (declared == rows) declared.joinToString("-") else derived
+    }
+
+    private fun outfieldRowCounts(
+        starters: List<FootballLineupPlayer>,
+        formation: String?
+    ): List<Int> {
+        val gkIndex = starters.indexOfFirst { isGoalkeeper(it) }.takeIf { it >= 0 } ?: 0
+        val outfield = starters.indices.filter { it != gkIndex }
+        val lines = resolveLines(starters, formation, outfield.size)
+        return assignRows(starters, outfield, lines).map { it.size }.filter { it > 0 }
+    }
+
+    private fun resolveLines(
+        starters: List<FootballLineupPlayer>,
+        formation: String?,
+        outfieldCount: Int
+    ): List<Int> {
+        val declared = parseFormationLines(formation)
+        if (declared.isNotEmpty() && declared.sum() == outfieldCount) return declared
+        val inferred = inferLines(starters)
+        if (inferred.isNotEmpty() && inferred.sum() == outfieldCount) return inferred
+        return declared.ifEmpty { inferred }
+    }
+
     private fun depthThenSide(starters: List<FootballLineupPlayer>) =
         compareBy<Int> { depth(starters[it].position) }
             .thenBy { lateralRank(starters[it].position) }
@@ -134,12 +171,13 @@ object FootballPitchLayout {
     private fun parseFormationLines(formation: String?): List<Int> {
         if (formation.isNullOrBlank()) return emptyList()
         val nums = Regex("\\d+").findAll(formation).mapNotNull { it.value.toIntOrNull() }.filter { it > 0 }.toList()
-        return when {
+        val lines = when {
             nums.isEmpty() -> emptyList()
             nums.sum() == 10 -> nums
             nums.sum() == 11 -> nums.drop(1)
-            else -> nums
+            else -> emptyList()
         }
+        return lines.filter { it in 1..6 }
     }
 
     private fun inferLines(starters: List<FootballLineupPlayer>): List<Int> {
