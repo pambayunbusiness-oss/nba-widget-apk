@@ -47,6 +47,7 @@ class FootballMatchDetailActivity : AppCompatActivity() {
     private var lastAppliedSignature: String = ""
     private var lastScorerSignature: String = ""
     private var liveSyncCompleted: Boolean = false
+    private var momentStrip: MatchMomentStripBinder? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,6 +65,11 @@ class FootballMatchDetailActivity : AppCompatActivity() {
         setContentView(binding.root)
         EdgeToEdgeHelper.applySafeArea(this, binding.detailRoot, binding.detailHeader)
 
+        momentStrip = MatchMomentStripBinder(
+            this,
+            binding.momentStrip.root,
+            binding.momentStrip.tvMomentStrip
+        )
         bindHeaderFromIntent()
 
         binding.btnBack.setOnClickListener { finishWithoutAnimation() }
@@ -109,6 +115,7 @@ class FootballMatchDetailActivity : AppCompatActivity() {
         lastAppliedSignature = ""
         lastScorerSignature = ""
         liveSyncCompleted = false
+        momentStrip?.reset()
         bindHeaderFromIntent()
         openMatch(allowNetwork = true)
     }
@@ -149,6 +156,7 @@ class FootballMatchDetailActivity : AppCompatActivity() {
         loadGeneration += 1
         loadJob?.cancel()
         loadJob = null
+        momentStrip?.cancel()
     }
 
     private fun openMatch(allowNetwork: Boolean) {
@@ -245,6 +253,7 @@ class FootballMatchDetailActivity : AppCompatActivity() {
         binding.tvDetailAwayName.text = awayName
         updateScoreAndStatus(status, statusText, homeScore, awayScore, isStale = false, fromCache = false)
         bindGoalScorers(null)
+        momentStrip?.reset()
 
         lifecycleScope.launch {
             FootballRepository.loadOrFetchLogoBitmap(this@FootballMatchDetailActivity, "${league.key}_$homeCode", homeLogo)
@@ -291,6 +300,7 @@ class FootballMatchDetailActivity : AppCompatActivity() {
     }
 
     override fun finish() {
+        momentStrip?.cancel()
         MatchDetailExitHelper.prepareExit(
             this,
             if (::binding.isInitialized) binding.detailRoot else null
@@ -305,7 +315,10 @@ class FootballMatchDetailActivity : AppCompatActivity() {
 
     private fun applyDetail(detail: FootballGameDetail) {
         val signature = detailSignature(detail)
-        if (signature == lastAppliedSignature && latestDetail?.eventId == detail.eventId) return
+        if (signature == lastAppliedSignature && latestDetail?.eventId == detail.eventId) {
+            momentStrip?.bindFootball(detail)
+            return
+        }
         lastAppliedSignature = signature
         latestDetail = detail
         val league = FootballLeague.fromKey(detail.leagueKey)
@@ -388,6 +401,8 @@ class FootballMatchDetailActivity : AppCompatActivity() {
                 fragment.onFootballDetailUpdated(detail)
             }
         }
+
+        momentStrip?.bindFootball(detail)
     }
 
     private fun bindGoalScorers(detail: FootballGameDetail?) {

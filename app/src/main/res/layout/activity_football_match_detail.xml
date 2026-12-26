@@ -273,6 +273,12 @@
         android:indeterminate="true"
         android:visibility="gone" />
 
+    <include
+        android:id="@+id/moment_strip"
+        layout="@layout/include_match_moment_strip"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
     <!-- Tabs: Lineups | Odds | H2H -->
     <com.google.android.material.tabs.TabLayout
         android:id="@+id/tab_layout"
