@@ -48,6 +48,7 @@ class FootballSectionFragment : Fragment() {
     private var activeCapsule: CapsuleLeague = CapsuleLeague.EPL
     private var activeSubTab: SubTab = SubTab.SCHEDULE
     private var showRecentResults: Boolean = false
+    private var showFavoritesOnly: Boolean = false
     private var suppressRowCallback = false
     private var suppressOpacityCallback = false
 
@@ -91,6 +92,7 @@ class FootballSectionFragment : Fragment() {
         binding.rvFootballStandings.layoutManager = LinearLayoutManager(ctx)
         binding.rvFootballStandings.adapter = standingsAdapter
 
+        showFavoritesOnly = FootballPreferences.isScheduleFavoritesOnly(ctx)
         setupLeagueCapsules()
         setupSubTabs()
         setupScheduleToggle()
@@ -204,10 +206,12 @@ class FootballSectionFragment : Fragment() {
     fun syncSharedStyleUi() {
         val ctx = context ?: return
         if (_binding == null) return
+        showFavoritesOnly = FootballPreferences.isScheduleFavoritesOnly(ctx)
         syncFavoritesUi()
         syncRowChip(FootballPreferences.getWidgetRowCount(ctx))
         buildColorSwatches()
         syncOpacityUi()
+        styleScheduleToggle()
         renderActiveLeague()
     }
 
@@ -248,6 +252,12 @@ class FootballSectionFragment : Fragment() {
         }
         binding.chipFbRecent.setOnClickListener {
             showRecentResults = true
+            styleScheduleToggle()
+            renderSchedule()
+        }
+        binding.chipFbFavorites.setOnClickListener {
+            showFavoritesOnly = !showFavoritesOnly
+            FootballPreferences.saveScheduleFavoritesOnly(requireContext(), showFavoritesOnly)
             styleScheduleToggle()
             renderSchedule()
         }
@@ -443,6 +453,11 @@ class FootballSectionFragment : Fragment() {
             if (showRecentResults) R.drawable.sport_capsule_active else R.drawable.sport_capsule_inactive
         )
         binding.chipFbRecent.setTextColor(if (showRecentResults) activeColor else inactiveColor)
+
+        binding.chipFbFavorites.setBackgroundResource(
+            if (showFavoritesOnly) R.drawable.sport_capsule_active else R.drawable.sport_capsule_inactive
+        )
+        binding.chipFbFavorites.setTextColor(if (showFavoritesOnly) activeColor else inactiveColor)
     }
 
     private fun refreshActiveLeague(forceRefresh: Boolean = false, onDone: (() -> Unit)? = null): kotlinx.coroutines.Job? {
@@ -824,11 +839,28 @@ class FootballSectionFragment : Fragment() {
         val league = activeFootballLeague() ?: return
         val ctx = context ?: return
         val feed = scheduleCache[league]
-        val list = if (showRecentResults) feed?.recentResults.orEmpty() else feed?.games.orEmpty()
-        binding.tvFootballScheduleCount.text = "${list.size} laga"
+        val source = if (showRecentResults) feed?.recentResults.orEmpty() else feed?.games.orEmpty()
+        val list = if (showFavoritesOnly) {
+            source.filter { game ->
+                FootballPreferences.isFavoriteOrPinnedGame(
+                    ctx,
+                    league.key,
+                    game.eventId,
+                    game.home.code,
+                    game.away.code
+                )
+            }
+        } else {
+            source
+        }
+        binding.tvFootballScheduleCount.text = if (showFavoritesOnly) {
+            "${list.size} favorit"
+        } else {
+            "${list.size} laga"
+        }
 
-        if (list.isEmpty()) {
-            scheduleAdapter.submit(emptyList(), emptySet())
+        if (source.isEmpty()) {
+            submitFootballSchedule(emptyList())
             binding.rvFootballSchedule.visibility = View.GONE
             binding.tvFootballScheduleEmpty.visibility = View.VISIBLE
             binding.tvFootballScheduleEmpty.text = if (showRecentResults) {
@@ -839,9 +871,30 @@ class FootballSectionFragment : Fragment() {
             return
         }
 
+        if (list.isEmpty()) {
+            submitFootballSchedule(emptyList())
+            binding.rvFootballSchedule.visibility = View.GONE
+            binding.tvFootballScheduleEmpty.visibility = View.VISIBLE
+            binding.tvFootballScheduleEmpty.text =
+                "Belum ada laga favorit. Ketuk ★ pada laga atau pin ke widget."
+            return
+        }
+
         binding.tvFootballScheduleEmpty.visibility = View.GONE
         binding.rvFootballSchedule.visibility = View.VISIBLE
-        scheduleAdapter.submit(list, FootballPreferences.getFavoriteClubs(ctx))
+        submitFootballSchedule(list)
+    }
+
+    private fun submitFootballSchedule(list: List<com.pambayun.nbawidget.data.FootballGame>) {
+        val ctx = context ?: return
+        val league = activeFootballLeague()
+        scheduleAdapter.submit(
+            list,
+            FootballPreferences.getFavoriteClubs(ctx),
+            FootballPreferences.getFavoriteGames(ctx),
+            if (league != null) FootballPreferences.getPinnedGames(ctx, league.key) else emptySet(),
+            if (league != null) FootballPreferences.getPinnedClub(ctx, league.key) else ""
+        )
     }
 
     private fun renderStandings() {

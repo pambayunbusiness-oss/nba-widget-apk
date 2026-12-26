@@ -521,6 +521,22 @@
                     android:textStyle="bold" />
 
                 <TextView
+                    android:id="@+id/chip_fb_favorites"
+                    android:layout_width="wrap_content"
+                    android:layout_height="28dp"
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/sport_capsule_inactive"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:text="★ Favorit"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
                     android:id="@+id/tv_football_schedule_count"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"

@@ -36,6 +36,9 @@ private class FootballWidgetRemoteViewsFactory(
 
     private var games: List<FootballGame> = emptyList()
     private var favorites: Set<String> = emptySet()
+    private var favoriteGames: Set<String> = emptySet()
+    private var pinnedGames: Set<String> = emptySet()
+    private var pinnedClub: String = ""
     private var opacityPct: Int = FootballPreferences.getWidgetOpacity(context)
 
     override fun onCreate() {
@@ -48,16 +51,41 @@ private class FootballWidgetRemoteViewsFactory(
 
     private fun loadData() {
         favorites = FootballPreferences.getFavoriteClubs(context)
+        favoriteGames = FootballPreferences.getFavoriteGames(context)
+        pinnedGames = FootballPreferences.getPinnedGames(context, league.key)
+        pinnedClub = FootballPreferences.getPinnedClub(context, league.key)
         opacityPct = FootballPreferences.getWidgetOpacity(context)
         val rowLimit = FootballPreferences.getWidgetRowCount(context)
         val cached = FootballRepository.loadCachedSchedule(context, league)
         val rawGames = cached?.games.orEmpty()
-        val ordered = if (rawGames.isNotEmpty()) {
+        val upcoming = if (rawGames.isNotEmpty()) {
             FootballJsonParser.sortUpcoming(rawGames)
         } else {
-            FootballJsonParser.sortRecent(cached?.recentResults.orEmpty())
+            emptyList()
         }
-        games = ordered.take(rowLimit)
+        val recent = FootballJsonParser.sortRecent(cached?.recentResults.orEmpty())
+        val upcomingIds = upcoming.map { it.eventId }.toSet()
+        val pinnedRecent = recent.filter { game ->
+            game.eventId !in upcomingIds && (
+                pinnedGames.contains(game.eventId) ||
+                    (pinnedClub.isNotBlank() && (
+                        game.home.code.equals(pinnedClub, ignoreCase = true) ||
+                            game.away.code.equals(pinnedClub, ignoreCase = true)
+                        ))
+                )
+        }
+        val ordered = if (upcoming.isNotEmpty()) upcoming + pinnedRecent else recent
+        games = WidgetPinOrder.prioritize(
+            games = ordered,
+            rowLimit = rowLimit,
+            eventId = { it.eventId },
+            involvesTeam = { game, team ->
+                game.home.code.equals(team, ignoreCase = true) ||
+                    game.away.code.equals(team, ignoreCase = true)
+            },
+            pinnedGames = pinnedGames,
+            pinnedTeam = pinnedClub
+        )
     }
 
     override fun onDestroy() {
@@ -72,9 +100,13 @@ private class FootballWidgetRemoteViewsFactory(
 
         val greenColor = ContextCompat.getColor(context, R.color.accent_favorite_green)
         val whiteColor = ContextCompat.getColor(context, R.color.text_primary)
-        val isHomeFav = favorites.contains(game.home.code.uppercase(Locale.US))
-        val isAwayFav = favorites.contains(game.away.code.uppercase(Locale.US))
-        val isFavRow = isHomeFav || isAwayFav
+        val homeUpper = game.home.code.uppercase(Locale.US)
+        val awayUpper = game.away.code.uppercase(Locale.US)
+        val isHomeFav = favorites.contains(homeUpper)
+        val isAwayFav = favorites.contains(awayUpper)
+        val isPinned = pinnedGames.contains(game.eventId) ||
+            (pinnedClub.isNotBlank() && (pinnedClub == homeUpper || pinnedClub == awayUpper))
+        val isFavRow = isHomeFav || isAwayFav || favoriteGames.contains(game.eventId) || isPinned
 
         val rowBgRes = when {
             isFavRow && opacityPct <= 20 -> R.drawable.widget_row_favorite_transparent

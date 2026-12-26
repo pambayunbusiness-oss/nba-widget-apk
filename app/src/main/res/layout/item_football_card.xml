@@ -168,15 +168,32 @@
             android:visibility="gone" />
     </LinearLayout>
 
-    <!-- Right side: Favorite star button ★ -->
-    <ImageButton
-        android:id="@+id/btn_fav_star"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
-        android:layout_marginStart="4dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:contentDescription="Tandai klub favorit"
-        android:padding="7dp"
-        android:scaleType="fitCenter"
-        android:src="@drawable/ic_star_outline" />
+    <!-- Right side: Quick Pin + Favorite star -->
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="2dp"
+        android:gravity="center"
+        android:orientation="vertical">
+
+        <ImageButton
+            android:id="@+id/btn_quick_pin"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Quick Pin ke widget"
+            android:padding="6dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_pin_outline" />
+
+        <ImageButton
+            android:id="@+id/btn_fav_star"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Tandai klub atau laga favorit"
+            android:padding="6dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_star_outline" />
+    </LinearLayout>
 </LinearLayout>

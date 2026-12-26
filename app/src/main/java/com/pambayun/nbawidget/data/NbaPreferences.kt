@@ -6,6 +6,10 @@ import java.util.Locale
 object NbaPreferences {
     private const val PREFS_NAME = "nba_widget_prefs"
     private const val KEY_FAVORITES = "favorite_teams"
+    private const val KEY_FAVORITE_GAMES = "favorite_games"
+    private const val KEY_PINNED_GAMES = "pinned_games"
+    private const val KEY_PINNED_TEAM = "pinned_team"
+    private const val KEY_SCHEDULE_FAVORITES_ONLY = "schedule_favorites_only"
     private const val KEY_WIDGET_ROW_COUNT = "widget_row_count"
     private const val KEY_WIDGET_BG_COLOR = "widget_bg_color_hex"
     private const val KEY_WIDGET_OPACITY = "widget_opacity_pct"
@@ -75,6 +79,126 @@ object NbaPreferences {
         }
         saveFavoriteTeams(context, current)
         return nowFavorite
+    }
+
+    fun getFavoriteGames(context: Context): Set<String> {
+        return readCsvSet(context, KEY_FAVORITE_GAMES, uppercase = false)
+    }
+
+    fun saveFavoriteGames(context: Context, eventIds: Set<String>): Set<String> {
+        return writeCsvSet(context, KEY_FAVORITE_GAMES, eventIds, uppercase = false)
+    }
+
+    fun toggleFavoriteGame(context: Context, eventId: String): Boolean {
+        val id = eventId.trim()
+        if (id.isEmpty()) return false
+        val current = getFavoriteGames(context).toMutableSet()
+        val nowFavorite = if (current.contains(id)) {
+            current.remove(id)
+            false
+        } else {
+            current.add(id)
+            true
+        }
+        saveFavoriteGames(context, current)
+        return nowFavorite
+    }
+
+    fun getPinnedGames(context: Context): Set<String> {
+        return readCsvSet(context, KEY_PINNED_GAMES, uppercase = false)
+    }
+
+    fun savePinnedGames(context: Context, eventIds: Set<String>): Set<String> {
+        return writeCsvSet(context, KEY_PINNED_GAMES, eventIds, uppercase = false)
+    }
+
+    fun togglePinnedGame(context: Context, eventId: String): Boolean {
+        val id = eventId.trim()
+        if (id.isEmpty()) return false
+        val current = getPinnedGames(context).toMutableSet()
+        val nowPinned = if (current.contains(id)) {
+            current.remove(id)
+            false
+        } else {
+            current.add(id)
+            true
+        }
+        savePinnedGames(context, current)
+        return nowPinned
+    }
+
+    fun getPinnedTeam(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getString(KEY_PINNED_TEAM, "").orEmpty().trim().uppercase(Locale.US)
+    }
+
+    fun savePinnedTeam(context: Context, teamCode: String): String {
+        val code = teamCode.trim().uppercase(Locale.US)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_PINNED_TEAM, code).apply()
+        return code
+    }
+
+    fun clearWidgetPin(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_PINNED_GAMES, "")
+            .putString(KEY_PINNED_TEAM, "")
+            .apply()
+    }
+
+    fun isScheduleFavoritesOnly(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getBoolean(KEY_SCHEDULE_FAVORITES_ONLY, false)
+    }
+
+    fun saveScheduleFavoritesOnly(context: Context, enabled: Boolean) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_SCHEDULE_FAVORITES_ONLY, enabled).apply()
+    }
+
+    fun isFavoriteOrPinnedGame(
+        context: Context,
+        eventId: String,
+        awayCode: String,
+        homeCode: String
+    ): Boolean {
+        val favTeams = getFavoriteTeams(context)
+        val away = awayCode.trim().uppercase(Locale.US)
+        val home = homeCode.trim().uppercase(Locale.US)
+        if (favTeams.contains(away) || favTeams.contains(home)) return true
+        if (getFavoriteGames(context).contains(eventId)) return true
+        if (getPinnedGames(context).contains(eventId)) return true
+        val pinnedTeam = getPinnedTeam(context)
+        return pinnedTeam.isNotEmpty() && (pinnedTeam == away || pinnedTeam == home)
+    }
+
+    private fun readCsvSet(context: Context, key: String, uppercase: Boolean): Set<String> {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val raw = prefs.getString(key, null)
+        if (raw.isNullOrBlank()) return emptySet()
+        return raw.split(",")
+            .map { value ->
+                val trimmed = value.trim()
+                if (uppercase) trimmed.uppercase(Locale.US) else trimmed
+            }
+            .filter { it.isNotEmpty() }
+            .toSet()
+    }
+
+    private fun writeCsvSet(
+        context: Context,
+        key: String,
+        values: Set<String>,
+        uppercase: Boolean
+    ): Set<String> {
+        val cleaned = values.map { value ->
+            val trimmed = value.trim()
+            if (uppercase) trimmed.uppercase(Locale.US) else trimmed
+        }.filter { it.isNotEmpty() }.toSet()
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(key, cleaned.sorted().joinToString(",")).apply()
+        return cleaned
     }
 
     fun getWidgetRowCount(context: Context): Int {

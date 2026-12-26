@@ -24,6 +24,9 @@ private class NbaWidgetRemoteViewsFactory(
 
     private var games: List<ScheduleGame> = emptyList()
     private var favorites: Set<String> = emptySet()
+    private var favoriteGames: Set<String> = emptySet()
+    private var pinnedGames: Set<String> = emptySet()
+    private var pinnedTeam: String = ""
     private var opacityPct: Int = NbaPreferences.DEFAULT_WIDGET_OPACITY
 
     override fun onCreate() {
@@ -36,11 +39,24 @@ private class NbaWidgetRemoteViewsFactory(
 
     private fun loadData() {
         favorites = NbaPreferences.getFavoriteTeams(context)
+        favoriteGames = NbaPreferences.getFavoriteGames(context)
+        pinnedGames = NbaPreferences.getPinnedGames(context)
+        pinnedTeam = NbaPreferences.getPinnedTeam(context)
         opacityPct = NbaPreferences.getWidgetOpacity(context)
         val rowLimit = NbaPreferences.getWidgetRowCount(context)
         val cached = NbaRepository.loadCachedSchedule(context)
         val ordered = com.pambayun.nbawidget.data.NbaJsonParser.sortChronological(cached?.games.orEmpty())
-        games = ordered.take(rowLimit)
+        games = WidgetPinOrder.prioritize(
+            games = ordered,
+            rowLimit = rowLimit,
+            eventId = { it.eventId },
+            involvesTeam = { game, team ->
+                game.away.code.equals(team, ignoreCase = true) ||
+                    game.home.code.equals(team, ignoreCase = true)
+            },
+            pinnedGames = pinnedGames,
+            pinnedTeam = pinnedTeam
+        )
     }
 
     override fun onDestroy() {
@@ -55,9 +71,13 @@ private class NbaWidgetRemoteViewsFactory(
 
         val greenColor = ContextCompat.getColor(context, R.color.accent_favorite_green)
         val whiteColor = ContextCompat.getColor(context, R.color.text_primary)
-        val isAwayFav = favorites.contains(game.away.code.uppercase())
-        val isHomeFav = favorites.contains(game.home.code.uppercase())
-        val isFavRow = isAwayFav || isHomeFav
+        val awayUpper = game.away.code.uppercase()
+        val homeUpper = game.home.code.uppercase()
+        val isAwayFav = favorites.contains(awayUpper)
+        val isHomeFav = favorites.contains(homeUpper)
+        val isPinned = pinnedGames.contains(game.eventId) ||
+            (pinnedTeam.isNotBlank() && (pinnedTeam == awayUpper || pinnedTeam == homeUpper))
+        val isFavRow = isAwayFav || isHomeFav || favoriteGames.contains(game.eventId) || isPinned
 
         val rowBgRes = when {
             isFavRow && opacityPct <= 20 -> R.drawable.widget_row_favorite_transparent
