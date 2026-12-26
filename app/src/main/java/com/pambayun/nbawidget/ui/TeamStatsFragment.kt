@@ -18,7 +18,7 @@ class TeamStatsFragment : Fragment(), MatchDetailListener {
 
     private var _binding: FragmentTeamStatsBinding? = null
     private val binding get() = _binding!!
-    private var boundSignature: String = ""
+    private var lastStatsSignature: String = ""
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -34,6 +34,11 @@ class TeamStatsFragment : Fragment(), MatchDetailListener {
         (activity as? MatchDetailActivity)?.latestDetail?.let { render(it) }
     }
 
+    override fun onResume() {
+        super.onResume()
+        (activity as? MatchDetailActivity)?.latestDetail?.let { render(it) }
+    }
+
     override fun onGameDetailUpdated(detail: GameDetail) {
         if (_binding != null) render(detail)
     }
@@ -43,11 +48,27 @@ class TeamStatsFragment : Fragment(), MatchDetailListener {
             detail.eventId,
             detail.away.code,
             detail.home.code,
-            detail.awayStats.toString(),
-            detail.homeStats.toString()
+            detail.awayStats.rebounds,
+            detail.awayStats.assists,
+            detail.awayStats.steals,
+            detail.awayStats.blocks,
+            detail.awayStats.turnovers,
+            detail.awayStats.fgPct,
+            detail.awayStats.threePct,
+            detail.awayStats.ftPct,
+            detail.homeStats.rebounds,
+            detail.homeStats.assists,
+            detail.homeStats.steals,
+            detail.homeStats.blocks,
+            detail.homeStats.turnovers,
+            detail.homeStats.fgPct,
+            detail.homeStats.threePct,
+            detail.homeStats.ftPct
         ).joinToString("|")
-        if (signature == boundSignature && binding.containerTeamStats.childCount > 0) return
-        boundSignature = signature
+        if (signature == lastStatsSignature && binding.containerTeamStats.childCount > 0) {
+            return
+        }
+        lastStatsSignature = signature
         binding.tvStatsAwayHeader.text = detail.away.code
         binding.tvStatsHomeHeader.text = detail.home.code
 
@@ -167,6 +188,7 @@ class TeamStatsFragment : Fragment(), MatchDetailListener {
     )
 
     override fun onDestroyView() {
+        lastStatsSignature = ""
         super.onDestroyView()
         _binding = null
     }

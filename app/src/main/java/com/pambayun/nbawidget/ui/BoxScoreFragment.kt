@@ -5,7 +5,6 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -75,6 +74,7 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
     private var showingAway = true
     private var renderJob: Job? = null
     private var renderGeneration: Int = 0
+    private var lastRenderSignature: String = ""
 
     private var awaySortState = SortState(SortColumn.MIN, descending = true)
     private var homeSortState = SortState(SortColumn.MIN, descending = true)
@@ -105,6 +105,7 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
         binding.rvBoxScore.adapter = adapter
         binding.rvBoxScore.setHasFixedSize(true)
         binding.rvBoxScore.itemAnimator = null
+        binding.rvBoxScore.setItemViewCacheSize(12)
         binding.rvBoxScore.addItemDecoration(
             DividerItemDecoration(requireContext(), DividerItemDecoration.VERTICAL)
         )
@@ -117,6 +118,7 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
             if (isChecked) {
                 HapticTick.light(group)
                 showingAway = (checkedId == R.id.btn_box_away)
+                lastRenderSignature = ""
                 renderList()
             }
         }
@@ -127,6 +129,18 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
 
         updateHeaderIndicators()
         (activity as? MatchDetailActivity)?.latestDetail?.let { onGameDetailUpdated(it) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        (activity as? MatchDetailActivity)?.latestDetail?.let { onGameDetailUpdated(it) }
+    }
+
+    override fun onPause() {
+        renderGeneration += 1
+        renderJob?.cancel()
+        renderJob = null
+        super.onPause()
     }
 
     private fun inflateStatHeaders() {
@@ -164,6 +178,7 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
             SortState(column = column, descending = true)
         }
         setCurrentSortState(next)
+        lastRenderSignature = ""
         renderList()
     }
 
@@ -226,6 +241,18 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
             current?.boxScoreParseFailed == true -> getString(R.string.boxscore_parse_failed)
             else -> getString(R.string.empty_boxscore)
         }
+        val signature = listOf(
+            current?.eventId.orEmpty(),
+            showingAway.toString(),
+            sortState.column.name,
+            sortState.descending.toString(),
+            teamCode,
+            current?.boxScoreFingerprint().orEmpty(),
+            current?.boxScoreParseFailed.toString()
+        ).joinToString("|")
+        if (signature == lastRenderSignature && adapter.itemCount == rawPlayers.size) {
+            return
+        }
         val previous = adapter.snapshot()
         val generation = ++renderGeneration
         renderJob?.cancel()
@@ -239,11 +266,22 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
                 PreparedBoxScore(sorted, sortState, teamCode, teamLogoUrl, emptyMessage, diff)
             }
             if (generation != renderGeneration || _binding == null) return@launch
-            adapter.applyPrepared(prepared)
+            applyPreparedSafely(b.rvBoxScore, prepared)
+            lastRenderSignature = signature
             b.tvBoxEmpty.text = prepared.emptyMessage
             b.tvBoxEmpty.visibility = if (prepared.players.isEmpty()) View.VISIBLE else View.GONE
             b.rvBoxScore.visibility = if (prepared.players.isEmpty()) View.GONE else View.VISIBLE
         }
+    }
+
+    private fun applyPreparedSafely(recyclerView: RecyclerView, prepared: PreparedBoxScore) {
+        if (recyclerView.isComputingLayout) {
+            recyclerView.post {
+                if (_binding != null) applyPreparedSafely(recyclerView, prepared)
+            }
+            return
+        }
+        adapter.applyPrepared(prepared)
     }
 
     private fun sortPlayers(players: List<PlayerBoxScore>, state: SortState): List<PlayerBoxScore> {
@@ -316,6 +354,7 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
         renderGeneration += 1
         renderJob?.cancel()
         renderJob = null
+        lastRenderSignature = ""
         scrollSync.clear()
         headerViews.clear()
         super.onDestroyView()
@@ -367,12 +406,18 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
         }
 
         override fun onBindViewHolder(holder: VH, position: Int) {
+            if (position < 0 || position >= items.size) return
             holder.bind(items[position], position, activeCol, teamCode, teamLogoUrl)
         }
 
         override fun onViewRecycled(holder: VH) {
             holder.recycle()
             super.onViewRecycled(holder)
+        }
+
+        override fun onViewAttachedToWindow(holder: VH) {
+            super.onViewAttachedToWindow(holder)
+            holder.reattachScroll()
         }
 
         override fun getItemCount(): Int = items.size
@@ -383,13 +428,14 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
             private val scrollSync: BoxScoreScrollSync
         ) : RecyclerView.ViewHolder(itemView) {
             private val playerCell: View = itemView.findViewById(R.id.box_player_cell)
-            private val statsScroll: HorizontalScrollView = itemView.findViewById(R.id.hsv_box_stats)
+            private val statsScroll: SyncedStatsScrollView = itemView.findViewById(R.id.hsv_box_stats)
             private val statsRow: LinearLayout = itemView.findViewById(R.id.box_stats_row)
             private val headshot: ImageView = itemView.findViewById(R.id.iv_p_headshot)
             private val teamBadge: ImageView = itemView.findViewById(R.id.iv_p_team_badge)
             private val name: TextView = itemView.findViewById(R.id.tv_p_name)
             private val meta: TextView = itemView.findViewById(R.id.tv_p_meta)
             private val statViews = linkedMapOf<SortColumn, TextView>()
+            private var imageJob: Job? = null
 
             init {
                 val density = itemView.resources.displayMetrics.density
@@ -409,7 +455,16 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
                 scrollSync.attach(statsScroll)
             }
 
+            fun reattachScroll() {
+                scrollSync.attach(statsScroll)
+            }
+
             fun recycle() {
+                imageJob?.cancel()
+                imageJob = null
+                itemView.tag = null
+                headshot.setImageDrawable(null)
+                teamBadge.setImageDrawable(null)
                 scrollSync.detach(statsScroll)
             }
 
@@ -449,30 +504,37 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
                 headshot.alpha = if (p.dnp) 0.65f else 1f
 
                 if (!samePlayer) {
+                    imageJob?.cancel()
+                    imageJob = null
                     headshot.setImageResource(R.drawable.ic_player_placeholder)
                     teamBadge.setImageResource(R.drawable.ic_nba_logo_fallback)
                 }
 
-                val cachedHeadshot = NbaRepository.getCachedHeadshotBitmap(ctx, cacheKey)
+                val cachedHeadshot = NbaRepository.peekCachedHeadshotBitmap(cacheKey)
                 if (cachedHeadshot != null) {
                     headshot.setImageBitmap(cachedHeadshot)
-                } else if (p.headshotUrl.isNotBlank()) {
-                    scope.launch {
-                        val bmp = NbaRepository.loadOrFetchHeadshotBitmap(ctx, cacheKey, p.headshotUrl)
-                        if (itemView.tag == cacheKey && bmp != null) {
-                            headshot.setImageBitmap(bmp)
-                        }
-                    }
                 }
-
-                val cachedLogo = NbaRepository.getCachedLogoBitmap(ctx, teamCode)
+                val cachedLogo = NbaRepository.peekCachedLogoBitmap(teamCode)
                 if (cachedLogo != null) {
                     teamBadge.setImageBitmap(cachedLogo)
-                } else if (teamCode.isNotBlank() && teamLogoUrl.isNotBlank()) {
-                    scope.launch {
-                        val bmp = NbaRepository.loadOrFetchLogoBitmap(ctx, teamCode, teamLogoUrl)
-                        if (itemView.tag == cacheKey && bmp != null) {
-                            teamBadge.setImageBitmap(bmp)
+                }
+
+                val needsHeadshot = cachedHeadshot == null && p.headshotUrl.isNotBlank()
+                val needsLogo = cachedLogo == null && teamCode.isNotBlank() && teamLogoUrl.isNotBlank()
+                if ((needsHeadshot || needsLogo) && (imageJob?.isActive != true || !samePlayer)) {
+                    imageJob?.cancel()
+                    imageJob = scope.launch {
+                        if (needsHeadshot) {
+                            val bmp = NbaRepository.loadOrFetchHeadshotBitmap(ctx, cacheKey, p.headshotUrl)
+                            if (itemView.tag == cacheKey && bmp != null) {
+                                headshot.setImageBitmap(bmp)
+                            }
+                        }
+                        if (needsLogo) {
+                            val bmp = NbaRepository.loadOrFetchLogoBitmap(ctx, teamCode, teamLogoUrl)
+                            if (itemView.tag == cacheKey && bmp != null) {
+                                teamBadge.setImageBitmap(bmp)
+                            }
                         }
                     }
                 }
@@ -516,31 +578,31 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
 }
 
 internal class BoxScoreScrollSync {
-    private val views = linkedSetOf<HorizontalScrollView>()
+    private val views = linkedSetOf<SyncedStatsScrollView>()
     private var offsetX: Int = 0
     private var syncing: Boolean = false
 
-    fun attach(view: HorizontalScrollView) {
+    fun attach(view: SyncedStatsScrollView) {
         views.add(view)
-        view.setOnScrollChangeListener { v, scrollX, _, _, _ ->
-            if (syncing) return@setOnScrollChangeListener
+        view.setOnOffsetChangeListener { source, scrollX ->
+            if (syncing) return@setOnOffsetChangeListener
             syncing = true
             offsetX = scrollX
             views.forEach { other ->
-                if (other !== v && other.scrollX != scrollX) {
-                    other.scrollTo(scrollX, 0)
+                if (other !== source && other.currentOffsetX() != scrollX) {
+                    other.scrollToOffset(scrollX)
                 }
             }
             syncing = false
         }
-        if (view.scrollX != offsetX) {
-            view.post { view.scrollTo(offsetX, 0) }
+        if (view.currentOffsetX() != offsetX) {
+            view.scrollToOffset(offsetX)
         }
     }
 
-    fun detach(view: HorizontalScrollView) {
+    fun detach(view: SyncedStatsScrollView) {
         views.remove(view)
-        view.setOnScrollChangeListener(null as View.OnScrollChangeListener?)
+        view.setOnOffsetChangeListener(null)
     }
 
     fun clear() {

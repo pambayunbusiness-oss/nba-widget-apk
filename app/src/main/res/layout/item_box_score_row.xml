@@ -72,14 +72,11 @@
         </LinearLayout>
     </LinearLayout>
 
-    <HorizontalScrollView
+    <com.pambayun.nbawidget.ui.SyncedStatsScrollView
         android:id="@+id/hsv_box_stats"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:fillViewport="false"
-        android:overScrollMode="never"
-        android:scrollbars="none">
+        android:layout_weight="1">
 
         <LinearLayout
             android:id="@+id/box_stats_row"
@@ -88,5 +85,5 @@
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingEnd="6dp" />
-    </HorizontalScrollView>
+    </com.pambayun.nbawidget.ui.SyncedStatsScrollView>
 </LinearLayout>
