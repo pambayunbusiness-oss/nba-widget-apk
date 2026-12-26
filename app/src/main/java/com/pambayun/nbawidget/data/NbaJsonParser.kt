@@ -237,8 +237,11 @@ object NbaJsonParser {
 
     fun parseGameDetail(jsonText: String, fromCache: Boolean): GameDetail {
         val root = JSONObject(jsonText)
+        if (NbaEspnBoxScoreParser.looksLikeEspnSummary(root) && !root.has("boxScore") && !root.has("eventId")) {
+            parseEspnSummaryDetail(root, fromCache)?.let { return it }
+        }
         val statsObj = root.optJSONObject("teamStats")
-        val boxObj = root.optJSONObject("boxScore")
+        val boxObj = root.optJSONObject("boxScore") ?: root.optJSONObject("boxscore")
         val seasonType = root.optInt("seasonType", 2)
         val updatedAt = root.optString("updatedAt", "")
         val updatedAtEpoch = FeedStatusHelper.parseUpdatedAtEpochSeconds(updatedAt)
@@ -253,6 +256,37 @@ object NbaJsonParser {
             fromCache = fromCache,
             isBasketball = true
         )
+        val awayTeam = parseTeam(root.optJSONObject("away"))
+        val homeTeam = parseTeam(root.optJSONObject("home"))
+        var awayBox = parseBoxScoreList(boxObj?.optJSONArray("away"))
+        var homeBox = parseBoxScoreList(boxObj?.optJSONArray("home"))
+        var parseFailed = false
+        if (awayBox.isEmpty() && homeBox.isEmpty() && root.optJSONObject("boxscore") != null) {
+            val espnBox = NbaEspnBoxScoreParser.parseBoxScore(
+                root = root,
+                awayCode = awayTeam.code,
+                homeCode = homeTeam.code
+            )
+            parseFailed = espnBox.parseFailed
+            if (espnBox.hasPlayers) {
+                awayBox = espnBox.away
+                homeBox = espnBox.home
+            }
+        }
+        var awayStats = parseTeamStats(statsObj?.optJSONObject("away"))
+        var homeStats = parseTeamStats(statsObj?.optJSONObject("home"))
+        if (!awayStats.hasAnyData() && !homeStats.hasAnyData() && root.optJSONObject("boxscore") != null) {
+            val espnStats = NbaEspnBoxScoreParser.parseTeamStats(root, awayTeam.code, homeTeam.code)
+            if (espnStats.away.hasAnyData() || espnStats.home.hasAnyData()) {
+                awayStats = espnStats.away
+                homeStats = espnStats.home
+            }
+        }
+        var plays = parsePlayList(root.optJSONArray("playByPlay"))
+        if (plays.isEmpty()) {
+            plays = NbaEspnBoxScoreParser.parsePlayByPlay(root)
+        }
+
         return GameDetail(
             eventId = root.optString("eventId", ""),
             updatedAt = updatedAt,
@@ -260,13 +294,13 @@ object NbaJsonParser {
             statusText = root.optString("statusText", ""),
             tipoffWib = root.optString("tipoffWib", ""),
             venue = root.optString("venue", ""),
-            away = parseTeam(root.optJSONObject("away")),
-            home = parseTeam(root.optJSONObject("home")),
-            awayStats = parseTeamStats(statsObj?.optJSONObject("away")),
-            homeStats = parseTeamStats(statsObj?.optJSONObject("home")),
-            awayBoxScore = parseBoxScoreList(boxObj?.optJSONArray("away")),
-            homeBoxScore = parseBoxScoreList(boxObj?.optJSONArray("home")),
-            playByPlay = parsePlayList(root.optJSONArray("playByPlay")),
+            away = awayTeam,
+            home = homeTeam,
+            awayStats = awayStats,
+            homeStats = homeStats,
+            awayBoxScore = awayBox,
+            homeBoxScore = homeBox,
+            playByPlay = plays,
             odds = parseOdds(root.optJSONObject("odds")),
             seasonType = seasonType,
             seasonTypeLabel = root.optString("seasonTypeLabel", if (seasonType == 3) "Playoffs" else if (seasonType == 5) "Play-In" else "Regular Season"),
@@ -275,7 +309,91 @@ object NbaJsonParser {
             fromCache = fromCache,
             stale = freshness.isStale,
             updatedAtEpoch = updatedAtEpoch,
-            fetchedAtEpochMs = System.currentTimeMillis()
+            fetchedAtEpochMs = System.currentTimeMillis(),
+            boxScoreParseFailed = parseFailed
+        )
+    }
+
+    private fun parseEspnSummaryDetail(root: JSONObject, fromCache: Boolean): GameDetail? {
+        val header = root.optJSONObject("header") ?: return null
+        val eventId = header.optString("id", "").trim()
+        val comp = header.optJSONArray("competitions")?.optJSONObject(0) ?: return null
+        val competitors = comp.optJSONArray("competitors") ?: return null
+        var homeObj: JSONObject? = null
+        var awayObj: JSONObject? = null
+        for (i in 0 until competitors.length()) {
+            val c = competitors.optJSONObject(i) ?: continue
+            when (c.optString("homeAway", "").lowercase(Locale.US)) {
+                "home" -> homeObj = c
+                "away" -> awayObj = c
+            }
+        }
+        if (homeObj == null || awayObj == null) return null
+        val awayTeam = parseEspnCompetitor(awayObj)
+        val homeTeam = parseEspnCompetitor(homeObj)
+        val statusObj = comp.optJSONObject("status") ?: JSONObject()
+        val typeObj = statusObj.optJSONObject("type") ?: JSONObject()
+        val status = FeedStatusHelper.normalizeEspnStatus(
+            state = typeObj.optString("state", ""),
+            name = typeObj.optString("name", ""),
+            detail = typeObj.optString("detail", ""),
+            shortDetail = typeObj.optString("shortDetail", "")
+        )
+        val statusText = FeedStatusHelper.formatEspnDisplayStatus(
+            isBasketball = true,
+            normalizedStatus = status,
+            statusName = typeObj.optString("name", ""),
+            shortDetail = typeObj.optString("shortDetail", ""),
+            detail = typeObj.optString("detail", ""),
+            period = statusObj.optInt("period", 0),
+            clock = statusObj.optString("displayClock", "").trim()
+        )
+        val espnBox = NbaEspnBoxScoreParser.parseBoxScore(root, awayTeam.code, homeTeam.code)
+        val espnStats = NbaEspnBoxScoreParser.parseTeamStats(root, awayTeam.code, homeTeam.code)
+        val nowEpoch = FeedStatusHelper.nowEpochSeconds()
+        return GameDetail(
+            eventId = eventId,
+            updatedAt = FeedStatusHelper.formatIsoUtc(nowEpoch),
+            status = status,
+            statusText = statusText,
+            tipoffWib = "",
+            venue = root.optJSONObject("gameInfo")?.optJSONObject("venue")?.optString("fullName", "").orEmpty(),
+            away = awayTeam,
+            home = homeTeam,
+            awayStats = espnStats.away,
+            homeStats = espnStats.home,
+            awayBoxScore = espnBox.away,
+            homeBoxScore = espnBox.home,
+            playByPlay = NbaEspnBoxScoreParser.parsePlayByPlay(root),
+            odds = parseOdds(root.optJSONObject("odds")),
+            fromCache = fromCache,
+            stale = false,
+            updatedAtEpoch = nowEpoch,
+            fetchedAtEpochMs = System.currentTimeMillis(),
+            boxScoreParseFailed = espnBox.parseFailed
+        )
+    }
+
+    private fun parseEspnCompetitor(obj: JSONObject): TeamInfo {
+        val team = obj.optJSONObject("team") ?: JSONObject()
+        val code = NbaEspnBoxScoreParser.canonicalNbaCode(team.optString("abbreviation", ""))
+        val logo = team.optString("logo", "").ifBlank {
+            val logos = team.optJSONArray("logos")
+            logos?.optJSONObject(0)?.optString("href", "").orEmpty()
+        }
+        val scoreRaw = obj.opt("score")
+        val score = when (scoreRaw) {
+            is JSONObject -> scoreRaw.optString("displayValue", scoreRaw.optString("value", "0"))
+            is Number -> scoreRaw.toInt().toString()
+            else -> scoreRaw?.toString()?.trim().orEmpty()
+        }.ifBlank { "0" }
+        return TeamInfo(
+            code = code,
+            name = team.optString("displayName", code),
+            shortName = team.optString("shortDisplayName", team.optString("name", code)),
+            logo = logo,
+            score = score,
+            record = ""
         )
     }
 
@@ -394,21 +512,23 @@ object NbaJsonParser {
                     "https://a.espncdn.com/i/headshots/nba/players/full/$athleteId.png"
                 else -> ""
             }
+            val dnp = p.optBoolean("dnp", false) ||
+                optCleanString(p, "min").equals("DNP", ignoreCase = true)
             list.add(
                 PlayerBoxScore(
-                    name = p.optString("name", "-"),
-                    position = p.optString("position", ""),
+                    name = optCleanString(p, "name").ifBlank { "-" },
+                    position = optCleanString(p, "position"),
                     starter = p.optBoolean("starter", false),
-                    dnp = p.optBoolean("dnp", false),
-                    min = p.optString("min", "-"),
-                    pts = p.optString("pts", "-"),
-                    reb = p.optString("reb", "-"),
-                    ast = p.optString("ast", "-"),
-                    stl = p.optString("stl", "-"),
-                    blk = p.optString("blk", "-"),
-                    fg = p.optString("fg", "-"),
-                    threePt = p.optString("threePt", "-"),
-                    ft = p.optString("ft", "-"),
+                    dnp = dnp,
+                    min = NbaEspnBoxScoreParser.normalizeMinutes(optCleanString(p, "min"), dnp),
+                    pts = NbaEspnBoxScoreParser.normalizeCountingStat(optCleanString(p, "pts"), dnp),
+                    reb = NbaEspnBoxScoreParser.normalizeCountingStat(optCleanString(p, "reb"), dnp),
+                    ast = NbaEspnBoxScoreParser.normalizeCountingStat(optCleanString(p, "ast"), dnp),
+                    stl = NbaEspnBoxScoreParser.normalizeCountingStat(optCleanString(p, "stl"), dnp),
+                    blk = NbaEspnBoxScoreParser.normalizeCountingStat(optCleanString(p, "blk"), dnp),
+                    fg = NbaEspnBoxScoreParser.normalizeCountingStat(optCleanString(p, "fg"), dnp, shooting = true),
+                    threePt = NbaEspnBoxScoreParser.normalizeCountingStat(optCleanString(p, "threePt"), dnp, shooting = true),
+                    ft = NbaEspnBoxScoreParser.normalizeCountingStat(optCleanString(p, "ft"), dnp, shooting = true),
                     athleteId = athleteId,
                     headshotUrl = headshotUrl,
                     jersey = optCleanString(p, "jersey")

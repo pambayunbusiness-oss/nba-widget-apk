@@ -326,7 +326,8 @@ object LiveOverrideStore {
 
     /**
      * Merges stored ESPN live_override snapshot on top of a repo NBA GameDetail.
-     * Preserves odds (Decimal 2 decimals), teamStats, boxScore, and playByPlay from repo_feed.
+     * Score/clock updates never wipe teamStats, boxScore, playByPlay, or Decimal odds.
+     * Player box scores are filled separately from the ESPN summary payload.
      */
     fun mergeNbaGameDetail(
         detail: GameDetail,
