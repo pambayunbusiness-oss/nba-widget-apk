@@ -8,9 +8,11 @@ import androidx.lifecycle.lifecycleScope
 import androidx.viewpager2.adapter.FragmentStateAdapter
 import com.google.android.material.tabs.TabLayoutMediator
 import com.pambayun.nbawidget.R
+import com.pambayun.nbawidget.data.FeedStatusHelper
 import com.pambayun.nbawidget.data.GameDetail
 import com.pambayun.nbawidget.data.NbaRepository
 import com.pambayun.nbawidget.databinding.ActivityMatchDetailBinding
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 interface MatchDetailListener {
@@ -24,17 +26,32 @@ class MatchDetailActivity : AppCompatActivity() {
     var latestDetail: GameDetail? = null
         private set
 
+    private var loadJob: Job? = null
+    private var loadGeneration: Int = 0
+    private var ownsLaunchGuard: Boolean = false
+    private var launchKey: String = ""
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        eventId = intent.getStringExtra(EXTRA_EVENT_ID).orEmpty()
+        launchKey = "nba:$eventId"
+        if (!MatchDetailLaunchGuard.acceptLaunch(launchKey)) {
+            finish()
+            return
+        }
+        ownsLaunchGuard = true
+
         binding = ActivityMatchDetailBinding.inflate(layoutInflater)
         setContentView(binding.root)
         EdgeToEdgeHelper.applySafeArea(this, binding.detailRoot, binding.detailHeader)
 
-        eventId = intent.getStringExtra(EXTRA_EVENT_ID).orEmpty()
         bindHeaderFromIntent()
 
         binding.btnBack.setOnClickListener { finish() }
-        binding.btnDetailRefresh.setOnClickListener { fetchLatestDetail(forceRefresh = true) }
+        binding.btnDetailRefresh.setOnClickListener {
+            cancelMatchJobs()
+            fetchLatestDetail(forceRefresh = true, generation = loadGeneration)
+        }
 
         val adapter = DetailPagerAdapter(this)
         binding.viewPager.adapter = adapter
@@ -54,23 +71,74 @@ class MatchDetailActivity : AppCompatActivity() {
             binding.viewPager.setCurrentItem(defaultTab, false)
         }
 
-        // Load cached JSON immediately for instant offline viewing
         if (eventId.isNotEmpty()) {
-            val cached = NbaRepository.loadCachedGameDetail(this, eventId)
-            if (cached != null) {
-                applyDetail(cached)
-            }
-            fetchLatestDetail(forceRefresh = false)
+            openMatch(allowNetwork = true)
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val nextEventId = intent.getStringExtra(EXTRA_EVENT_ID).orEmpty()
+        if (nextEventId.isBlank() || nextEventId == eventId) return
+        cancelMatchJobs()
+        if (ownsLaunchGuard) MatchDetailLaunchGuard.release(launchKey)
+        eventId = nextEventId
+        launchKey = "nba:$eventId"
+        ownsLaunchGuard = MatchDetailLaunchGuard.acceptLaunch(launchKey)
+        if (!ownsLaunchGuard) {
+            finish()
+            return
+        }
+        latestDetail = null
+        bindHeaderFromIntent()
+        openMatch(allowNetwork = true)
     }
 
     override fun onResume() {
         super.onResume()
-        if (eventId.isNotEmpty()) {
-            val cached = NbaRepository.loadCachedGameDetail(this, eventId)
-            val current = latestDetail
-            if (cached != null && (current == null || cached.updatedAtEpoch > current.updatedAtEpoch || (cached.isLiveOverride && cached.liveOverrideEpoch > current.liveOverrideEpoch))) {
-                applyDetail(cached)
+        if (!ownsLaunchGuard || eventId.isEmpty() || loadJob?.isActive == true) return
+        val live = FeedStatusHelper.normalizeStatus(latestDetail?.status.orEmpty()) == FeedStatusHelper.STATUS_LIVE
+        if (latestDetail == null || live) {
+            openMatch(allowNetwork = true)
+        }
+    }
+
+    override fun onStop() {
+        cancelMatchJobs()
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        cancelMatchJobs()
+        if (ownsLaunchGuard) {
+            MatchDetailLaunchGuard.release(launchKey)
+            ownsLaunchGuard = false
+        }
+        super.onDestroy()
+    }
+
+    private fun cancelMatchJobs() {
+        loadGeneration += 1
+        loadJob?.cancel()
+        loadJob = null
+    }
+
+    private fun openMatch(allowNetwork: Boolean) {
+        if (eventId.isEmpty()) return
+        val generation = ++loadGeneration
+        loadJob?.cancel()
+        loadJob = lifecycleScope.launch {
+            val cached = NbaRepository.loadCachedGameDetailAsync(this@MatchDetailActivity, eventId)
+            if (generation != loadGeneration || isFinishing || isDestroyed) return@launch
+            if (cached != null) applyDetail(cached)
+
+            val status = FeedStatusHelper.normalizeStatus(
+                cached?.status ?: intent.getStringExtra(EXTRA_STATUS).orEmpty()
+            )
+            val needsLiveFallback = status == FeedStatusHelper.STATUS_LIVE
+            if (allowNetwork && (needsLiveFallback || cached == null)) {
+                fetchLatestDetail(forceRefresh = false, generation = generation)
             }
         }
     }
@@ -103,17 +171,18 @@ class MatchDetailActivity : AppCompatActivity() {
         }
     }
 
-    private fun fetchLatestDetail(forceRefresh: Boolean = false) {
-        if (eventId.isEmpty()) return
+    private fun fetchLatestDetail(forceRefresh: Boolean = false, generation: Int = loadGeneration) {
+        if (eventId.isEmpty() || !::binding.isInitialized) return
         binding.progressDetail.visibility = View.VISIBLE
         binding.btnDetailRefresh.isEnabled = false
-        lifecycleScope.launch {
+        loadJob = lifecycleScope.launch {
             try {
                 val detail = NbaRepository.fetchGameDetail(
                     this@MatchDetailActivity,
                     eventId,
                     forceRefresh = forceRefresh
                 )
+                if (generation != loadGeneration || isFinishing || isDestroyed) return@launch
                 if (detail != null) {
                     applyDetail(detail)
                     if (forceRefresh && detail.isLiveOverride) {
@@ -127,8 +196,10 @@ class MatchDetailActivity : AppCompatActivity() {
                     }
                 }
             } finally {
-                binding.progressDetail.visibility = View.GONE
-                binding.btnDetailRefresh.isEnabled = true
+                if (::binding.isInitialized && !isDestroyed) {
+                    binding.progressDetail.visibility = View.GONE
+                    binding.btnDetailRefresh.isEnabled = true
+                }
             }
         }
     }

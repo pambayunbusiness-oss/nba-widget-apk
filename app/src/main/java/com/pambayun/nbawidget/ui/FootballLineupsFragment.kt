@@ -67,14 +67,18 @@ class FootballLineupsFragment : Fragment(), FootballMatchDetailListener {
         binding.tvLineupAwayHeader.text = "${detail.away.code}$awayFormation"
         binding.tvLineupHomeHeader.text = "${detail.home.code}$homeFormation"
 
+        val prepared = (activity as? FootballMatchDetailActivity)?.latestPrepared
+            ?.takeIf { it.detail.eventId == detail.eventId }
         binding.footballPitchView.setLineups(
             away = lu.away,
             home = lu.home,
-            scope = viewLifecycleOwner.lifecycleScope
+            scope = viewLifecycleOwner.lifecycleScope,
+            awayCoords = prepared?.awayPitchCoords,
+            homeCoords = prepared?.homePitchCoords
         )
 
-        val homeSubs = FootballMatchEvents.sortBench(lu.home?.substitutes.orEmpty())
-        val awaySubs = FootballMatchEvents.sortBench(lu.away?.substitutes.orEmpty())
+        val homeSubs = prepared?.homeBench ?: FootballMatchEvents.sortBench(lu.home?.substitutes.orEmpty())
+        val awaySubs = prepared?.awayBench ?: FootballMatchEvents.sortBench(lu.away?.substitutes.orEmpty())
         binding.benchContainer.visibility = View.VISIBLE
         populateSubsList(
             container = binding.listSubsHome,

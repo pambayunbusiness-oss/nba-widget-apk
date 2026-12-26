@@ -28,6 +28,13 @@ object NbaRepository {
 
     private val requestNonce = AtomicInteger(0)
 
+    private data class CachedNbaDetail(
+        val stamp: String,
+        val detail: GameDetail
+    )
+
+    private val detailMemory = LruCache<String, CachedNbaDetail>(32)
+
     // Memory caches prevent flicker while scrolling RecyclerViews
     private val logoMemoryCache = object : LruCache<String, Bitmap>(64) {}
     private val headshotMemoryCache = object : LruCache<String, Bitmap>(120) {}
@@ -111,9 +118,30 @@ object NbaRepository {
     }
 
     fun loadCachedGameDetail(context: Context, eventId: String): GameDetail? {
+        val stamp = nbaDetailStamp(context, eventId)
+        detailMemory.get(eventId)?.let { cached ->
+            if (cached.stamp == stamp) return cached.detail
+        }
         val repoDetail = loadCachedRepoGameDetail(context, eventId) ?: return null
         val overrideSnap = LiveOverrideStore.loadSnapshot(context, LiveOverrideStore.SCOPE_NBA)
-        return LiveOverrideStore.mergeNbaGameDetail(repoDetail, overrideSnap)
+        val merged = LiveOverrideStore.mergeNbaGameDetail(repoDetail, overrideSnap)
+        detailMemory.put(eventId, CachedNbaDetail(nbaDetailStamp(context, eventId), merged))
+        return merged
+    }
+
+    suspend fun loadCachedGameDetailAsync(context: Context, eventId: String): GameDetail? =
+        withContext(Dispatchers.Default) {
+            loadCachedGameDetail(context, eventId)
+        }
+
+    private fun nbaDetailStamp(context: Context, eventId: String): String {
+        val fileStamp = gameDetailFile(context, eventId).takeIf { it.exists() }?.lastModified() ?: 0L
+        val overrideEpoch = LiveOverrideStore.loadSnapshot(context, LiveOverrideStore.SCOPE_NBA)
+            ?.entries
+            ?.firstOrNull { it.eventId == eventId }
+            ?.fetchedAtEpoch
+            ?: 0L
+        return "$fileStamp:$overrideEpoch"
     }
 
     suspend fun fetchSchedule(
@@ -233,17 +261,21 @@ object NbaRepository {
                     newEntries = listOf(summaryEntry),
                     fetchedAtEpoch = nowEpoch
                 )
-                return@withContext LiveOverrideStore.mergeNbaGameDetail(
+                val merged = LiveOverrideStore.mergeNbaGameDetail(
                     detail = baseDetail,
                     snapshot = savedSnap,
                     nowEpoch = nowEpoch,
                     overrideFetchFailed = false
                 )
+                detailMemory.put(eventId, CachedNbaDetail(nbaDetailStamp(context, eventId), merged))
+                return@withContext merged
             }
         }
 
         val existingOverride = LiveOverrideStore.loadSnapshot(context, LiveOverrideStore.SCOPE_NBA)
-        LiveOverrideStore.mergeNbaGameDetail(baseDetail, existingOverride, nowEpoch = nowEpoch)
+        val merged = LiveOverrideStore.mergeNbaGameDetail(baseDetail, existingOverride, nowEpoch = nowEpoch)
+        detailMemory.put(eventId, CachedNbaDetail(nbaDetailStamp(context, eventId), merged))
+        merged
     }
 
     fun getCachedLogoBitmap(context: Context, teamCode: String): Bitmap? {

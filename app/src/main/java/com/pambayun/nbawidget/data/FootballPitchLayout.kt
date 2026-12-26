@@ -42,6 +42,26 @@ object FootballPitchLayout {
         return placed
     }
 
+    fun screenCoords(
+        starters: List<FootballLineupPlayer>,
+        formation: String?,
+        isHome: Boolean
+    ): List<Pair<Float, Float>> {
+        val shown = starters.take(11)
+        val raw = rawCoords(shown, formation)
+        return shown.indices.map { idx ->
+            val point = raw.getOrNull(idx)
+            val rawX = (point?.x ?: 0.5f).coerceIn(0.08f, 0.92f)
+            val rawY = (point?.y ?: 0.5f).coerceIn(0.08f, 0.96f)
+            val t = ((rawY - 0.12f) / (0.94f - 0.12f)).coerceIn(0f, 1f)
+            if (isHome) {
+                rawX to (0.57f + t * 0.34f)
+            } else {
+                (1f - rawX).coerceIn(0.08f, 0.92f) to (0.43f - t * 0.34f)
+            }
+        }
+    }
+
     fun withComputedCoords(
         starters: List<FootballLineupPlayer>,
         formation: String?
