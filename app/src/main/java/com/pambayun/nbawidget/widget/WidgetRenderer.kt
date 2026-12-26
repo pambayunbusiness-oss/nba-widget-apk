@@ -36,16 +36,6 @@ object WidgetRenderer {
         if (widgetIds.isEmpty()) return
 
         val resolvedFeed = feed ?: NbaRepository.loadCachedSchedule(context)
-        val hasFreshLive = resolvedFeed?.games?.any { game ->
-            FeedStatusHelper.evaluateMatchFreshness(
-                rawStatus = game.status,
-                startEpoch = game.tipoffEpoch,
-                feedUpdatedAtEpoch = game.feedUpdatedAtEpoch.takeIf { it > 0L } ?: resolvedFeed.updatedAtEpoch,
-                explicitFeedStale = game.feedStale || resolvedFeed.stale,
-                fromCache = game.fromCache || resolvedFeed.fromCache,
-                isBasketball = true
-            ).state == FeedStatusHelper.MatchState.LIVE_FRESH
-        } == true
         val hasAnyLive = resolvedFeed?.games?.any {
             FeedStatusHelper.normalizeStatus(it.status) == FeedStatusHelper.STATUS_LIVE
         } == true
@@ -55,7 +45,7 @@ object WidgetRenderer {
             hasLiveGames = hasAnyLive
         )
         val fromCache = resolvedFeed?.fromCache ?: true
-        val headerLabel = FeedStatusHelper.buildWidgetHeaderLabel(
+        val freshness = WidgetPresetHelper.resolveFreshness(
             rawUpdatedAt = resolvedFeed?.updatedAt.orEmpty(),
             updatedAtEpoch = resolvedFeed?.updatedAtEpoch ?: 0L,
             fromCache = fromCache,
@@ -63,12 +53,8 @@ object WidgetRenderer {
             isSyncing = isSyncing,
             isLiveOverride = resolvedFeed?.liveOverrideApplied == true && !fromCache && !isFeedStale
         )
-        val dotColor = when {
-            isSyncing -> ContextCompat.getColor(context, R.color.accent_gold)
-            hasFreshLive -> ContextCompat.getColor(context, R.color.status_live_red)
-            fromCache || isFeedStale -> ContextCompat.getColor(context, R.color.accent_gold)
-            else -> ContextCompat.getColor(context, R.color.accent_favorite_green)
-        }
+        val contrastSafe = WidgetPresetHelper.usesContrastSafeChrome(context)
+        val layoutPreset = WidgetPresetHelper.currentPreset(context)
 
         val refreshNonce = if (forceRefresh) {
             NbaPreferences.bumpWidgetRefreshNonce(context)
@@ -82,24 +68,33 @@ object WidgetRenderer {
 
         for (appWidgetId in widgetIds) {
             val views = RemoteViews(context.packageName, R.layout.widget_nba)
-            views.setTextViewText(R.id.widget_row_badge, "$rowLimit laga")
-            views.setTextViewText(R.id.widget_clock_wib, headerLabel)
-            views.setTextColor(R.id.widget_status_dot, dotColor)
+            val rowBadgeLabel = if (layoutPreset == WidgetPresetHelper.PRESET_STANDINGS_PEEK) {
+                "$rowLimit tim"
+            } else {
+                "$rowLimit laga"
+            }
+            views.setTextViewText(R.id.widget_row_badge, rowBadgeLabel)
+            WidgetPresetHelper.bindFreshnessHeader(context, views, freshness)
+            views.setTextColor(R.id.widget_row_badge, ContextCompat.getColor(context, R.color.widget_text_on_contrast))
+            val emptyLabel = if (layoutPreset == WidgetPresetHelper.PRESET_STANDINGS_PEEK) {
+                "Tap refresh untuk memuat klasemen NBA"
+            } else {
+                "Tap refresh untuk memuat jadwal NBA"
+            }
+            views.setTextViewText(R.id.widget_empty, emptyLabel)
 
             // Render dynamic rounded-rect background honoring color + transparency 0..100%
             val options = manager.getAppWidgetOptions(appWidgetId)
             val widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 320).coerceIn(180, 720)
             val heightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 200).coerceIn(100, 720)
-            val bgBitmap = createBackgroundBitmap(widthDp, heightDp, bgColorHex, opacityPct)
+            val bgBitmap = createBackgroundBitmap(widthDp, heightDp, bgColorHex, opacityPct, contrastSafe)
             views.setImageViewBitmap(R.id.widget_bg_image, bgBitmap)
 
-            // Adjust header badge scrim cleanly for transparent vs solid modes
-            val badgeDrawable = if (opacityPct <= 55) {
-                R.drawable.widget_badge_transparent
-            } else {
-                R.drawable.widget_badge_final
-            }
-            views.setInt(R.id.widget_row_badge, "setBackgroundResource", badgeDrawable)
+            views.setInt(
+                R.id.widget_row_badge,
+                "setBackgroundResource",
+                WidgetPresetHelper.headerBadgeBackground(opacityPct, contrastSafe)
+            )
 
             // Header click opens MainActivity so user can tweak rows/colors/favorites easily
             val appIntent = Intent(context, MainActivity::class.java).apply {
@@ -114,6 +109,7 @@ object WidgetRenderer {
             views.setOnClickPendingIntent(R.id.widget_title, appPending)
             views.setOnClickPendingIntent(R.id.widget_nba_logo, appPending)
             views.setOnClickPendingIntent(R.id.widget_clock_wib, appPending)
+            views.setOnClickPendingIntent(R.id.widget_freshness_badge, appPending)
             views.setOnClickPendingIntent(R.id.widget_row_badge, appPending)
 
             // Refresh button broadcast
@@ -138,9 +134,15 @@ object WidgetRenderer {
             views.setRemoteAdapter(R.id.widget_list, serviceIntent)
             views.setEmptyView(R.id.widget_list, R.id.widget_empty)
 
-            // PendingIntent template for tapping any row inside ListView -> MatchDetailActivity
-            val detailTemplate = Intent(context, MatchDetailActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            // Standings peek opens the app; score/ticker rows still open match detail.
+            val detailTemplate = if (layoutPreset == WidgetPresetHelper.PRESET_STANDINGS_PEEK) {
+                Intent(context, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                }
+            } else {
+                Intent(context, MatchDetailActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                }
             }
             val templateFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
@@ -188,7 +190,8 @@ object WidgetRenderer {
         widthDp: Int,
         heightDp: Int,
         colorHex: String,
-        opacityPct: Int
+        opacityPct: Int,
+        contrastSafe: Boolean = false
     ): Bitmap {
         val scale = 2.0f
         val maxSide = 680f
@@ -203,7 +206,9 @@ object WidgetRenderer {
 
         val baseColor = runCatching { Color.parseColor(colorHex) }.getOrDefault(Color.BLACK)
         val clampedOpacity = opacityPct.coerceIn(0, 100)
-        val alpha = ((clampedOpacity * 255f) / 100f).toInt().coerceIn(0, 255)
+        val minContrastOpacity = if (contrastSafe) 60 else 0
+        val effectiveOpacity = maxOf(clampedOpacity, minContrastOpacity)
+        val alpha = ((effectiveOpacity * 255f) / 100f).toInt().coerceIn(0, 255)
         val fillColor = Color.argb(alpha, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor))
 
         val strokePx = (1.1f * scale * fit).coerceAtLeast(1.2f)

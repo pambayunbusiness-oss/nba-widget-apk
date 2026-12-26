@@ -2,6 +2,7 @@ package com.pambayun.nbawidget.widget
 
 import android.content.Context
 import android.content.Intent
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
@@ -12,6 +13,7 @@ import com.pambayun.nbawidget.data.FootballJsonParser
 import com.pambayun.nbawidget.data.FootballLeague
 import com.pambayun.nbawidget.data.FootballPreferences
 import com.pambayun.nbawidget.data.FootballRepository
+import com.pambayun.nbawidget.data.FootballStandingEntry
 import com.pambayun.nbawidget.ui.FootballMatchDetailActivity
 import java.util.Locale
 
@@ -35,8 +37,11 @@ private class FootballWidgetRemoteViewsFactory(
 ) : RemoteViewsService.RemoteViewsFactory {
 
     private var games: List<FootballGame> = emptyList()
+    private var standings: List<FootballStandingEntry> = emptyList()
     private var favorites: Set<String> = emptySet()
     private var opacityPct: Int = FootballPreferences.getWidgetOpacity(context)
+    private var layoutPreset: String = FootballPreferences.getWidgetLayoutPreset(context)
+    private var contrastSafe: Boolean = false
 
     override fun onCreate() {
         loadData()
@@ -49,49 +54,117 @@ private class FootballWidgetRemoteViewsFactory(
     private fun loadData() {
         favorites = FootballPreferences.getFavoriteClubs(context)
         opacityPct = FootballPreferences.getWidgetOpacity(context)
+        layoutPreset = FootballPreferences.getWidgetLayoutPreset(context)
+        contrastSafe = WidgetPresetHelper.usesContrastSafeChrome(context)
         val rowLimit = FootballPreferences.getWidgetRowCount(context)
+        if (layoutPreset == WidgetPresetHelper.PRESET_STANDINGS_PEEK) {
+            val feed = FootballRepository.loadCachedStandings(context, league)
+            standings = feed?.groups.orEmpty()
+                .flatMap { it.entries }
+                .sortedBy { it.rank }
+                .take(rowLimit)
+            games = emptyList()
+            return
+        }
+        standings = emptyList()
         val cached = FootballRepository.loadCachedSchedule(context, league)
         val rawGames = cached?.games.orEmpty()
-        val ordered = if (rawGames.isNotEmpty()) {
-            FootballJsonParser.sortUpcoming(rawGames)
-        } else {
-            FootballJsonParser.sortRecent(cached?.recentResults.orEmpty())
+        val ordered = when {
+            layoutPreset == WidgetPresetHelper.PRESET_LIVE_TICKER -> {
+                val pool = if (rawGames.isNotEmpty()) rawGames else cached?.recentResults.orEmpty()
+                WidgetPresetHelper.sortLiveTickerFootball(pool)
+            }
+            rawGames.isNotEmpty() -> FootballJsonParser.sortUpcoming(rawGames)
+            else -> FootballJsonParser.sortRecent(cached?.recentResults.orEmpty())
         }
         games = ordered.take(rowLimit)
     }
 
     override fun onDestroy() {
         games = emptyList()
+        standings = emptyList()
     }
 
-    override fun getCount(): Int = games.size
+    override fun getCount(): Int = if (layoutPreset == WidgetPresetHelper.PRESET_STANDINGS_PEEK) {
+        standings.size
+    } else {
+        games.size
+    }
 
     override fun getViewAt(position: Int): RemoteViews? {
+        return if (layoutPreset == WidgetPresetHelper.PRESET_STANDINGS_PEEK) {
+            bindStanding(position)
+        } else {
+            bindGame(position)
+        }
+    }
+
+    private fun bindStanding(position: Int): RemoteViews? {
+        val row = standings.getOrNull(position) ?: return null
+        val views = RemoteViews(context.packageName, R.layout.item_widget_standing)
+        val code = row.team.code.ifBlank { row.team.shortName.take(3).uppercase(Locale.US) }
+        val isFav = favorites.contains(code.uppercase(Locale.US))
+        views.setInt(
+            R.id.widget_item_root,
+            "setBackgroundResource",
+            WidgetPresetHelper.rowBackgroundRes(isFav, opacityPct, contrastSafe)
+        )
+        views.setTextViewText(R.id.item_standing_rank, row.rank.toString())
+        views.setTextViewText(R.id.item_standing_name, code)
+        views.setTextViewText(R.id.item_standing_meta, "${row.played} P • ${row.goalDiff}")
+        views.setTextViewText(R.id.item_standing_pts, row.points.toString())
+        views.setTextColor(
+            R.id.item_standing_name,
+            if (isFav) {
+                ContextCompat.getColor(context, R.color.accent_favorite_green)
+            } else {
+                ContextCompat.getColor(context, R.color.widget_text_on_contrast)
+            }
+        )
+        val logo = FootballRepository.getCachedLogoBitmap(context, "${league.key}_$code")
+        if (logo != null) {
+            views.setImageViewBitmap(R.id.item_standing_logo, logo)
+        } else {
+            views.setImageViewResource(R.id.item_standing_logo, R.drawable.ic_football_team_fallback)
+        }
+        views.setOnClickFillInIntent(R.id.widget_item_root, Intent())
+        return views
+    }
+
+    private fun bindGame(position: Int): RemoteViews? {
         val game = games.getOrNull(position) ?: return null
         val views = RemoteViews(context.packageName, R.layout.item_widget_football_game)
 
         val greenColor = ContextCompat.getColor(context, R.color.accent_favorite_green)
-        val whiteColor = ContextCompat.getColor(context, R.color.text_primary)
+        val whiteColor = ContextCompat.getColor(context, R.color.widget_text_on_contrast)
         val isHomeFav = favorites.contains(game.home.code.uppercase(Locale.US))
         val isAwayFav = favorites.contains(game.away.code.uppercase(Locale.US))
         val isFavRow = isHomeFav || isAwayFav
+        val compact = layoutPreset == WidgetPresetHelper.PRESET_COMPACT_SCORE
+        val ticker = layoutPreset == WidgetPresetHelper.PRESET_LIVE_TICKER
 
-        val rowBgRes = when {
-            isFavRow && opacityPct <= 20 -> R.drawable.widget_row_favorite_transparent
-            isFavRow && opacityPct <= 55 -> R.drawable.widget_row_favorite_glass
-            isFavRow -> R.drawable.widget_pill_favorite
-            opacityPct <= 20 -> R.drawable.widget_row_transparent
-            opacityPct <= 55 -> R.drawable.widget_row_glass
-            else -> R.drawable.widget_row_dark
-        }
-        views.setInt(R.id.widget_item_root, "setBackgroundResource", rowBgRes)
+        views.setInt(
+            R.id.widget_item_root,
+            "setBackgroundResource",
+            WidgetPresetHelper.rowBackgroundRes(isFavRow, opacityPct, contrastSafe)
+        )
         views.setViewVisibility(R.id.item_fav_star, if (isFavRow) View.VISIBLE else View.GONE)
+        if (compact) {
+            views.setViewPadding(R.id.widget_item_root, 10, 4, 10, 4)
+            views.setTextViewTextSize(R.id.item_home_code, TypedValue.COMPLEX_UNIT_SP, 11f)
+            views.setTextViewTextSize(R.id.item_away_code, TypedValue.COMPLEX_UNIT_SP, 11f)
+            views.setTextViewTextSize(R.id.item_home_score, TypedValue.COMPLEX_UNIT_SP, 13f)
+            views.setTextViewTextSize(R.id.item_away_score, TypedValue.COMPLEX_UNIT_SP, 13f)
+        }
 
         // Football standard order: HOME vs AWAY
         views.setTextViewText(R.id.item_home_code, game.home.code.ifBlank { game.home.shortName.take(3).uppercase(Locale.US) })
         views.setTextViewText(R.id.item_away_code, game.away.code.ifBlank { game.away.shortName.take(3).uppercase(Locale.US) })
         views.setTextColor(R.id.item_home_code, if (isHomeFav) greenColor else whiteColor)
         views.setTextColor(R.id.item_away_code, if (isAwayFav) greenColor else whiteColor)
+        views.setTextColor(R.id.item_home_score, whiteColor)
+        views.setTextColor(R.id.item_away_score, whiteColor)
+        views.setTextColor(R.id.item_status_badge, whiteColor)
 
         val homeBitmap = FootballRepository.getCachedLogoBitmap(context, "${league.key}_${game.home.code}")
         if (homeBitmap != null) {
@@ -150,24 +223,34 @@ private class FootballWidgetRemoteViewsFactory(
                 views.setInt(
                     R.id.item_status_badge,
                     "setBackgroundResource",
-                    if (opacityPct <= 55) R.drawable.widget_badge_transparent else R.drawable.widget_badge_final
+                    WidgetPresetHelper.headerBadgeBackground(opacityPct, contrastSafe)
                 )
             }
             com.pambayun.nbawidget.data.FeedStatusHelper.MatchState.PRE_PAST_KICKOFF_STALE -> {
-                views.setViewVisibility(R.id.item_home_score, View.GONE)
-                views.setViewVisibility(R.id.item_away_score, View.GONE)
+                views.setViewVisibility(R.id.item_home_score, if (compact) View.VISIBLE else View.GONE)
+                views.setViewVisibility(R.id.item_away_score, if (compact) View.VISIBLE else View.GONE)
+                if (compact) {
+                    views.setTextViewText(R.id.item_home_score, game.home.score.ifBlank { "-" })
+                    views.setTextViewText(R.id.item_away_score, game.away.score.ifBlank { "-" })
+                }
                 val base = game.kickoffTimeShortWib.ifBlank { game.kickoffWib.ifBlank { "WIB" } }
                 views.setTextViewText(R.id.item_status_badge, "CACHE • $base")
                 views.setInt(R.id.item_status_badge, "setBackgroundResource", R.drawable.widget_badge_stale)
             }
             com.pambayun.nbawidget.data.FeedStatusHelper.MatchState.PRE_UPCOMING -> {
-                views.setViewVisibility(R.id.item_home_score, View.GONE)
-                views.setViewVisibility(R.id.item_away_score, View.GONE)
-                views.setTextViewText(
-                    R.id.item_status_badge,
+                views.setViewVisibility(R.id.item_home_score, if (compact) View.VISIBLE else View.GONE)
+                views.setViewVisibility(R.id.item_away_score, if (compact) View.VISIBLE else View.GONE)
+                if (compact) {
+                    views.setTextViewText(R.id.item_home_score, "-")
+                    views.setTextViewText(R.id.item_away_score, "-")
+                }
+                val timeLabel = if (ticker) {
+                    game.kickoffTimeShortWib.ifBlank { game.kickoffWib.ifBlank { game.kickoffTimeWib } }
+                } else {
                     game.kickoffWib.ifBlank { game.kickoffTimeWib }
-                )
-                views.setInt(R.id.item_status_badge, "setBackgroundResource", R.drawable.widget_badge_transparent)
+                }
+                views.setTextViewText(R.id.item_status_badge, timeLabel)
+                views.setInt(R.id.item_status_badge, "setBackgroundResource", R.drawable.widget_badge_contrast)
             }
         }
 
@@ -195,7 +278,7 @@ private class FootballWidgetRemoteViewsFactory(
 
     override fun getLoadingView(): RemoteViews? = null
 
-    override fun getViewTypeCount(): Int = 1
+    override fun getViewTypeCount(): Int = 2
 
     override fun getItemId(position: Int): Long = position.toLong()
 
