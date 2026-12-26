@@ -1,8 +1,14 @@
 package com.pambayun.nbawidget.ui
 
 import android.os.Bundle
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.View
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.viewpager2.adapter.FragmentStateAdapter
@@ -10,11 +16,11 @@ import com.google.android.material.tabs.TabLayoutMediator
 import com.pambayun.nbawidget.R
 import com.pambayun.nbawidget.data.FootballGameDetail
 import com.pambayun.nbawidget.data.FootballLeague
+import com.pambayun.nbawidget.data.FootballMatchEvents
 import com.pambayun.nbawidget.data.FootballRepository
 import com.pambayun.nbawidget.databinding.ActivityFootballMatchDetailBinding
 import com.pambayun.nbawidget.widget.FootballWidgetRenderer
 import kotlinx.coroutines.launch
-import java.util.Locale
 
 interface FootballMatchDetailListener {
     fun onFootballDetailUpdated(detail: FootballGameDetail)
@@ -81,6 +87,12 @@ class FootballMatchDetailActivity : AppCompatActivity() {
             )
             return
         }
+        if (league == FootballLeague.EPL) {
+            androidx.core.widget.ImageViewCompat.setImageTintList(binding.ivDetailLeagueLogo, null)
+            binding.ivDetailLeagueLogo.setImageResource(R.drawable.ic_league_epl)
+            binding.ivDetailLeagueLogo.scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            return
+        }
         androidx.core.widget.ImageViewCompat.setImageTintList(binding.ivDetailLeagueLogo, null)
         binding.ivDetailLeagueLogo.setImageResource(FootballWidgetRenderer.fallbackLogoResFor(league))
 
@@ -99,16 +111,9 @@ class FootballMatchDetailActivity : AppCompatActivity() {
             if (bmp != null && !isFinishing && !isDestroyed) {
                 val activeLeague = latestDetail?.let { FootballLeague.fromKey(it.leagueKey) }
                     ?: FootballLeague.fromKey(leagueKey)
-                if (activeLeague == expectedLeague) {
+                if (activeLeague == expectedLeague && expectedLeague != FootballLeague.EPL) {
                     binding.ivDetailLeagueLogo.setImageBitmap(bmp)
-                    if (expectedLeague == FootballLeague.EPL) {
-                        androidx.core.widget.ImageViewCompat.setImageTintList(
-                            binding.ivDetailLeagueLogo,
-                            android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE)
-                        )
-                    } else {
-                        androidx.core.widget.ImageViewCompat.setImageTintList(binding.ivDetailLeagueLogo, null)
-                    }
+                    androidx.core.widget.ImageViewCompat.setImageTintList(binding.ivDetailLeagueLogo, null)
                 }
             }
         }
@@ -140,6 +145,7 @@ class FootballMatchDetailActivity : AppCompatActivity() {
         binding.tvDetailAwayCode.text = awayCode
         binding.tvDetailAwayName.text = awayName
         updateScoreAndStatus(status, statusText, homeScore, awayScore, isStale = false, fromCache = false)
+        bindGoalScorers(null)
 
         lifecycleScope.launch {
             FootballRepository.loadOrFetchLogoBitmap(this@FootballMatchDetailActivity, "${league.key}_$homeCode", homeLogo)
@@ -203,6 +209,7 @@ class FootballMatchDetailActivity : AppCompatActivity() {
             isStale = freshness.isStale,
             fromCache = detail.fromCache
         )
+        bindGoalScorers(detail)
 
         val feedTs = com.pambayun.nbawidget.data.FeedStatusHelper.formatFeedTimestampWib(
             detail.updatedAt,
@@ -258,6 +265,66 @@ class FootballMatchDetailActivity : AppCompatActivity() {
             }
         }
     }
+
+    private fun bindGoalScorers(detail: FootballGameDetail?) {
+        val homeLines = if (detail == null) emptyList() else {
+            FootballMatchEvents.groupedScorerLines(detail.goalScorers, detail.home.code)
+        }
+        val awayLines = if (detail == null) emptyList() else {
+            FootballMatchEvents.groupedScorerLines(detail.goalScorers, detail.away.code)
+        }
+        renderScorerColumn(binding.llDetailHomeScorers, homeLines)
+        renderScorerColumn(binding.llDetailAwayScorers, awayLines)
+    }
+
+    private fun renderScorerColumn(
+        container: LinearLayout,
+        lines: List<com.pambayun.nbawidget.data.FootballGoalScorerLine>
+    ) {
+        container.removeAllViews()
+        if (lines.isEmpty()) {
+            container.visibility = View.GONE
+            return
+        }
+        container.visibility = View.VISIBLE
+        lines.forEach { line ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+                setPadding(dp(2), dp(1), dp(2), dp(1))
+            }
+            row.addView(ImageView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(9), dp(9)).apply {
+                    marginEnd = dp(3)
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                setImageResource(R.drawable.ic_goal_ball_small)
+                contentDescription = "Gol"
+            })
+            row.addView(TextView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    1f
+                )
+                text = line.displayText
+                setTextColor(ContextCompat.getColor(this@FootballMatchDetailActivity, R.color.text_secondary))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            })
+            container.addView(row)
+        }
+    }
+
+    private fun dp(value: Int): Int = TypedValue.applyDimension(
+        TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), resources.displayMetrics
+    ).toInt()
 
     private fun updateScoreAndStatus(
         status: String,

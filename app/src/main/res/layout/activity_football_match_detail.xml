@@ -70,9 +70,10 @@
                     android:id="@+id/iv_detail_league_logo"
                     android:layout_width="18dp"
                     android:layout_height="18dp"
-                    android:layout_gravity="center_vertical"
-                    android:adjustViewBounds="true"
+                    android:layout_gravity="center"
+                    android:adjustViewBounds="false"
                     android:contentDescription="Logo Liga"
+                    android:padding="0dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_league_epl" />
 
@@ -161,6 +162,15 @@
                     android:maxLines="1"
                     android:textColor="@color/text_muted"
                     android:textSize="11sp" />
+
+                <LinearLayout
+                    android:id="@+id/ll_detail_home_scorers"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical"
+                    android:visibility="gone" />
             </LinearLayout>
 
             <!-- SCORE / STATUS -->
@@ -231,6 +241,15 @@
                     android:maxLines="1"
                     android:textColor="@color/text_muted"
                     android:textSize="11sp" />
+
+                <LinearLayout
+                    android:id="@+id/ll_detail_away_scorers"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical"
+                    android:visibility="gone" />
             </LinearLayout>
         </LinearLayout>
 

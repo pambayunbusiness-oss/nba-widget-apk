@@ -803,6 +803,12 @@ class FootballSectionFragment : Fragment() {
             ImageViewCompat.setImageTintList(target, ColorStateList.valueOf(Color.WHITE))
             return
         }
+        if (league == FootballLeague.EPL) {
+            ImageViewCompat.setImageTintList(target, null)
+            target.setImageResource(R.drawable.ic_league_epl)
+            target.scaleType = ImageView.ScaleType.FIT_CENTER
+            return
+        }
         ImageViewCompat.setImageTintList(target, null)
         val cached = FootballRepository.getCachedLogoBitmap(ctx, "league_${league.key}")
         if (cached != null) {

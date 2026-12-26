@@ -130,8 +130,8 @@ object FootballJsonParser {
             isBasketball = false
         )
 
-        val keyEvents = parseKeyEvents(root.optJSONArray("keyEvents"))
-        return FootballGameDetail(
+        val keyEvents = parseKeyEvents(root.optJSONArray("keyEvents") ?: root.optJSONArray("events"))
+        val parsed = FootballGameDetail(
             eventId = optCleanString(root, "eventId"),
             league = optCleanString(root, "league").ifBlank { fallbackLeague.slug },
             leagueKey = leagueKey,
@@ -171,6 +171,7 @@ object FootballJsonParser {
             updatedAtEpoch = updatedAtEpoch,
             fetchedAtEpochMs = System.currentTimeMillis()
         )
+        return FootballMatchEvents.enrichFromFeed(parsed, root)
     }
 
     fun parseUclKnockout(jsonText: String, fromCache: Boolean): UclKnockoutFeed {

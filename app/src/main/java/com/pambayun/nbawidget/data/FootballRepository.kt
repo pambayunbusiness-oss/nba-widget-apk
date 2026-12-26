@@ -271,7 +271,7 @@ object FootballRepository {
             normStatus == FeedStatusHelper.STATUS_LIVE ||
             (normStatus != FeedStatusHelper.STATUS_FINAL && inActiveWindow)
 
-        if (shouldTryEspn && (forceRefresh || baseDetail.stale || baseDetail.fromCache || normStatus == FeedStatusHelper.STATUS_LIVE)) {
+        val mergedDetail = if (shouldTryEspn && (forceRefresh || baseDetail.stale || baseDetail.fromCache || normStatus == FeedStatusHelper.STATUS_LIVE)) {
             val summaryEntry = EspnLiveFallbackClient.fetchFootballSummaryOverride(league, eventId, nowEpoch)
             if (summaryEntry != null) {
                 val savedSnap = LiveOverrideStore.saveSnapshot(
@@ -280,17 +280,30 @@ object FootballRepository {
                     newEntries = listOf(summaryEntry),
                     fetchedAtEpoch = nowEpoch
                 )
-                return@withContext LiveOverrideStore.mergeFootballGameDetail(
+                LiveOverrideStore.mergeFootballGameDetail(
                     detail = baseDetail,
                     snapshot = savedSnap,
                     nowEpoch = nowEpoch,
                     overrideFetchFailed = false
                 )
+            } else {
+                val existingOverride = LiveOverrideStore.loadSnapshot(context, league.key)
+                LiveOverrideStore.mergeFootballGameDetail(baseDetail, existingOverride, nowEpoch = nowEpoch)
             }
+        } else {
+            val existingOverride = LiveOverrideStore.loadSnapshot(context, league.key)
+            LiveOverrideStore.mergeFootballGameDetail(baseDetail, existingOverride, nowEpoch = nowEpoch)
         }
 
-        val existingOverride = LiveOverrideStore.loadSnapshot(context, league.key)
-        LiveOverrideStore.mergeFootballGameDetail(baseDetail, existingOverride, nowEpoch = nowEpoch)
+        val mergedStatus = FeedStatusHelper.normalizeStatus(mergedDetail.status)
+        val shouldEnrichEvents = forceRefresh || mergedStatus == FeedStatusHelper.STATUS_LIVE
+        if (!shouldEnrichEvents) return@withContext mergedDetail
+
+        val summaryJson = EspnLiveFallbackClient.fetchFootballSummaryJson(league, eventId)
+        if (summaryJson.isNullOrBlank()) return@withContext mergedDetail
+        return@withContext runCatching {
+            FootballEspnSummaryParser.merge(mergedDetail, summaryJson)
+        }.getOrDefault(mergedDetail)
     }
 
     fun getCachedLogoBitmap(context: Context, cacheKey: String): Bitmap? {

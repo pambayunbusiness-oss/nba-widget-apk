@@ -188,6 +188,8 @@ data class FootballLineupPlayer(
     val subbedIn: Boolean,
     val subbedOut: Boolean,
     val subMinute: String? = null,
+    val subOutName: String? = null,
+    val subOutShortName: String? = null,
     val formationPlace: Int?,
     val coordX: Float?,
     val coordY: Float?,
@@ -292,6 +294,35 @@ data class FootballKeyEvent(
     val team: String
 )
 
+data class FootballSubstitution(
+    val team: String,
+    val minute: String,
+    val playerInName: String,
+    val playerInShortName: String = "",
+    val playerInId: String? = null,
+    val playerOutName: String,
+    val playerOutShortName: String = "",
+    val playerOutId: String? = null
+)
+
+data class FootballGoalScorer(
+    val team: String,
+    val playerName: String,
+    val shortName: String,
+    val minute: String,
+    val ownGoal: Boolean = false,
+    val penalty: Boolean = false,
+    val athleteId: String? = null
+)
+
+data class FootballGoalScorerLine(
+    val displayName: String,
+    val minutesLabel: String
+) {
+    val displayText: String
+        get() = if (minutesLabel.isBlank()) displayName else "$displayName $minutesLabel"
+}
+
 data class FootballGameDetail(
     val eventId: String,
     val league: String,
@@ -327,6 +358,8 @@ data class FootballGameDetail(
     val odds: FootballOdds? = null,
     val h2h: FootballH2h? = null,
     val keyEvents: List<FootballKeyEvent> = emptyList(),
+    val substitutions: List<FootballSubstitution> = emptyList(),
+    val goalScorers: List<FootballGoalScorer> = emptyList(),
     val fromCache: Boolean = false,
     val stale: Boolean = false,
     val updatedAtEpoch: Long = 0L,
