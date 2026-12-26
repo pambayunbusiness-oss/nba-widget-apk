@@ -561,45 +561,179 @@ def _parse_formation_lines(formation: str) -> list[int]:
     return []
 
 
+_CORE_DEFENDERS = {"CB", "CD", "CD-L", "CD-R", "LCB", "RCB", "CB-L", "CB-R", "D", "DF"}
+_FULLBACKS = {"RB", "LB", "LWB", "RWB", "WB"}
+_HOLDING = {"DM", "CDM", "RDM", "LDM", "SW"}
+_MIDFIELD = {"CM", "LM", "RM", "M", "MF", "CM-L", "CM-R", "LCM", "RCM"}
+_ATTACKING_MID = {"AM", "AM-L", "AM-R", "CAM", "LAM", "RAM"}
+_SECOND_STRIKERS = {"CF-L", "CF-R", "LF", "RF", "LW", "RW", "SS", "RCF", "LCF", "LS", "RS"}
+_STRIKERS = {"F", "ST", "CF", "FW"}
+
+
+def _lateral_rank(position: str) -> int:
+    pos = (position or "").upper()
+    if pos in {"RB", "RWB"}:
+        return 0
+    if pos in {"RM", "RW", "RF", "RCF", "RS"}:
+        return 1
+    if pos in {"CD-R", "CB-R", "RCB"}:
+        return 2
+    if pos in {"CM-R", "AM-R", "CF-R", "RCM", "RDM", "RAM"}:
+        return 3
+    if pos in {"G", "GK", "CD", "CB", "SW", "CM", "AM", "DM", "CDM", "F", "ST", "CF", "SS", "M", "MF", "CAM"}:
+        return 4
+    if pos in {"CM-L", "AM-L", "CF-L", "LCF", "LCM", "LDM", "LAM"}:
+        return 5
+    if pos in {"CD-L", "CB-L", "LCB"}:
+        return 6
+    if pos in {"LM", "LW", "LF", "LS"}:
+        return 7
+    if pos in {"LB", "LWB"}:
+        return 8
+    if pos.endswith("-R"):
+        return 3
+    if pos.endswith("-L"):
+        return 5
+    return 4
+
+
+def _position_depth(position: str) -> int:
+    pos = (position or "").upper()
+    if pos in {"G", "GK"}:
+        return 0
+    if pos in _CORE_DEFENDERS or pos in _FULLBACKS or pos in {"SW", "D", "DF", "WB"}:
+        return 1
+    if pos in _HOLDING:
+        return 2
+    if pos in _MIDFIELD:
+        return 3
+    if pos in _ATTACKING_MID:
+        return 4
+    if pos in _SECOND_STRIKERS:
+        return 5
+    if pos in _STRIKERS:
+        return 6
+    return 3
+
+
+def _row_xs(count: int) -> list[float]:
+    if count <= 1:
+        return [0.50]
+    if count >= 5:
+        margin = 0.10
+    elif count == 4:
+        margin = 0.14
+    elif count == 3:
+        margin = 0.22
+    else:
+        margin = 0.34
+    span = 1.0 - 2.0 * margin
+    return [round(margin + slot * span / (count - 1), 3) for slot in range(count)]
+
+
+def _row_y(row_index: int, row_count: int) -> float:
+    if row_count <= 1:
+        return 0.48
+    t = row_index / (row_count - 1)
+    return round(0.72 - t * 0.56, 3)
+
+
+def assign_pitch_coords(formation: str | None, starters: list[dict[str, Any]]) -> None:
+    """Place the XI by formation and position. ESPN formationPlace is not row order."""
+    if not starters:
+        return
+    lines = _parse_formation_lines(formation or "")
+    if lines and lines[0] == 1 and sum(lines) == 11:
+        lines = lines[1:]
+    if not lines:
+        lines = [4, 4, 2]
+
+    gk_index = next(
+        (
+            i
+            for i, p in enumerate(starters)
+            if p.get("formationPlace") == 1 or str(p.get("position") or "").upper() in {"G", "GK"}
+        ),
+        0,
+    )
+    starters[gk_index]["coordX"] = 0.50
+    starters[gk_index]["coordY"] = 0.90
+    outfield = [i for i in range(len(starters)) if i != gk_index]
+    back_count = lines[0]
+
+    def is_defender(i: int) -> bool:
+        pos = str(starters[i].get("position") or "").upper()
+        if pos in _CORE_DEFENDERS:
+            return True
+        if back_count >= 4 and pos in _FULLBACKS:
+            return True
+        if pos == "SW":
+            core = sum(1 for j in outfield if str(starters[j].get("position") or "").upper() in _CORE_DEFENDERS)
+            return core < back_count
+        return False
+
+    defenders = [i for i in outfield if is_defender(i)]
+    rows: list[list[int]] = []
+    if len(defenders) == back_count:
+        rows.append(defenders)
+        remaining = [i for i in outfield if i not in defenders]
+    else:
+        ordered = sorted(
+            outfield,
+            key=lambda i: (
+                _position_depth(str(starters[i].get("position") or "")),
+                _lateral_rank(str(starters[i].get("position") or "")),
+                starters[i].get("formationPlace") or 99,
+            ),
+        )
+        rows.append(ordered[:back_count])
+        remaining = ordered[back_count:]
+
+    remaining.sort(
+        key=lambda i: (
+            _position_depth(str(starters[i].get("position") or "")),
+            _lateral_rank(str(starters[i].get("position") or "")),
+            starters[i].get("formationPlace") or 99,
+        )
+    )
+    cursor = 0
+    for count in lines[1:]:
+        rows.append(remaining[cursor:cursor + count])
+        cursor += count
+    if cursor < len(remaining) and rows:
+        rows[-1].extend(remaining[cursor:])
+
+    row_count = max(len(rows), 1)
+    for row_index, row in enumerate(rows):
+        ordered = sorted(
+            row,
+            key=lambda i: (
+                _lateral_rank(str(starters[i].get("position") or "")),
+                starters[i].get("formationPlace") or 99,
+                str(starters[i].get("shortName") or ""),
+            ),
+        )
+        xs = _row_xs(len(ordered))
+        y = _row_y(row_index, row_count)
+        for slot, player_index in enumerate(ordered):
+            starters[player_index]["coordX"] = xs[slot]
+            starters[player_index]["coordY"] = y
+
+
 def compute_pitch_coords(
     formation: str,
     formation_place: int | None,
     position_abbr: str,
 ) -> tuple[float | None, float | None]:
-    """Compute normalized pitch coordinates (x: 0..1 left-right, y: 0..1 attacking top -> GK bottom)."""
+    """Fallback single-player coordinate when the full XI is not available yet."""
     if formation_place == 1 or position_abbr.upper() in ("G", "GK"):
         return (0.50, 0.90)
-
-    lines = _parse_formation_lines(formation)
-    if lines and formation_place is not None and 1 <= formation_place <= 11:
-        # Place 1 is GK at line 0. Map lines 1..N-1 from defense (0.72) to attack (0.16).
-        idx = formation_place
-        offset = 0
-        num_lines = len(lines)
-        for line_i, count in enumerate(lines):
-            if idx <= offset + count:
-                pos_in_line = idx - offset - 1  # 0-based
-                if line_i == 0:
-                    return (0.50, 0.90)
-                if num_lines <= 2:
-                    y = 0.50
-                else:
-                    y = 0.72 - ((line_i - 1) / (num_lines - 2)) * 0.56
-                if count == 1:
-                    x = 0.50
-                else:
-                    margin = 0.14 if count >= 4 else 0.22
-                    x = margin + (pos_in_line / (count - 1)) * (1.0 - 2 * margin)
-                return (round(x, 3), round(y, 3))
-            offset += count
-
-    # Fallback by general position abbreviation
     pos = position_abbr.upper()
-    if pos in ("D", "DF", "CB", "LB", "RB", "WB"):
+    if pos in _CORE_DEFENDERS or pos in _FULLBACKS:
         return (0.50, 0.72)
-    if pos in ("M", "MF", "CM", "CDM", "CAM", "LM", "RM"):
+    if pos in _HOLDING or pos in _MIDFIELD or pos in _ATTACKING_MID:
         return (0.50, 0.48)
-    if pos in ("F", "FW", "ST", "CF", "LW", "RW"):
+    if pos in _SECOND_STRIKERS or pos in _STRIKERS:
         return (0.50, 0.22)
     return (None, None)
 
@@ -972,11 +1106,7 @@ def parse_lineups(
             if raw_fp is not None and str(raw_fp).strip().isdigit():
                 fp_int = int(str(raw_fp).strip())
 
-            coord_x, coord_y = (
-                compute_pitch_coords(formation or "", fp_int, pos_abbr)
-                if is_starter
-                else (None, None)
-            )
+            coord_x, coord_y = (None, None)
 
             # Headshot URL (only if ESPN provides it) + jersey image fallback
             headshot_url: str | None = None
@@ -1037,6 +1167,7 @@ def parse_lineups(
                 substitutes.append(player_obj)
 
         starters.sort(key=lambda p: (p["formationPlace"] if p["formationPlace"] is not None else 99, p["name"]))
+        assign_pitch_coords(formation, starters)
         if starters or substitutes:
             any_players = True
         result[side] = {

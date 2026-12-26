@@ -158,11 +158,19 @@ object EspnLiveFallbackClient {
         eventId: String,
         nowEpoch: Long = FeedStatusHelper.nowEpochSeconds()
     ): LiveOverrideStore.LiveOverrideEntry? = withContext(Dispatchers.IO) {
+        val body = fetchFootballSummaryJson(league, eventId) ?: return@withContext null
+        parseSummaryJson(body, eventId, isBasketball = false, fetchedAtEpoch = nowEpoch)
+    }
+
+    /** Raw ESPN soccer summary used to refresh the live score and the starting XI / bench. */
+    suspend fun fetchFootballSummaryJson(
+        league: FootballLeague,
+        eventId: String
+    ): String? = withContext(Dispatchers.IO) {
         if (eventId.isBlank()) return@withContext null
         val baseUrl = String.format(Locale.US, SOCCER_SUMMARY_BASE, league.slug)
         val url = buildCacheBustedUrl("$baseUrl?event=$eventId")
-        val body = httpGetNoCache(url) ?: return@withContext null
-        parseSummaryJson(body, eventId, isBasketball = false, fetchedAtEpoch = nowEpoch)
+        httpGetNoCache(url)
     }
 
     private fun fetchScoreboardUrls(

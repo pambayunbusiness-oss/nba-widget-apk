@@ -15,6 +15,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import com.pambayun.nbawidget.R
 import com.pambayun.nbawidget.data.FootballLineupPlayer
+import com.pambayun.nbawidget.data.FootballPitchLayout
 import com.pambayun.nbawidget.data.FootballTeamLineup
 import kotlinx.coroutines.CoroutineScope
 import java.util.Locale
@@ -149,55 +150,20 @@ class FootballPitchView @JvmOverloads constructor(
         formation: String?,
         isHome: Boolean
     ): List<Pair<Float, Float>> {
-        val allHaveCoords = starters.all { it.coordX != null && it.coordY != null }
-        if (allHaveCoords) {
-            return starters.map { p ->
-                val rawX = (p.coordX ?: 0.5f).coerceIn(0.08f, 0.92f)
-                val rawY = (p.coordY ?: 0.5f).coerceIn(0.08f, 0.96f)
-                val t = ((rawY - 0.12f) / (0.94f - 0.12f)).coerceIn(0f, 1f)
-                if (isHome) {
-                    rawX to (0.57f + t * 0.34f)
-                } else {
-                    (1f - rawX).coerceIn(0.08f, 0.92f) to (0.43f - t * 0.34f)
-                }
+        // Always place by formation + position. Feed coordX/coordY follow ESPN
+        // formationPlace order, which is not the tactical row order.
+        val raw = FootballPitchLayout.rawCoords(starters, formation)
+        return starters.indices.map { idx ->
+            val point = raw.getOrNull(idx)
+            val rawX = (point?.x ?: 0.5f).coerceIn(0.08f, 0.92f)
+            val rawY = (point?.y ?: 0.5f).coerceIn(0.08f, 0.96f)
+            val t = ((rawY - 0.12f) / (0.94f - 0.12f)).coerceIn(0f, 1f)
+            if (isHome) {
+                rawX to (0.57f + t * 0.34f)
+            } else {
+                (1f - rawX).coerceIn(0.08f, 0.92f) to (0.43f - t * 0.34f)
             }
         }
-
-        // Fallback: parse formation string (e.g. "4-2-3-1") or default [4, 4, 2]
-        val rows = mutableListOf<Int>()
-        rows.add(1) // GK
-        val parsed = formation
-            ?.split("-")
-            ?.mapNotNull { it.trim().toIntOrNull() }
-            ?.filter { it > 0 }
-            .orEmpty()
-        if (parsed.isNotEmpty()) {
-            rows.addAll(parsed)
-        } else {
-            val remaining = (starters.size - 1).coerceAtLeast(1)
-            if (remaining >= 10) rows.addAll(listOf(4, 4, 2))
-            else rows.add(remaining)
-        }
-
-        val ordered = starters.sortedBy { it.formationPlace ?: 99 }
-        val result = MutableList(starters.size) { 0.5f to if (isHome) 0.7f else 0.3f }
-        var cursor = 0
-        val totalRows = rows.size.coerceAtLeast(2)
-        rows.forEachIndexed { rIdx, count ->
-            val t = 1f - (rIdx.toFloat() / (totalRows - 1).toFloat())
-            val ny = if (isHome) 0.57f + t * 0.34f else 0.43f - t * 0.34f
-            for (cIdx in 0 until count) {
-                if (cursor >= ordered.size) break
-                val fracX = (cIdx + 1f) / (count + 1f)
-                val nx = if (isHome) fracX.coerceIn(0.10f, 0.90f) else (1f - fracX).coerceIn(0.10f, 0.90f)
-                val originalIndex = starters.indexOf(ordered[cursor])
-                if (originalIndex in result.indices) {
-                    result[originalIndex] = nx to ny
-                }
-                cursor++
-            }
-        }
-        return result
     }
 
     private fun formatCompactName(raw: String): String {
