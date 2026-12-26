@@ -32,6 +32,8 @@
     <string name="empty_stats">Statistik belum tersedia (laga belum dimulai).</string>
     <string name="empty_boxscore">Box score pemain belum tersedia.</string>
     <string name="boxscore_parse_failed">Gagal memuat box score. Coba segarkan.</string>
+    <string name="boxscore_legend_title">Box score legend</string>
+    <string name="nba_standings_empty">Data klasemen NBA belum tersedia saat ini</string>
     <string name="empty_plays">Play-by-play belum tersedia.</string>
 
     <!-- Football Widgets & Screens -->

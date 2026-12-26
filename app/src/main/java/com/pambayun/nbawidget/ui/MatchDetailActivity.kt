@@ -93,12 +93,13 @@ class MatchDetailActivity : AppCompatActivity() {
                 0 -> getString(R.string.tab_team_stats)
                 1 -> getString(R.string.tab_box_score)
                 2 -> getString(R.string.tab_play_by_play)
-                else -> getString(R.string.tab_odds)
+                3 -> getString(R.string.tab_odds)
+                else -> getString(R.string.tab_standings)
             }
         }.attach()
         attachTabHaptic(binding.tabLayout)
 
-        val defaultTab = intent.getIntExtra(EXTRA_DEFAULT_TAB, 0).coerceIn(0, 3)
+        val defaultTab = intent.getIntExtra(EXTRA_DEFAULT_TAB, 0).coerceIn(0, 4)
         if (defaultTab != 0) {
             binding.viewPager.setCurrentItem(defaultTab, false)
         }
@@ -257,6 +258,11 @@ class MatchDetailActivity : AppCompatActivity() {
                     applyDetail(detail)
                     liveSyncCompleted = true
                     maybeStartLivePolling()
+                    if (forceRefresh) {
+                        supportFragmentManager.fragments
+                            .filterIsInstance<NbaMatchStandingsFragment>()
+                            .forEach { it.refreshFromHost(preferEspn = true) }
+                    }
                     if (forceRefresh && detail.isLiveOverride) {
                         com.pambayun.nbawidget.widget.WidgetRenderer.updateAllWidgets(
                             this@MatchDetailActivity,
@@ -480,13 +486,14 @@ class MatchDetailActivity : AppCompatActivity() {
     }
 
     private class DetailPagerAdapter(activity: AppCompatActivity) : FragmentStateAdapter(activity) {
-        override fun getItemCount(): Int = 4
+        override fun getItemCount(): Int = 5
         override fun createFragment(position: Int): Fragment {
             return when (position) {
                 0 -> TeamStatsFragment()
                 1 -> BoxScoreFragment()
                 2 -> PlayByPlayFragment()
-                else -> OddsFragment()
+                3 -> OddsFragment()
+                else -> NbaMatchStandingsFragment()
             }
         }
     }

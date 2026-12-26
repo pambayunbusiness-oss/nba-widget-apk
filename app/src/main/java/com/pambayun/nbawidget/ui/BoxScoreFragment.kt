@@ -1,10 +1,13 @@
 package com.pambayun.nbawidget.ui
 
 import android.os.Bundle
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
@@ -13,11 +16,13 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.pambayun.nbawidget.R
 import com.pambayun.nbawidget.data.GameDetail
 import com.pambayun.nbawidget.data.NbaRepository
 import com.pambayun.nbawidget.data.PlayerBoxScore
 import com.pambayun.nbawidget.databinding.FragmentBoxScoreBinding
+import com.pambayun.nbawidget.databinding.SheetBoxScoreLegendBinding
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -26,13 +31,25 @@ import kotlinx.coroutines.withContext
 
 class BoxScoreFragment : Fragment(), MatchDetailListener {
 
-    private enum class SortColumn(val label: String) {
-        MIN("MIN"),
-        PTS("PTS"),
-        REB("REB"),
-        AST("AST"),
-        STL("STL"),
-        BLK("BLK")
+    enum class SortColumn(
+        val label: String,
+        val legend: String,
+        val widthDp: Int
+    ) {
+        MIN("MIN", "Minutes played", 42),
+        PTS("PTS", "Points", 40),
+        REB("REB", "Rebounds", 40),
+        AST("AST", "Assists", 40),
+        STL("STL", "Steals", 38),
+        BLK("BLK", "Blocks", 38),
+        PF("PF", "Personal fouls", 36),
+        TOV("TOV", "Turnovers", 40),
+        OREB("OREB", "Offensive rebounds", 46),
+        DREB("DREB", "Defensive rebounds", 46),
+        FG("FG", "Field goals made-attempted", 50),
+        FT("FT", "Free throws made-attempted", 46),
+        THREE_P("3P", "Three-pointers made-attempted", 46),
+        PLUS_MINUS("+/-", "Plus/minus while the player is on the court", 42)
     }
 
     private data class SortState(
@@ -52,12 +69,13 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
     private var _binding: FragmentBoxScoreBinding? = null
     private val binding get() = _binding!!
     private lateinit var adapter: BoxScoreAdapter
+    private val scrollSync = BoxScoreScrollSync()
+    private val headerViews = linkedMapOf<SortColumn, TextView>()
     private var detail: GameDetail? = null
     private var showingAway = true
     private var renderJob: Job? = null
     private var renderGeneration: Int = 0
 
-    // Independent sort states preserved per AWAY / HOME tab
     private var awaySortState = SortState(SortColumn.MIN, descending = true)
     private var homeSortState = SortState(SortColumn.MIN, descending = true)
 
@@ -82,7 +100,7 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        adapter = BoxScoreAdapter(viewLifecycleOwner.lifecycleScope)
+        adapter = BoxScoreAdapter(viewLifecycleOwner.lifecycleScope, scrollSync)
         binding.rvBoxScore.layoutManager = LinearLayoutManager(requireContext())
         binding.rvBoxScore.adapter = adapter
         binding.rvBoxScore.setHasFixedSize(true)
@@ -91,12 +109,8 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
             DividerItemDecoration(requireContext(), DividerItemDecoration.VERTICAL)
         )
 
-        binding.thMin.setOnClickListener { onSortHeaderClicked(SortColumn.MIN) }
-        binding.thPts.setOnClickListener { onSortHeaderClicked(SortColumn.PTS) }
-        binding.thReb.setOnClickListener { onSortHeaderClicked(SortColumn.REB) }
-        binding.thAst.setOnClickListener { onSortHeaderClicked(SortColumn.AST) }
-        binding.thStl.setOnClickListener { onSortHeaderClicked(SortColumn.STL) }
-        binding.thBlk.setOnClickListener { onSortHeaderClicked(SortColumn.BLK) }
+        inflateStatHeaders()
+        scrollSync.attach(binding.hsvBoxHeader)
 
         binding.toggleTeam.check(R.id.btn_box_away)
         binding.toggleTeam.addOnButtonCheckedListener { group, checkedId, isChecked ->
@@ -106,9 +120,40 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
                 renderList()
             }
         }
+        binding.btnBoxLegend.setOnClickListener {
+            HapticTick.light(it)
+            showLegend()
+        }
 
         updateHeaderIndicators()
         (activity as? MatchDetailActivity)?.latestDetail?.let { onGameDetailUpdated(it) }
+    }
+
+    private fun inflateStatHeaders() {
+        val row = binding.boxHeaderStats
+        row.removeAllViews()
+        headerViews.clear()
+        val density = resources.displayMetrics.density
+        SortColumn.entries.forEach { column ->
+            val tv = TextView(requireContext()).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    (column.widthDp * density).toInt(),
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+                gravity = Gravity.CENTER
+                maxLines = 1
+                setPadding(0, (6 * density).toInt(), 0, (6 * density).toInt())
+                text = column.label
+                textSize = 9.5f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setBackgroundResource(android.R.drawable.list_selector_background)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { onSortHeaderClicked(column) }
+            }
+            headerViews[column] = tv
+            row.addView(tv)
+        }
     }
 
     private fun onSortHeaderClicked(column: SortColumn) {
@@ -123,22 +168,11 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
     }
 
     private fun updateHeaderIndicators() {
-        val b = _binding ?: return
         val ctx = context ?: return
         val state = currentSortState()
         val activeColor = ContextCompat.getColor(ctx, R.color.accent_favorite_green)
         val inactiveColor = ContextCompat.getColor(ctx, R.color.text_secondary)
-
-        val headers = listOf(
-            SortColumn.MIN to b.thMin,
-            SortColumn.PTS to b.thPts,
-            SortColumn.REB to b.thReb,
-            SortColumn.AST to b.thAst,
-            SortColumn.STL to b.thStl,
-            SortColumn.BLK to b.thBlk
-        )
-
-        headers.forEach { (col, tv) ->
+        headerViews.forEach { (col, tv) ->
             if (col == state.column) {
                 val arrow = if (state.descending) "▼" else "▲"
                 tv.text = "${col.label}$arrow"
@@ -148,11 +182,21 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
                 tv.setTextColor(inactiveColor)
             }
         }
-
         val dirLabel = if (state.descending) "tertinggi → terendah" else "terendah → tertinggi"
         val teamLabel = detail?.let { if (showingAway) it.away.code else it.home.code }
             ?: if (showingAway) "AWAY" else "HOME"
-        b.tvSortHint.text = "Sortir $teamLabel: ${state.column.label} ($dirLabel)"
+        _binding?.tvSortHint?.text = "Sortir $teamLabel: ${state.column.label} ($dirLabel)"
+    }
+
+    private fun showLegend() {
+        val ctx = context ?: return
+        val dialog = BottomSheetDialog(ctx)
+        val sheet = SheetBoxScoreLegendBinding.inflate(layoutInflater)
+        sheet.tvBoxLegendBody.text = SortColumn.entries.joinToString("\n") { col ->
+            "${col.label}  —  ${col.legend}"
+        }
+        dialog.setContentView(sheet.root)
+        dialog.show()
     }
 
     override fun onGameDetailUpdated(detail: GameDetail) {
@@ -224,6 +268,14 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
             SortColumn.AST -> parseStatNumber(player.ast)
             SortColumn.STL -> parseStatNumber(player.stl)
             SortColumn.BLK -> parseStatNumber(player.blk)
+            SortColumn.PF -> parseStatNumber(player.pf)
+            SortColumn.TOV -> parseStatNumber(player.tov)
+            SortColumn.OREB -> parseStatNumber(player.oreb)
+            SortColumn.DREB -> parseStatNumber(player.dreb)
+            SortColumn.FG -> parseMadeAttempt(player.fg)
+            SortColumn.FT -> parseMadeAttempt(player.ft)
+            SortColumn.THREE_P -> parseMadeAttempt(player.threePt)
+            SortColumn.PLUS_MINUS -> parseStatNumber(player.plusMinus)
         }
     }
 
@@ -244,17 +296,28 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
     }
 
     private fun parseStatNumber(raw: String): Double? {
-        val cleaned = raw.trim()
+        val cleaned = raw.trim().replace("+", "")
         if (cleaned.isEmpty() || cleaned == "-" || cleaned.equals("DNP", ignoreCase = true)) {
             return null
         }
         return cleaned.toDoubleOrNull()
     }
 
+    private fun parseMadeAttempt(raw: String): Double? {
+        val cleaned = raw.trim()
+        if (cleaned.isEmpty() || cleaned == "-" || cleaned.equals("DNP", ignoreCase = true)) {
+            return null
+        }
+        val made = cleaned.substringBefore("-").trim()
+        return made.toDoubleOrNull() ?: cleaned.toDoubleOrNull()
+    }
+
     override fun onDestroyView() {
         renderGeneration += 1
         renderJob?.cancel()
         renderJob = null
+        scrollSync.clear()
+        headerViews.clear()
         super.onDestroyView()
         _binding = null
     }
@@ -278,7 +341,8 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
     }
 
     private class BoxScoreAdapter(
-        private val scope: CoroutineScope
+        private val scope: CoroutineScope,
+        private val scrollSync: BoxScoreScrollSync
     ) : RecyclerView.Adapter<BoxScoreAdapter.VH>() {
         private var items: List<PlayerBoxScore> = emptyList()
         private var activeCol: SortColumn = SortColumn.MIN
@@ -299,29 +363,55 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
             val view = LayoutInflater.from(parent.context)
                 .inflate(R.layout.item_box_score_row, parent, false)
-            return VH(view, scope)
+            return VH(view, scope, scrollSync)
         }
 
         override fun onBindViewHolder(holder: VH, position: Int) {
             holder.bind(items[position], position, activeCol, teamCode, teamLogoUrl)
         }
 
+        override fun onViewRecycled(holder: VH) {
+            holder.recycle()
+            super.onViewRecycled(holder)
+        }
+
         override fun getItemCount(): Int = items.size
 
         class VH(
             itemView: View,
-            private val scope: CoroutineScope
+            private val scope: CoroutineScope,
+            private val scrollSync: BoxScoreScrollSync
         ) : RecyclerView.ViewHolder(itemView) {
+            private val playerCell: View = itemView.findViewById(R.id.box_player_cell)
+            private val statsScroll: HorizontalScrollView = itemView.findViewById(R.id.hsv_box_stats)
+            private val statsRow: LinearLayout = itemView.findViewById(R.id.box_stats_row)
             private val headshot: ImageView = itemView.findViewById(R.id.iv_p_headshot)
             private val teamBadge: ImageView = itemView.findViewById(R.id.iv_p_team_badge)
             private val name: TextView = itemView.findViewById(R.id.tv_p_name)
             private val meta: TextView = itemView.findViewById(R.id.tv_p_meta)
-            private val min: TextView = itemView.findViewById(R.id.tv_p_min)
-            private val pts: TextView = itemView.findViewById(R.id.tv_p_pts)
-            private val reb: TextView = itemView.findViewById(R.id.tv_p_reb)
-            private val ast: TextView = itemView.findViewById(R.id.tv_p_ast)
-            private val stl: TextView = itemView.findViewById(R.id.tv_p_stl)
-            private val blk: TextView = itemView.findViewById(R.id.tv_p_blk)
+            private val statViews = linkedMapOf<SortColumn, TextView>()
+
+            init {
+                val density = itemView.resources.displayMetrics.density
+                SortColumn.entries.forEach { column ->
+                    val tv = TextView(itemView.context).apply {
+                        layoutParams = LinearLayout.LayoutParams(
+                            (column.widthDp * density).toInt(),
+                            ViewGroup.LayoutParams.WRAP_CONTENT
+                        )
+                        gravity = Gravity.CENTER
+                        maxLines = 1
+                        textSize = 11f
+                    }
+                    statViews[column] = tv
+                    statsRow.addView(tv)
+                }
+                scrollSync.attach(statsScroll)
+            }
+
+            fun recycle() {
+                scrollSync.detach(statsScroll)
+            }
 
             fun bind(
                 p: PlayerBoxScore,
@@ -330,9 +420,13 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
                 teamCode: String,
                 teamLogoUrl: String
             ) {
+                scrollSync.attach(statsScroll)
                 val ctx = itemView.context
                 val bgRes = if (position % 2 == 0) R.color.bg_card else R.color.bg_dark_purple
-                itemView.setBackgroundColor(ContextCompat.getColor(ctx, bgRes))
+                val bg = ContextCompat.getColor(ctx, bgRes)
+                itemView.setBackgroundColor(bg)
+                playerCell.setBackgroundColor(bg)
+                statsScroll.setBackgroundColor(bg)
 
                 val green = ContextCompat.getColor(ctx, R.color.accent_favorite_green)
                 val primary = ContextCompat.getColor(ctx, R.color.text_primary)
@@ -383,19 +477,33 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
                     }
                 }
 
-                min.text = p.min
-                pts.text = p.pts
-                reb.text = p.reb
-                ast.text = p.ast
-                stl.text = p.stl
-                blk.text = p.blk
-
-                min.setTextColor(if (activeCol == SortColumn.MIN) green else secondary)
-                pts.setTextColor(if (activeCol == SortColumn.PTS) green else primary)
-                reb.setTextColor(if (activeCol == SortColumn.REB) green else primary)
-                ast.setTextColor(if (activeCol == SortColumn.AST) green else primary)
-                stl.setTextColor(if (activeCol == SortColumn.STL) green else secondary)
-                blk.setTextColor(if (activeCol == SortColumn.BLK) green else secondary)
+                fun show(raw: String): String = raw.ifBlank { "-" }
+                val values = mapOf(
+                    SortColumn.MIN to show(p.min),
+                    SortColumn.PTS to show(p.pts),
+                    SortColumn.REB to show(p.reb),
+                    SortColumn.AST to show(p.ast),
+                    SortColumn.STL to show(p.stl),
+                    SortColumn.BLK to show(p.blk),
+                    SortColumn.PF to show(p.pf),
+                    SortColumn.TOV to show(p.tov),
+                    SortColumn.OREB to show(p.oreb),
+                    SortColumn.DREB to show(p.dreb),
+                    SortColumn.FG to show(p.fg),
+                    SortColumn.FT to show(p.ft),
+                    SortColumn.THREE_P to show(p.threePt),
+                    SortColumn.PLUS_MINUS to show(p.plusMinus)
+                )
+                statViews.forEach { (col, tv) ->
+                    tv.text = values[col]
+                    val idle = if (col == SortColumn.MIN || col == SortColumn.STL || col == SortColumn.BLK) {
+                        secondary
+                    } else {
+                        primary
+                    }
+                    tv.setTextColor(if (activeCol == col) green else idle)
+                    tv.setTypeface(tv.typeface, if (col == SortColumn.PTS) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+                }
             }
         }
     }
@@ -404,5 +512,39 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
         private fun playerKey(player: PlayerBoxScore): String {
             return player.athleteId.ifBlank { player.name }
         }
+    }
+}
+
+internal class BoxScoreScrollSync {
+    private val views = linkedSetOf<HorizontalScrollView>()
+    private var offsetX: Int = 0
+    private var syncing: Boolean = false
+
+    fun attach(view: HorizontalScrollView) {
+        views.add(view)
+        view.setOnScrollChangeListener { v, scrollX, _, _, _ ->
+            if (syncing) return@setOnScrollChangeListener
+            syncing = true
+            offsetX = scrollX
+            views.forEach { other ->
+                if (other !== v && other.scrollX != scrollX) {
+                    other.scrollTo(scrollX, 0)
+                }
+            }
+            syncing = false
+        }
+        if (view.scrollX != offsetX) {
+            view.post { view.scrollTo(offsetX, 0) }
+        }
+    }
+
+    fun detach(view: HorizontalScrollView) {
+        views.remove(view)
+        view.setOnScrollChangeListener(null as View.OnScrollChangeListener?)
+    }
+
+    fun clear() {
+        views.toList().forEach { detach(it) }
+        offsetX = 0
     }
 }
