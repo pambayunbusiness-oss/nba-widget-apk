@@ -15,12 +15,17 @@ import com.pambayun.nbawidget.databinding.ItemNbaStandingBinding
 import com.pambayun.nbawidget.databinding.ItemNbaStandingZoneBinding
 import com.pambayun.nbawidget.databinding.ItemScheduleDayHeaderBinding
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.util.Locale
 
 class NbaStandingsAdapter(
     private val scope: CoroutineScope
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+
+    init {
+        setHasStableIds(true)
+    }
 
     sealed class Row {
         data class GroupHeader(val title: String, val count: Int) : Row()
@@ -117,6 +122,20 @@ class NbaStandingsAdapter(
 
     override fun getItemCount(): Int = rows.size
 
+    override fun getItemId(position: Int): Long {
+        if (position < 0 || position >= rows.size) return RecyclerView.NO_ID
+        return when (val row = rows[position]) {
+            is Row.GroupHeader -> RecyclerTune.stableId("g:${row.title}")
+            is Row.ZoneHeader -> RecyclerTune.stableId("z:${row.label}")
+            is Row.EntryRow -> RecyclerTune.stableId("t:${row.entry.team.code}")
+        }
+    }
+
+    override fun onViewRecycled(holder: RecyclerView.ViewHolder) {
+        if (holder is EntryVH) holder.recycle()
+        super.onViewRecycled(holder)
+    }
+
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val row = rows[position]) {
             is Row.GroupHeader -> (holder as GroupVH).bind(row)
@@ -147,6 +166,14 @@ class NbaStandingsAdapter(
     }
 
     private inner class EntryVH(private val b: ItemNbaStandingBinding) : RecyclerView.ViewHolder(b.root) {
+        private var logoJob: Job? = null
+
+        fun recycle() {
+            logoJob?.cancel()
+            logoJob = null
+            b.ivNbaTeamLogo.tag = null
+        }
+
         fun bind(entry: NbaStandingEntry) {
             val ctx = b.root.context
             val green = ContextCompat.getColor(ctx, R.color.accent_favorite_green)
@@ -193,13 +220,15 @@ class NbaStandingsAdapter(
 
             val logoKey = code.uppercase(Locale.US)
             b.ivNbaTeamLogo.tag = logoKey
-            val cached = NbaRepository.getCachedLogoBitmap(ctx, logoKey)
+            logoJob?.cancel()
+            logoJob = null
+            val cached = NbaRepository.peekCachedLogoBitmap(logoKey)
             if (cached != null) {
                 b.ivNbaTeamLogo.setImageBitmap(cached)
             } else {
                 b.ivNbaTeamLogo.setImageResource(R.drawable.ic_nba_logo_fallback)
                 if (entry.team.logo.isNotBlank()) {
-                    scope.launch {
+                    logoJob = scope.launch {
                         val bmp = NbaRepository.loadOrFetchLogoBitmap(ctx, logoKey, entry.team.logo)
                         if (bmp != null && b.ivNbaTeamLogo.tag == logoKey) {
                             b.ivNbaTeamLogo.setImageBitmap(bmp)

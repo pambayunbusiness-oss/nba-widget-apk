@@ -98,10 +98,12 @@ class MainActivity : AppCompatActivity() {
                 scheduleFeed = cachedSchedule
                 notifyListeners { it.onScheduleUpdated(cachedSchedule) }
                 updateHeaderStatusForActiveSport()
+                NbaRepository.warmScheduleLogos(this@MainActivity, cachedSchedule)
             }
             if (cachedHistory != null) {
                 seasonResultsFeed = cachedHistory
                 notifyListeners { it.onSeasonResultsUpdated(cachedHistory) }
+                NbaRepository.warmHistoryLogos(this@MainActivity, cachedHistory)
             }
             refreshAll(forceRefresh = false)
         }
@@ -344,6 +346,7 @@ class MainActivity : AppCompatActivity() {
                     if (hist != null) {
                         seasonResultsFeed = hist
                         notifyListeners { it.onSeasonResultsUpdated(hist) }
+                        NbaRepository.warmHistoryLogos(this@MainActivity, hist)
                     }
 
                     footballJob?.join()
@@ -384,6 +387,7 @@ class MainActivity : AppCompatActivity() {
     private suspend fun applyNbaScheduleSnapshot(feed: ScheduleFeed, forceRefresh: Boolean) {
         scheduleFeed = feed
         notifyListeners { it.onScheduleUpdated(feed) }
+        NbaRepository.warmScheduleLogos(this@MainActivity, feed)
         withContext(Dispatchers.IO) {
             WidgetRenderer.updateAllWidgets(
                 this@MainActivity,

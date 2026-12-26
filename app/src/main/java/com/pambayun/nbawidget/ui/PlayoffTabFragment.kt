@@ -34,6 +34,7 @@ class PlayoffTabFragment : Fragment(), MainDataListener {
         }
         binding.rvPlayoff.layoutManager = LinearLayoutManager(requireContext())
         binding.rvPlayoff.adapter = adapter
+        RecyclerTune.apply(binding.rvPlayoff, cacheSize = 16)
 
         binding.swipePlayoff.setOnRefreshListener {
             HapticTick.light(binding.swipePlayoff)

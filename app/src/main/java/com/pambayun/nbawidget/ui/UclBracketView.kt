@@ -341,7 +341,7 @@ class UclBracketView @JvmOverloads constructor(
     private fun loadClubLogo(target: ImageView, code: String, url: String, scope: CoroutineScope) {
         val key = "ucl_$code"
         target.tag = key
-        val cached = FootballRepository.getCachedLogoBitmap(context, key)
+        val cached = FootballRepository.peekCachedLogoBitmap(key)
         if (cached != null) {
             target.setImageBitmap(cached)
             return

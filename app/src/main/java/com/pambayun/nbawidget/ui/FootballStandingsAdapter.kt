@@ -2,6 +2,8 @@ package com.pambayun.nbawidget.ui
 
 import android.content.Context
 import android.graphics.Color
+import android.os.Handler
+import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -19,6 +21,7 @@ import com.pambayun.nbawidget.databinding.ItemFootballStandingBinding
 import com.pambayun.nbawidget.databinding.ItemScheduleDayHeaderBinding
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -27,6 +30,10 @@ class FootballStandingsAdapter(
     private val scope: CoroutineScope,
     private val onClubTapped: (String) -> Unit
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+
+    init {
+        setHasStableIds(true)
+    }
 
     sealed class Row {
         data class GroupHeader(val title: String, val count: Int) : Row()
@@ -40,6 +47,7 @@ class FootballStandingsAdapter(
     private var awayHighlight: String = ""
     private var formByTeam: Map<String, String> = emptyMap()
     private var formLoadAttempted: Boolean = false
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     fun submit(
         groups: List<FootballStandingGroup>,
@@ -104,6 +112,17 @@ class FootballStandingsAdapter(
         formByTeam = loaded
         formLoadAttempted = true
         leagueKey = key
+        notifyFormRowsChanged()
+    }
+
+    private fun notifyFormRowsChanged() {
+        val count = rows.size
+        if (count <= 0) return
+        mainHandler.post {
+            if (rows.size == count) {
+                notifyItemRangeChanged(0, rows.size)
+            }
+        }
     }
 
     override fun getItemViewType(position: Int): Int {
@@ -124,6 +143,19 @@ class FootballStandingsAdapter(
 
     override fun getItemCount(): Int = rows.size
 
+    override fun getItemId(position: Int): Long {
+        if (position < 0 || position >= rows.size) return RecyclerView.NO_ID
+        return when (val row = rows[position]) {
+            is Row.GroupHeader -> RecyclerTune.stableId("h:${row.title}")
+            is Row.EntryRow -> RecyclerTune.stableId("t:${row.entry.team.code}")
+        }
+    }
+
+    override fun onViewRecycled(holder: RecyclerView.ViewHolder) {
+        if (holder is EntryVH) holder.recycle()
+        super.onViewRecycled(holder)
+    }
+
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val row = rows[position]) {
             is Row.GroupHeader -> (holder as HeaderVH).bind(row)
@@ -139,6 +171,14 @@ class FootballStandingsAdapter(
     }
 
     private inner class EntryVH(private val b: ItemFootballStandingBinding) : RecyclerView.ViewHolder(b.root) {
+        private var logoJob: Job? = null
+
+        fun recycle() {
+            logoJob?.cancel()
+            logoJob = null
+            b.ivClubLogo.tag = null
+        }
+
         fun bind(entry: FootballStandingEntry) {
             val ctx = b.root.context
             val green = ContextCompat.getColor(ctx, R.color.accent_favorite_green)
@@ -194,12 +234,14 @@ class FootballStandingsAdapter(
 
             val logoKey = "${leagueKey}_${entry.team.code}"
             b.ivClubLogo.tag = logoKey
-            val cached = FootballRepository.getCachedLogoBitmap(ctx, logoKey)
+            logoJob?.cancel()
+            logoJob = null
+            val cached = FootballRepository.peekCachedLogoBitmap(logoKey)
             if (cached != null) {
                 b.ivClubLogo.setImageBitmap(cached)
             } else {
                 b.ivClubLogo.setImageResource(R.drawable.ic_football_team_fallback)
-                scope.launch {
+                logoJob = scope.launch {
                     val bmp = FootballRepository.loadOrFetchLogoBitmap(ctx, logoKey, entry.team.logo)
                     if (bmp != null && b.ivClubLogo.tag == logoKey) {
                         b.ivClubLogo.setImageBitmap(bmp)
@@ -263,7 +305,7 @@ class FootballStandingsAdapter(
             }
             if (leagueKey == key) {
                 formByTeam = loaded
-                notifyItemRangeChanged(0, rows.size)
+                notifyFormRowsChanged()
             }
         }
     }

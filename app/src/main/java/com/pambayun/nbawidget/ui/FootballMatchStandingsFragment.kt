@@ -54,6 +54,7 @@ class FootballMatchStandingsFragment : Fragment(), FootballMatchDetailListener {
         }
         binding.rvMatchStandings.layoutManager = LinearLayoutManager(ctx)
         binding.rvMatchStandings.adapter = adapter
+        RecyclerTune.apply(binding.rvMatchStandings, cacheSize = 16)
 
         binding.swipeMatchStandings.setOnRefreshListener {
             HapticTick.light(binding.swipeMatchStandings)
@@ -198,6 +199,9 @@ class FootballMatchStandingsFragment : Fragment(), FootballMatchDetailListener {
                 homeHighlightCode = homeCode,
                 awayHighlightCode = awayCode
             )
+            viewLifecycleOwner.lifecycleScope.launch {
+                adapter.preloadFormMap(ctx, league.key)
+            }
             // Scroll smoothly so the home team is easy to spot in long tables (e.g., 36-team UCL League Phase)
             if (homeCode.isNotBlank()) {
                 val flatPos = findTeamRowPosition(groups, homeCode)

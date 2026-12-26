@@ -103,9 +103,8 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
         adapter = BoxScoreAdapter(viewLifecycleOwner.lifecycleScope, scrollSync)
         binding.rvBoxScore.layoutManager = LinearLayoutManager(requireContext())
         binding.rvBoxScore.adapter = adapter
-        binding.rvBoxScore.setHasFixedSize(true)
+        RecyclerTune.apply(binding.rvBoxScore, cacheSize = 12)
         binding.rvBoxScore.itemAnimator = null
-        binding.rvBoxScore.setItemViewCacheSize(12)
         binding.rvBoxScore.addItemDecoration(
             DividerItemDecoration(requireContext(), DividerItemDecoration.VERTICAL)
         )
@@ -383,6 +382,10 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
         private val scope: CoroutineScope,
         private val scrollSync: BoxScoreScrollSync
     ) : RecyclerView.Adapter<BoxScoreAdapter.VH>() {
+        init {
+            setHasStableIds(true)
+        }
+
         private var items: List<PlayerBoxScore> = emptyList()
         private var activeCol: SortColumn = SortColumn.MIN
         private var teamCode: String = ""
@@ -421,6 +424,11 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
         }
 
         override fun getItemCount(): Int = items.size
+
+        override fun getItemId(position: Int): Long {
+            if (position < 0 || position >= items.size) return RecyclerView.NO_ID
+            return RecyclerTune.stableId(playerKey(items[position]))
+        }
 
         class VH(
             itemView: View,
@@ -540,24 +548,25 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
                 }
 
                 fun show(raw: String): String = raw.ifBlank { "-" }
-                val values = mapOf(
-                    SortColumn.MIN to show(p.min),
-                    SortColumn.PTS to show(p.pts),
-                    SortColumn.REB to show(p.reb),
-                    SortColumn.AST to show(p.ast),
-                    SortColumn.STL to show(p.stl),
-                    SortColumn.BLK to show(p.blk),
-                    SortColumn.PF to show(p.pf),
-                    SortColumn.TOV to show(p.tov),
-                    SortColumn.OREB to show(p.oreb),
-                    SortColumn.DREB to show(p.dreb),
-                    SortColumn.FG to show(p.fg),
-                    SortColumn.FT to show(p.ft),
-                    SortColumn.THREE_P to show(p.threePt),
-                    SortColumn.PLUS_MINUS to show(p.plusMinus)
-                )
                 statViews.forEach { (col, tv) ->
-                    tv.text = values[col]
+                    tv.text = show(
+                        when (col) {
+                            SortColumn.MIN -> p.min
+                            SortColumn.PTS -> p.pts
+                            SortColumn.REB -> p.reb
+                            SortColumn.AST -> p.ast
+                            SortColumn.STL -> p.stl
+                            SortColumn.BLK -> p.blk
+                            SortColumn.PF -> p.pf
+                            SortColumn.TOV -> p.tov
+                            SortColumn.OREB -> p.oreb
+                            SortColumn.DREB -> p.dreb
+                            SortColumn.FG -> p.fg
+                            SortColumn.FT -> p.ft
+                            SortColumn.THREE_P -> p.threePt
+                            SortColumn.PLUS_MINUS -> p.plusMinus
+                        }
+                    )
                     val idle = if (col == SortColumn.MIN || col == SortColumn.STL || col == SortColumn.BLK) {
                         secondary
                     } else {

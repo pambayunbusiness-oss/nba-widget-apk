@@ -52,7 +52,7 @@ class ScheduleTabFragment : Fragment(), MainDataListener {
         }
         binding.rvSchedule.layoutManager = LinearLayoutManager(ctx)
         binding.rvSchedule.adapter = adapter
-        binding.rvSchedule.setHasFixedSize(true)
+        RecyclerTune.apply(binding.rvSchedule, cacheSize = 20)
         binding.rvSchedule.itemAnimator = null
 
         showFavoritesOnly = NbaPreferences.isScheduleFavoritesOnly(ctx)

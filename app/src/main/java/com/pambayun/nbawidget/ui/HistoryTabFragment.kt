@@ -27,7 +27,10 @@ import com.pambayun.nbawidget.data.SeasonGameSummary
 import com.pambayun.nbawidget.data.SeasonResultsFeed
 import com.pambayun.nbawidget.databinding.FragmentHistoryTabBinding
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
@@ -46,6 +49,8 @@ class HistoryTabFragment : Fragment(), MainDataListener {
     private var suppressChipListener = false
 
     private lateinit var adapter: HistoryAdapter
+    private var filterJob: Job? = null
+    private var filterGeneration: Int = 0
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -83,6 +88,7 @@ class HistoryTabFragment : Fragment(), MainDataListener {
 
         binding.rvHistory.layoutManager = LinearLayoutManager(requireContext())
         binding.rvHistory.adapter = adapter
+        RecyclerTune.apply(binding.rvHistory, cacheSize = 20)
 
         rebuildFilterChips()
 
@@ -214,15 +220,45 @@ class HistoryTabFragment : Fragment(), MainDataListener {
     }
 
     private fun applyFilters() {
-        val q = searchQuery.uppercase(Locale.US)
-        val filtered = allGames.filter { game ->
+        val b = _binding ?: return
+        val gamesSnapshot = allGames
+        val favSnapshot = favorites
+        val chip = selectedChipFilter
+        val query = searchQuery
+        val from = dateFrom
+        val to = dateTo
+        val generation = ++filterGeneration
+        filterJob?.cancel()
+        filterJob = viewLifecycleOwner.lifecycleScope.launch {
+            val filtered = withContext(Dispatchers.Default) {
+                filterHistoryGames(gamesSnapshot, favSnapshot, chip, query, from, to)
+            }
+            if (generation != filterGeneration || _binding == null) return@launch
+            adapter.submit(filtered, favSnapshot)
+            b.tvHistoryCount.text = "Menampilkan ${filtered.size} dari ${gamesSnapshot.size} laga Finished (2026-27)"
+            val empty = filtered.isEmpty()
+            b.tvHistoryEmpty.visibility = if (empty) View.VISIBLE else View.GONE
+            b.rvHistory.visibility = if (empty) View.GONE else View.VISIBLE
+        }
+    }
+
+    private fun filterHistoryGames(
+        games: List<SeasonGameSummary>,
+        favs: Set<String>,
+        chip: String,
+        query: String,
+        from: String?,
+        to: String?
+    ): List<SeasonGameSummary> {
+        val q = query.uppercase(Locale.US)
+        return games.filter { game ->
             val awayCode = game.away.code.uppercase(Locale.US)
             val homeCode = game.home.code.uppercase(Locale.US)
 
-            val chipOk = when (selectedChipFilter) {
+            val chipOk = when (chip) {
                 FILTER_ALL -> true
-                FILTER_FAV -> favorites.contains(awayCode) || favorites.contains(homeCode)
-                else -> awayCode == selectedChipFilter || homeCode == selectedChipFilter
+                FILTER_FAV -> favs.contains(awayCode) || favs.contains(homeCode)
+                else -> awayCode == chip || homeCode == chip
             }
             if (!chipOk) return@filter false
 
@@ -239,16 +275,10 @@ class HistoryTabFragment : Fragment(), MainDataListener {
             if (!queryOk) return@filter false
 
             val d = game.dateWib
-            val fromOk = dateFrom == null || (d.isNotEmpty() && d >= dateFrom!!)
-            val toOk = dateTo == null || (d.isNotEmpty() && d <= dateTo!!)
+            val fromOk = from == null || (d.isNotEmpty() && d >= from)
+            val toOk = to == null || (d.isNotEmpty() && d <= to)
             fromOk && toOk
         }
-
-        adapter.submit(filtered, favorites)
-        binding.tvHistoryCount.text = "Menampilkan ${filtered.size} dari ${allGames.size} laga Finished (2026-27)"
-        val empty = filtered.isEmpty()
-        binding.tvHistoryEmpty.visibility = if (empty) View.VISIBLE else View.GONE
-        binding.rvHistory.visibility = if (empty) View.GONE else View.VISIBLE
     }
 
     override fun onScheduleUpdated(feed: ScheduleFeed) {
@@ -272,6 +302,9 @@ class HistoryTabFragment : Fragment(), MainDataListener {
     }
 
     override fun onDestroyView() {
+        filterGeneration += 1
+        filterJob?.cancel()
+        filterJob = null
         super.onDestroyView()
         _binding = null
     }
@@ -280,6 +313,10 @@ class HistoryTabFragment : Fragment(), MainDataListener {
         private val scope: CoroutineScope,
         private val onClick: (SeasonGameSummary) -> Unit
     ) : RecyclerView.Adapter<HistoryAdapter.VH>() {
+
+        init {
+            setHasStableIds(true)
+        }
 
         private var items: List<SeasonGameSummary> = emptyList()
         private var favorites: Set<String> = emptySet()
@@ -315,6 +352,16 @@ class HistoryTabFragment : Fragment(), MainDataListener {
 
         override fun getItemCount(): Int = items.size
 
+        override fun getItemId(position: Int): Long {
+            if (position < 0 || position >= items.size) return RecyclerView.NO_ID
+            return RecyclerTune.stableId(items[position].eventId)
+        }
+
+        override fun onViewRecycled(holder: VH) {
+            holder.recycle()
+            super.onViewRecycled(holder)
+        }
+
         class VH(
             itemView: View,
             private val scope: CoroutineScope,
@@ -333,6 +380,13 @@ class HistoryTabFragment : Fragment(), MainDataListener {
             private val homeName: TextView = itemView.findViewById(R.id.tv_hist_home_name)
             private val awayScore: TextView = itemView.findViewById(R.id.tv_hist_away_score)
             private val homeScore: TextView = itemView.findViewById(R.id.tv_hist_home_score)
+            private var logoJob: Job? = null
+
+            fun recycle() {
+                logoJob?.cancel()
+                logoJob = null
+                itemView.tag = null
+            }
 
             fun bind(game: SeasonGameSummary, favs: Set<String>) {
                 val ctx: Context = itemView.context
@@ -365,19 +419,20 @@ class HistoryTabFragment : Fragment(), MainDataListener {
                 awayScore.setTextColor(if (aScore > hScore) green else secondary)
                 homeScore.setTextColor(if (hScore > aScore) green else secondary)
 
-                // Reset fallback immediately to prevent recycled view flicker
-                awayLogo.setImageResource(R.drawable.ic_nba_logo_fallback)
-                homeLogo.setImageResource(R.drawable.ic_nba_logo_fallback)
                 val boundEventId = game.eventId
                 itemView.tag = boundEventId
+                logoJob?.cancel()
+                logoJob = null
 
-                val cachedAway = NbaRepository.getCachedLogoBitmap(ctx, game.away.code)
-                val cachedHome = NbaRepository.getCachedLogoBitmap(ctx, game.home.code)
+                val cachedAway = NbaRepository.peekCachedLogoBitmap(game.away.code)
+                val cachedHome = NbaRepository.peekCachedLogoBitmap(game.home.code)
                 if (cachedAway != null) awayLogo.setImageBitmap(cachedAway)
+                else awayLogo.setImageResource(R.drawable.ic_nba_logo_fallback)
                 if (cachedHome != null) homeLogo.setImageBitmap(cachedHome)
+                else homeLogo.setImageResource(R.drawable.ic_nba_logo_fallback)
 
                 if (cachedAway == null || cachedHome == null) {
-                    scope.launch {
+                    logoJob = scope.launch {
                         val aBmp = cachedAway ?: NbaRepository.loadOrFetchLogoBitmap(ctx, game.away.code, game.away.logo)
                         val hBmp = cachedHome ?: NbaRepository.loadOrFetchLogoBitmap(ctx, game.home.code, game.home.logo)
                         if (itemView.tag == boundEventId) {

@@ -9,6 +9,9 @@ class NbaApp : Application() {
         super.onCreate()
         NbaSyncWorker.schedulePeriodic(this)
         FootballSyncWorker.schedulePeriodic(this)
-        com.pambayun.nbawidget.widget.WidgetCacheHydrator.hydrateAndRefreshWidgets(this)
+        // Disk JSON parse + widget redraw must not block Application.onCreate / first frame.
+        Thread({
+            com.pambayun.nbawidget.widget.WidgetCacheHydrator.hydrateAndRefreshWidgets(this)
+        }, "widget-cache-hydrate").start()
     }
 }

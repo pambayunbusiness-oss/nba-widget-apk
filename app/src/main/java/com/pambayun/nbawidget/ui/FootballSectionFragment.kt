@@ -89,7 +89,7 @@ class FootballSectionFragment : Fragment() {
         }
         binding.rvFootballSchedule.layoutManager = LinearLayoutManager(ctx)
         binding.rvFootballSchedule.adapter = scheduleAdapter
-        binding.rvFootballSchedule.setHasFixedSize(true)
+        RecyclerTune.apply(binding.rvFootballSchedule, cacheSize = 20)
         binding.rvFootballSchedule.itemAnimator = null
 
         standingsAdapter = FootballStandingsAdapter(viewLifecycleOwner.lifecycleScope) { code ->
@@ -104,6 +104,7 @@ class FootballSectionFragment : Fragment() {
         }
         binding.rvFootballStandings.layoutManager = LinearLayoutManager(ctx)
         binding.rvFootballStandings.adapter = standingsAdapter
+        RecyclerTune.apply(binding.rvFootballStandings, cacheSize = 18)
 
         showFavoritesOnly = FootballPreferences.isScheduleFavoritesOnly(ctx)
         setupLeagueCapsules()
@@ -422,7 +423,10 @@ class FootballSectionFragment : Fragment() {
         renderActiveLeague()
         viewLifecycleOwner.lifecycleScope.launch {
             if (!scheduleCache.containsKey(league)) {
-                FootballRepository.loadCachedScheduleAsync(ctx, league)?.let { scheduleCache[league] = it }
+                FootballRepository.loadCachedScheduleAsync(ctx, league)?.let { feed ->
+                    scheduleCache[league] = feed
+                    FootballRepository.warmScheduleLogos(ctx, league, feed)
+                }
             }
             if (!standingsCache.containsKey(league)) {
                 FootballRepository.loadCachedStandingsAsync(ctx, league)?.let { standingsCache[league] = it }
@@ -576,6 +580,7 @@ class FootballSectionFragment : Fragment() {
             if (generation != refreshGeneration) return@coroutineScope
             if (sched != null) {
                 scheduleCache[league] = sched
+                FootballRepository.warmScheduleLogos(ctx, league, sched)
                 if (_binding != null && activeFootballLeague() == league) {
                     renderSchedule()
                     renderScheduleMeta(league)
@@ -1026,6 +1031,9 @@ class FootballSectionFragment : Fragment() {
         binding.tvFootballStandingsEmpty.visibility = View.GONE
         binding.rvFootballStandings.visibility = View.VISIBLE
         standingsAdapter.submit(groups, league.key, FootballPreferences.getFavoriteClubs(ctx))
+        viewLifecycleOwner.lifecycleScope.launch {
+            standingsAdapter.preloadFormMap(ctx, league.key)
+        }
     }
 
     private fun loadAllCapsuleLogos() {
@@ -1051,7 +1059,7 @@ class FootballSectionFragment : Fragment() {
             return
         }
         ImageViewCompat.setImageTintList(target, null)
-        val cached = FootballRepository.getCachedLogoBitmap(ctx, "league_${league.key}")
+        val cached = FootballRepository.peekCachedLogoBitmap("league_${league.key}")
         if (cached != null) {
             target.setImageBitmap(cached)
             return
