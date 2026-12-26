@@ -162,7 +162,10 @@ object EspnLiveFallbackClient {
         parseSummaryJson(body, eventId, isBasketball = false, fetchedAtEpoch = nowEpoch)
     }
 
-    /** Raw ESPN soccer summary used to refresh the live score and the starting XI / bench. */
+    /**
+     * Raw ESPN soccer summary JSON used to refresh the live score, starting XI, bench,
+     * substitutions, and goal scorers. Kept separate from the score override parser.
+     */
     suspend fun fetchFootballSummaryJson(
         league: FootballLeague,
         eventId: String

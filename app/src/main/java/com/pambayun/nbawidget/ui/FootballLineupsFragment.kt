@@ -17,6 +17,7 @@ import androidx.lifecycle.lifecycleScope
 import com.pambayun.nbawidget.R
 import com.pambayun.nbawidget.data.FootballGameDetail
 import com.pambayun.nbawidget.data.FootballLineupPlayer
+import com.pambayun.nbawidget.data.FootballMatchEvents
 import com.pambayun.nbawidget.databinding.FragmentFootballLineupsBinding
 
 class FootballLineupsFragment : Fragment(), FootballMatchDetailListener {
@@ -72,8 +73,8 @@ class FootballLineupsFragment : Fragment(), FootballMatchDetailListener {
             scope = viewLifecycleOwner.lifecycleScope
         )
 
-        val homeSubs = lu.home?.substitutes.orEmpty()
-        val awaySubs = lu.away?.substitutes.orEmpty()
+        val homeSubs = FootballMatchEvents.sortBench(lu.home?.substitutes.orEmpty())
+        val awaySubs = FootballMatchEvents.sortBench(lu.away?.substitutes.orEmpty())
         binding.benchContainer.visibility = View.VISIBLE
         populateSubsList(
             container = binding.listSubsHome,
@@ -185,30 +186,76 @@ class FootballLineupsFragment : Fragment(), FootballMatchDetailListener {
                     marginStart = dp(6)
                 }
             }
+            val nameRow = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
             val tvName = TextView(ctx).apply {
                 text = player.shortName.ifBlank { player.name }
                 setTextColor(ContextCompat.getColor(ctx, R.color.text_primary))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
                 maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             }
-            val tvSubMeta = TextView(ctx).apply {
-                val parts = mutableListOf<String>()
-                if (player.position.isNotBlank()) parts.add(player.position)
-                if (player.subbedIn) {
-                    val minLabel = formatSubMinute(player.subMinute)
-                    parts.add(if (minLabel.isNotBlank()) "▲ Masuk $minLabel" else "▲ Masuk")
+            nameRow.addView(tvName)
+            if (player.subbedIn) {
+                if (player.stats.goals > 0) {
+                    nameRow.addView(ImageView(ctx).apply {
+                        layoutParams = LinearLayout.LayoutParams(dp(9), dp(9)).apply { marginStart = dp(3) }
+                        setImageResource(R.drawable.ic_goal_ball_small)
+                        contentDescription = "Gol"
+                    })
                 }
-                text = parts.joinToString(" • ").ifBlank { "-" }
-                setTextColor(
-                    ContextCompat.getColor(
-                        ctx,
-                        if (player.subbedIn) R.color.accent_favorite_green else R.color.text_muted
-                    )
-                )
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f)
+                if (player.stats.yellowCards > 0) {
+                    nameRow.addView(View(ctx).apply {
+                        layoutParams = LinearLayout.LayoutParams(dp(6), dp(8)).apply { marginStart = dp(3) }
+                        setBackgroundResource(R.drawable.bg_badge_yellow_card)
+                        contentDescription = "Kartu kuning"
+                    })
+                }
+                if (player.stats.redCards > 0) {
+                    nameRow.addView(View(ctx).apply {
+                        layoutParams = LinearLayout.LayoutParams(dp(6), dp(8)).apply { marginStart = dp(3) }
+                        setBackgroundResource(R.drawable.bg_badge_red_card)
+                        contentDescription = "Kartu merah"
+                    })
+                }
             }
-            textCol.addView(tvName)
-            textCol.addView(tvSubMeta)
+
+            val metaRow = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            if (player.subbedIn) {
+                metaRow.addView(ImageView(ctx).apply {
+                    layoutParams = LinearLayout.LayoutParams(dp(11), dp(11)).apply { marginEnd = dp(3) }
+                    setImageResource(R.drawable.ic_sub_in)
+                    contentDescription = "Masuk"
+                })
+                val minLabel = formatSubMinute(player.subMinute)
+                val outName = player.subOutShortName?.takeIf { it.isNotBlank() }
+                    ?: player.subOutName?.takeIf { it.isNotBlank() }?.let { FootballMatchEvents.toShortName(it) }
+                val metaText = buildString {
+                    if (minLabel.isNotBlank()) append(minLabel) else append("Masuk")
+                    if (!outName.isNullOrBlank()) append(" Out: ").append(outName)
+                }
+                metaRow.addView(TextView(ctx).apply {
+                    text = metaText
+                    setTextColor(ContextCompat.getColor(ctx, R.color.accent_favorite_green))
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f)
+                    maxLines = 2
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                })
+            } else {
+                metaRow.addView(TextView(ctx).apply {
+                    text = player.position.ifBlank { "SUB" }
+                    setTextColor(ContextCompat.getColor(ctx, R.color.text_muted))
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f)
+                })
+            }
+            textCol.addView(nameRow)
+            textCol.addView(metaRow)
             row.addView(jerseyFrame)
             row.addView(textCol)
             container.addView(row)

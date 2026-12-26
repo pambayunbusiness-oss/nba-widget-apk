@@ -68,7 +68,15 @@ object FootballRepository {
         }
         val json = runCatching { file.readText(Charsets.UTF_8) }.getOrNull()
         if (json.isNullOrBlank()) return FootballLineupSync.alignToMatch(detail)
-        return FootballLineupSync.applyEspnSummary(detail, json)
+        return applyEspnMatchRefresh(detail, json)
+    }
+
+    private fun applyEspnMatchRefresh(detail: FootballGameDetail, summaryJson: String): FootballGameDetail {
+        val synced = FootballLineupSync.applyEspnSummary(detail, summaryJson)
+        val enriched = runCatching {
+            FootballEspnSummaryParser.merge(synced, summaryJson)
+        }.getOrDefault(synced)
+        return FootballLineupSync.alignToMatch(enriched)
     }
 
     private fun uclKnockoutFile(context: Context): File =
@@ -321,9 +329,14 @@ object FootballRepository {
             LiveOverrideStore.mergeFootballGameDetail(baseDetail, existingOverride, nowEpoch = nowEpoch)
         }
 
+        val mergedStatus = FeedStatusHelper.normalizeStatus(mergedDetail.status)
+        val shouldEnrichEvents = forceRefresh || mergedStatus == FeedStatusHelper.STATUS_LIVE
+        if (summaryJson.isNullOrBlank() && shouldEnrichEvents) {
+            summaryJson = EspnLiveFallbackClient.fetchFootballSummaryJson(league, eventId)
+        }
         if (!summaryJson.isNullOrBlank()) {
             writeTextAtomic(espnLineupFile(context, eventId), summaryJson)
-            return@withContext FootballLineupSync.applyEspnSummary(mergedDetail, summaryJson)
+            return@withContext applyEspnMatchRefresh(mergedDetail, summaryJson)
         }
         applyCachedEspnLineups(context, mergedDetail)
     }

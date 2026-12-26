@@ -38,6 +38,7 @@
                     android:id="@+id/iv_capsule_epl"
                     android:layout_width="18dp"
                     android:layout_height="18dp"
+                    android:layout_gravity="center_vertical"
                     android:contentDescription="Premier League"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_league_epl" />
@@ -220,6 +221,7 @@
                 android:id="@+id/iv_football_header_logo"
                 android:layout_width="28dp"
                 android:layout_height="28dp"
+                android:layout_gravity="center_vertical"
                 android:contentDescription="Logo Liga"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_league_epl" />
