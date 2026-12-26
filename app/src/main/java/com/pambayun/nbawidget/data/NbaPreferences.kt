@@ -13,8 +13,17 @@ object NbaPreferences {
     private const val KEY_WIDGET_ROW_COUNT = "widget_row_count"
     private const val KEY_WIDGET_BG_COLOR = "widget_bg_color_hex"
     private const val KEY_WIDGET_OPACITY = "widget_opacity_pct"
+    private const val KEY_WIDGET_LAYOUT_PRESET = "widget_layout_preset"
 
     data class WidgetColorPreset(val key: String, val label: String, val hex: String)
+
+    data class WidgetLayoutPreset(
+        val key: String,
+        val label: String,
+        val rowCount: Int,
+        val opacity: Int,
+        val colorHex: String
+    )
 
     val WIDGET_COLOR_PRESETS = listOf(
         WidgetColorPreset("obsidian", "Hitam OLED", "#000000"),
@@ -24,6 +33,14 @@ object NbaPreferences {
         WidgetColorPreset("slate", "Slate", "#1E293B"),
         WidgetColorPreset("maroon", "Maroon", "#240B14")
     )
+
+    val WIDGET_LAYOUT_PRESETS = listOf(
+        WidgetLayoutPreset("compact_score", "Compact Score", 3, 88, "#000000"),
+        WidgetLayoutPreset("live_ticker", "Live Ticker", 7, 80, "#0A192F"),
+        WidgetLayoutPreset("standings_peek", "Standings Peek", 5, 85, "#140A24")
+    )
+
+    const val DEFAULT_WIDGET_LAYOUT_PRESET = "custom"
 
     const val DEFAULT_WIDGET_BG_COLOR = "#000000"
     const val DEFAULT_WIDGET_OPACITY = 70 // 0 = full transparent, 100 = solid
@@ -238,6 +255,35 @@ object NbaPreferences {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putInt(KEY_WIDGET_OPACITY, valid).apply()
         return valid
+    }
+
+    fun getWidgetLayoutPreset(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val saved = prefs.getString(KEY_WIDGET_LAYOUT_PRESET, DEFAULT_WIDGET_LAYOUT_PRESET).orEmpty().trim()
+        return if (WIDGET_LAYOUT_PRESETS.any { it.key == saved }) saved else DEFAULT_WIDGET_LAYOUT_PRESET
+    }
+
+    fun saveWidgetLayoutPreset(context: Context, key: String): String {
+        val valid = if (WIDGET_LAYOUT_PRESETS.any { it.key == key }) key else DEFAULT_WIDGET_LAYOUT_PRESET
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_WIDGET_LAYOUT_PRESET, valid).apply()
+        return valid
+    }
+
+    fun applyWidgetLayoutPreset(context: Context, key: String): WidgetLayoutPreset? {
+        val preset = WIDGET_LAYOUT_PRESETS.firstOrNull { it.key == key } ?: run {
+            saveWidgetLayoutPreset(context, DEFAULT_WIDGET_LAYOUT_PRESET)
+            return null
+        }
+        saveWidgetLayoutPreset(context, preset.key)
+        saveWidgetRowCount(context, preset.rowCount)
+        saveWidgetOpacity(context, preset.opacity)
+        saveWidgetBgColorHex(context, preset.colorHex)
+        return preset
+    }
+
+    fun markWidgetLayoutCustom(context: Context) {
+        saveWidgetLayoutPreset(context, DEFAULT_WIDGET_LAYOUT_PRESET)
     }
 
     /**

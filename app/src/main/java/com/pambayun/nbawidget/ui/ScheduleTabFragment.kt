@@ -20,6 +20,7 @@ import com.pambayun.nbawidget.data.NbaPreferences
 import com.pambayun.nbawidget.data.ScheduleFeed
 import com.pambayun.nbawidget.data.SeasonResultsFeed
 import com.pambayun.nbawidget.databinding.FragmentScheduleTabBinding
+import com.pambayun.nbawidget.widget.WidgetPresetHelper
 import com.pambayun.nbawidget.widget.WidgetRenderer
 
 class ScheduleTabFragment : Fragment(), MainDataListener {
@@ -29,6 +30,8 @@ class ScheduleTabFragment : Fragment(), MainDataListener {
     private var suppressChipCallback = false
     private var suppressOpacityCallback = false
     private var showFavoritesOnly = false
+    private var suppressPresetCallback = false
+    private var previewLightWallpaper = false
     private lateinit var adapter: ScheduleGroupedAdapter
 
     override fun onCreateView(
@@ -56,6 +59,7 @@ class ScheduleTabFragment : Fragment(), MainDataListener {
         syncFavoritesUi()
         syncScheduleFilterChips()
         syncRowCountChip(NbaPreferences.getWidgetRowCount(ctx))
+        syncLayoutPresetChips(NbaPreferences.getWidgetLayoutPreset(ctx))
         buildColorPresetSwatches()
         syncWidgetStyleUi()
 
@@ -96,11 +100,34 @@ class ScheduleTabFragment : Fragment(), MainDataListener {
             Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show()
         }
 
+        binding.chipGroupLayoutPresets.setOnCheckedStateChangeListener { _, checkedIds ->
+            if (suppressPresetCallback || checkedIds.isEmpty()) return@setOnCheckedStateChangeListener
+            val key = when (checkedIds.first()) {
+                R.id.chip_preset_compact_score -> WidgetPresetHelper.PRESET_COMPACT_SCORE
+                R.id.chip_preset_live_ticker -> WidgetPresetHelper.PRESET_LIVE_TICKER
+                R.id.chip_preset_standings_peek -> WidgetPresetHelper.PRESET_STANDINGS_PEEK
+                else -> return@setOnCheckedStateChangeListener
+            }
+            val preset = NbaPreferences.applyWidgetLayoutPreset(requireContext(), key) ?: return@setOnCheckedStateChangeListener
+            syncRowCountChip(preset.rowCount)
+            buildColorPresetSwatches()
+            syncWidgetStyleUi()
+            (activity as? MainActivity)?.notifyPreferencesUpdated()
+            Toast.makeText(requireContext(), "Preset ${preset.label} diterapkan", Toast.LENGTH_SHORT).show()
+        }
+
+        binding.chipGroupPreviewWallpaper.setOnCheckedStateChangeListener { _, checkedIds ->
+            previewLightWallpaper = checkedIds.firstOrNull() == R.id.chip_preview_wallpaper_light
+            updateWidgetPreview(requireContext())
+        }
+
         binding.seekWidgetOpacity.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 if (suppressOpacityCallback || !fromUser) return
                 val c = context ?: return
                 NbaPreferences.saveWidgetOpacity(c, progress)
+                NbaPreferences.markWidgetLayoutCustom(c)
+                syncLayoutPresetChips(NbaPreferences.DEFAULT_WIDGET_LAYOUT_PRESET)
                 updateWidgetPreview(c)
                 syncOpacityChips(progress)
             }
@@ -126,6 +153,8 @@ class ScheduleTabFragment : Fragment(), MainDataListener {
                 else -> return@setOnCheckedStateChangeListener
             }
             NbaPreferences.saveWidgetOpacity(c, pct)
+            NbaPreferences.markWidgetLayoutCustom(c)
+            syncLayoutPresetChips(NbaPreferences.DEFAULT_WIDGET_LAYOUT_PRESET)
             syncWidgetStyleUi()
             WidgetRenderer.updateAllWidgets(c, (activity as? MainActivity)?.scheduleFeed)
             com.pambayun.nbawidget.widget.FootballWidgetRenderer.updateAllFootballWidgets(c)
@@ -141,6 +170,8 @@ class ScheduleTabFragment : Fragment(), MainDataListener {
                 else -> 3
             }
             NbaPreferences.saveWidgetRowCount(requireContext(), count)
+            NbaPreferences.markWidgetLayoutCustom(requireContext())
+            syncLayoutPresetChips(NbaPreferences.DEFAULT_WIDGET_LAYOUT_PRESET)
             (activity as? MainActivity)?.notifyPreferencesUpdated()
             Toast.makeText(
                 requireContext(),
@@ -215,6 +246,8 @@ class ScheduleTabFragment : Fragment(), MainDataListener {
             pill.addView(label)
             pill.setOnClickListener {
                 NbaPreferences.saveWidgetBgColorHex(ctx, preset.hex)
+                NbaPreferences.markWidgetLayoutCustom(ctx)
+                syncLayoutPresetChips(NbaPreferences.DEFAULT_WIDGET_LAYOUT_PRESET)
                 buildColorPresetSwatches()
                 updateWidgetPreview(ctx)
                 WidgetRenderer.updateAllWidgets(ctx, (activity as? MainActivity)?.scheduleFeed)
@@ -260,6 +293,8 @@ class ScheduleTabFragment : Fragment(), MainDataListener {
         val b = _binding ?: return
         val colorHex = NbaPreferences.getWidgetBgColorHex(ctx)
         val opacity = NbaPreferences.getWidgetOpacity(ctx)
+        val contrastSafe = WidgetPresetHelper.usesContrastSafeChrome(ctx)
+        val preset = NbaPreferences.getWidgetLayoutPreset(ctx)
 
         val modeLabel = when {
             opacity == 0 -> "0% (Transparan Penuh)"
@@ -269,23 +304,74 @@ class ScheduleTabFragment : Fragment(), MainDataListener {
             else -> "100% (Solid)"
         }
         b.tvOpacityValue.text = modeLabel
-        b.tvPreviewModeBadge.text = if (opacity == 0) "Transparan" else "$opacity%"
+        b.tvPreviewModeBadge.text = if (opacity == 0 && !contrastSafe) "Transparan" else "$opacity%"
+        b.previewWallpaperFrame.setBackgroundResource(
+            if (previewLightWallpaper) R.drawable.widget_bg_preview_wallpaper_light
+            else R.drawable.widget_bg_preview_wallpaper
+        )
         b.ivWidgetPreviewBg.setImageBitmap(
-            WidgetRenderer.createBackgroundBitmap(320, 96, colorHex, opacity)
+            WidgetRenderer.createBackgroundBitmap(320, 96, colorHex, opacity, contrastSafe)
         )
 
-        val normalBg = when {
-            opacity <= 20 -> R.drawable.widget_row_transparent
-            opacity <= 55 -> R.drawable.widget_row_glass
-            else -> R.drawable.widget_row_dark
-        }
-        val favBg = when {
-            opacity <= 20 -> R.drawable.widget_row_favorite_transparent
-            opacity <= 55 -> R.drawable.widget_row_favorite_glass
-            else -> R.drawable.widget_pill_favorite
-        }
+        val feed = (activity as? MainActivity)?.scheduleFeed
+        val hasLive = feed?.games?.any {
+            com.pambayun.nbawidget.data.FeedStatusHelper.normalizeStatus(it.status) ==
+                com.pambayun.nbawidget.data.FeedStatusHelper.STATUS_LIVE
+        } == true
+        val isStale = feed == null || com.pambayun.nbawidget.data.FeedStatusHelper.isFeedStale(
+            feed.updatedAtEpoch,
+            feed.stale,
+            hasLive
+        )
+        val freshness = WidgetPresetHelper.resolveFreshness(
+            rawUpdatedAt = feed?.updatedAt.orEmpty(),
+            updatedAtEpoch = feed?.updatedAtEpoch ?: 0L,
+            fromCache = feed?.fromCache ?: true,
+            isStale = isStale,
+            isSyncing = false,
+            isLiveOverride = feed?.liveOverrideApplied == true && feed.fromCache.not() && !isStale
+        )
+        b.tvPreviewFreshnessBadge.text = "${freshness.sourceLabel} • ${freshness.updateTimeLabel}"
+        b.tvPreviewFreshnessBadge.setBackgroundResource(
+            if (freshness.isLive) R.drawable.widget_badge_live_feed else R.drawable.widget_badge_cache
+        )
+
+        val normalBg = WidgetPresetHelper.rowBackgroundRes(false, opacity, contrastSafe)
+        val favBg = WidgetPresetHelper.rowBackgroundRes(true, opacity, contrastSafe)
         b.previewRowNormal.setBackgroundResource(normalBg)
         b.previewRowFav.setBackgroundResource(favBg)
+
+        val compact = preset == WidgetPresetHelper.PRESET_COMPACT_SCORE
+        val standings = preset == WidgetPresetHelper.PRESET_STANDINGS_PEEK
+        val ticker = preset == WidgetPresetHelper.PRESET_LIVE_TICKER
+        (b.previewRowNormal.getChildAt(0) as? TextView)?.text = when {
+            standings -> "1  BOS   18-6   .750"
+            compact -> "NYK  112    108  BOS"
+            ticker -> "LIVE • Q3  NYK 98  BOS 94"
+            else -> "NYK   07:30 WIB   BOS"
+        }
+        (b.previewRowFav.getChildAt(0) as? TextView)?.text = when {
+            standings -> "★ 2  LAL   16-8   .667"
+            compact -> "★ LAL  101    99  GSW"
+            ticker -> "★ LIVE • Q2  LAL 54  GSW 51"
+            else -> "★ LAL   08:00 WIB   GSW"
+        }
+    }
+
+    private fun syncLayoutPresetChips(preset: String) {
+        suppressPresetCallback = true
+        val chipId = when (preset) {
+            WidgetPresetHelper.PRESET_COMPACT_SCORE -> R.id.chip_preset_compact_score
+            WidgetPresetHelper.PRESET_LIVE_TICKER -> R.id.chip_preset_live_ticker
+            WidgetPresetHelper.PRESET_STANDINGS_PEEK -> R.id.chip_preset_standings_peek
+            else -> View.NO_ID
+        }
+        if (chipId == View.NO_ID) {
+            binding.chipGroupLayoutPresets.clearCheck()
+        } else {
+            binding.chipGroupLayoutPresets.check(chipId)
+        }
+        suppressPresetCallback = false
     }
 
     private fun dp(value: Int): Int {
@@ -334,6 +420,7 @@ class ScheduleTabFragment : Fragment(), MainDataListener {
             syncFavoritesUi()
             syncScheduleFilterChips()
             syncRowCountChip(NbaPreferences.getWidgetRowCount(ctx))
+            syncLayoutPresetChips(NbaPreferences.getWidgetLayoutPreset(ctx))
             buildColorPresetSwatches()
             syncWidgetStyleUi()
             renderGames((activity as? MainActivity)?.scheduleFeed)

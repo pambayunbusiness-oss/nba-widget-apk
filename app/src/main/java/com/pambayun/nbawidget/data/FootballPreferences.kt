@@ -183,4 +183,9 @@ object FootballPreferences {
 
     fun getWidgetOpacity(context: Context): Int = NbaPreferences.getWidgetOpacity(context)
     fun saveWidgetOpacity(context: Context, percent: Int): Int = NbaPreferences.saveWidgetOpacity(context, percent)
+
+    fun getWidgetLayoutPreset(context: Context): String = NbaPreferences.getWidgetLayoutPreset(context)
+    fun saveWidgetLayoutPreset(context: Context, key: String): String = NbaPreferences.saveWidgetLayoutPreset(context, key)
+    fun applyWidgetLayoutPreset(context: Context, key: String) = NbaPreferences.applyWidgetLayoutPreset(context, key)
+    fun markWidgetLayoutCustom(context: Context) = NbaPreferences.markWidgetLayoutCustom(context)
 }

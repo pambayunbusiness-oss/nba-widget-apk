@@ -182,6 +182,53 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
+                android:text="Preset Cepat"
+                android:textColor="@color/text_primary"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:scrollbars="none">
+
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/chip_group_fb_layout_presets"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chip_fb_preset_compact_score"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Compact Score"
+                        android:textSize="11sp" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chip_fb_preset_live_ticker"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Live Ticker"
+                        android:textSize="11sp" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chip_fb_preset_standings_peek"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Standings Peek"
+                        android:textSize="11sp" />
+                </com.google.android.material.chip.ChipGroup>
+            </HorizontalScrollView>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
                 android:text="Jumlah Laga Widget (berlaku semua widget)"
                 android:textColor="@color/text_secondary"
                 android:textSize="11sp"
@@ -350,7 +397,50 @@
                 </com.google.android.material.chip.ChipGroup>
             </HorizontalScrollView>
 
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Preview Wallpaper"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/chip_group_fb_preview_wallpaper"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    app:selectionRequired="true"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chip_fb_preview_wallpaper_dark"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:checked="true"
+                        android:text="Gelap"
+                        android:textSize="10.5sp" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chip_fb_preview_wallpaper_light"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Terang"
+                        android:textSize="10.5sp" />
+                </com.google.android.material.chip.ChipGroup>
+            </LinearLayout>
+
             <FrameLayout
+                android:id="@+id/fb_preview_wallpaper_frame"
                 android:layout_width="match_parent"
                 android:layout_height="72dp"
                 android:layout_marginTop="6dp"
@@ -390,16 +480,31 @@
                         android:textStyle="bold" />
 
                     <TextView
+                        android:id="@+id/tv_fb_preview_freshness_badge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:background="@drawable/widget_badge_cache"
+                        android:paddingStart="7dp"
+                        android:paddingTop="2dp"
+                        android:paddingEnd="7dp"
+                        android:paddingBottom="2dp"
+                        android:text="CACHE"
+                        android:textColor="@color/widget_text_on_contrast"
+                        android:textSize="9.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
                         android:id="@+id/tv_fb_preview_badge"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:background="@drawable/widget_badge_transparent"
+                        android:background="@drawable/widget_badge_contrast"
                         android:paddingStart="7dp"
                         android:paddingTop="2dp"
                         android:paddingEnd="7dp"
                         android:paddingBottom="2dp"
                         android:text="70%"
-                        android:textColor="@color/text_primary"
+                        android:textColor="@color/widget_text_on_contrast"
                         android:textSize="10sp"
                         android:textStyle="bold" />
                 </LinearLayout>

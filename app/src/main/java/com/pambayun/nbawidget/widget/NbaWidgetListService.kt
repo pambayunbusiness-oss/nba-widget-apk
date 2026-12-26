@@ -2,6 +2,7 @@ package com.pambayun.nbawidget.widget
 
 import android.content.Context
 import android.content.Intent
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
@@ -23,11 +24,14 @@ private class NbaWidgetRemoteViewsFactory(
 ) : RemoteViewsService.RemoteViewsFactory {
 
     private var games: List<ScheduleGame> = emptyList()
+    private var standings: List<WidgetPresetHelper.NbaStandingPeek> = emptyList()
     private var favorites: Set<String> = emptySet()
     private var favoriteGames: Set<String> = emptySet()
     private var pinnedGames: Set<String> = emptySet()
     private var pinnedTeam: String = ""
     private var opacityPct: Int = NbaPreferences.DEFAULT_WIDGET_OPACITY
+    private var layoutPreset: String = NbaPreferences.DEFAULT_WIDGET_LAYOUT_PRESET
+    private var contrastSafe: Boolean = false
 
     override fun onCreate() {
         loadData()
@@ -43,9 +47,47 @@ private class NbaWidgetRemoteViewsFactory(
         pinnedGames = NbaPreferences.getPinnedGames(context)
         pinnedTeam = NbaPreferences.getPinnedTeam(context)
         opacityPct = NbaPreferences.getWidgetOpacity(context)
+        layoutPreset = NbaPreferences.getWidgetLayoutPreset(context)
+        contrastSafe = WidgetPresetHelper.usesContrastSafeChrome(context)
         val rowLimit = NbaPreferences.getWidgetRowCount(context)
+        if (layoutPreset == WidgetPresetHelper.PRESET_STANDINGS_PEEK) {
+            val season = NbaRepository.loadCachedSeasonResults(context)
+            val seasonGames = season?.games.orEmpty()
+            standings = WidgetPresetHelper.computeNbaStandings(seasonGames).take(rowLimit)
+            if (standings.isEmpty()) {
+                val scheduleFinals = NbaRepository.loadCachedSchedule(context)?.games.orEmpty()
+                    .filter {
+                        com.pambayun.nbawidget.data.FeedStatusHelper.normalizeStatus(it.status) ==
+                            com.pambayun.nbawidget.data.FeedStatusHelper.STATUS_FINAL
+                    }
+                    .map { game ->
+                        com.pambayun.nbawidget.data.SeasonGameSummary(
+                            eventId = game.eventId,
+                            dateWib = game.tipoffDateWib,
+                            timeWib = game.tipoffTimeWib,
+                            tipoffWib = game.tipoffWib,
+                            tipoffEpoch = game.tipoffEpoch,
+                            away = game.away,
+                            home = game.home,
+                            status = game.status,
+                            statusText = game.statusText,
+                            venue = game.venue,
+                            hasBoxScore = false,
+                            detailFile = game.detailFile
+                        )
+                    }
+                standings = WidgetPresetHelper.computeNbaStandings(scheduleFinals).take(rowLimit)
+            }
+            games = emptyList()
+            return
+        }
+        standings = emptyList()
         val cached = NbaRepository.loadCachedSchedule(context)
-        val ordered = com.pambayun.nbawidget.data.NbaJsonParser.sortChronological(cached?.games.orEmpty())
+        val ordered = if (layoutPreset == WidgetPresetHelper.PRESET_LIVE_TICKER) {
+            WidgetPresetHelper.sortLiveTickerNba(cached?.games.orEmpty())
+        } else {
+            com.pambayun.nbawidget.data.NbaJsonParser.sortChronological(cached?.games.orEmpty())
+        }
         games = WidgetPinOrder.prioritize(
             games = ordered,
             rowLimit = rowLimit,
@@ -61,16 +103,60 @@ private class NbaWidgetRemoteViewsFactory(
 
     override fun onDestroy() {
         games = emptyList()
+        standings = emptyList()
     }
 
-    override fun getCount(): Int = games.size
+    override fun getCount(): Int = if (layoutPreset == WidgetPresetHelper.PRESET_STANDINGS_PEEK) {
+        standings.size
+    } else {
+        games.size
+    }
 
     override fun getViewAt(position: Int): RemoteViews? {
+        return if (layoutPreset == WidgetPresetHelper.PRESET_STANDINGS_PEEK) {
+            bindStanding(position)
+        } else {
+            bindGame(position)
+        }
+    }
+
+    private fun bindStanding(position: Int): RemoteViews? {
+        val row = standings.getOrNull(position) ?: return null
+        val views = RemoteViews(context.packageName, R.layout.item_widget_nba_standing)
+        val isFav = favorites.contains(row.code.uppercase())
+        views.setInt(
+            R.id.widget_item_root,
+            "setBackgroundResource",
+            WidgetPresetHelper.rowBackgroundRes(isFav, opacityPct, contrastSafe)
+        )
+        views.setTextViewText(R.id.item_standing_rank, row.rank.toString())
+        views.setTextViewText(R.id.item_standing_name, row.code)
+        views.setTextViewText(R.id.item_standing_meta, row.recordLabel)
+        views.setTextViewText(R.id.item_standing_pts, row.winPctLabel)
+        views.setTextColor(
+            R.id.item_standing_name,
+            if (isFav) {
+                ContextCompat.getColor(context, R.color.accent_favorite_green)
+            } else {
+                ContextCompat.getColor(context, R.color.widget_text_on_contrast)
+            }
+        )
+        val logo = NbaRepository.getCachedLogoBitmap(context, row.code)
+        if (logo != null) {
+            views.setImageViewBitmap(R.id.item_standing_logo, logo)
+        } else {
+            views.setImageViewResource(R.id.item_standing_logo, R.drawable.ic_nba_logo_fallback)
+        }
+        views.setOnClickFillInIntent(R.id.widget_item_root, Intent())
+        return views
+    }
+
+    private fun bindGame(position: Int): RemoteViews? {
         val game = games.getOrNull(position) ?: return null
         val views = RemoteViews(context.packageName, R.layout.item_widget_game)
 
         val greenColor = ContextCompat.getColor(context, R.color.accent_favorite_green)
-        val whiteColor = ContextCompat.getColor(context, R.color.text_primary)
+        val whiteColor = ContextCompat.getColor(context, R.color.widget_text_on_contrast)
         val awayUpper = game.away.code.uppercase()
         val homeUpper = game.home.code.uppercase()
         val isAwayFav = favorites.contains(awayUpper)
@@ -78,22 +164,30 @@ private class NbaWidgetRemoteViewsFactory(
         val isPinned = pinnedGames.contains(game.eventId) ||
             (pinnedTeam.isNotBlank() && (pinnedTeam == awayUpper || pinnedTeam == homeUpper))
         val isFavRow = isAwayFav || isHomeFav || favoriteGames.contains(game.eventId) || isPinned
+        val compact = layoutPreset == WidgetPresetHelper.PRESET_COMPACT_SCORE
+        val ticker = layoutPreset == WidgetPresetHelper.PRESET_LIVE_TICKER
 
-        val rowBgRes = when {
-            isFavRow && opacityPct <= 20 -> R.drawable.widget_row_favorite_transparent
-            isFavRow && opacityPct <= 55 -> R.drawable.widget_row_favorite_glass
-            isFavRow -> R.drawable.widget_pill_favorite
-            opacityPct <= 20 -> R.drawable.widget_row_transparent
-            opacityPct <= 55 -> R.drawable.widget_row_glass
-            else -> R.drawable.widget_row_dark
-        }
-        views.setInt(R.id.widget_item_root, "setBackgroundResource", rowBgRes)
+        views.setInt(
+            R.id.widget_item_root,
+            "setBackgroundResource",
+            WidgetPresetHelper.rowBackgroundRes(isFavRow, opacityPct, contrastSafe)
+        )
         views.setViewVisibility(R.id.item_fav_star, if (isFavRow) View.VISIBLE else View.GONE)
+        if (compact) {
+            views.setViewPadding(R.id.widget_item_root, 10, 4, 10, 4)
+            views.setTextViewTextSize(R.id.item_away_code, TypedValue.COMPLEX_UNIT_SP, 11f)
+            views.setTextViewTextSize(R.id.item_home_code, TypedValue.COMPLEX_UNIT_SP, 11f)
+            views.setTextViewTextSize(R.id.item_away_score, TypedValue.COMPLEX_UNIT_SP, 13f)
+            views.setTextViewTextSize(R.id.item_home_score, TypedValue.COMPLEX_UNIT_SP, 13f)
+        }
 
         views.setTextViewText(R.id.item_away_code, game.away.code)
         views.setTextViewText(R.id.item_home_code, game.home.code)
         views.setTextColor(R.id.item_away_code, if (isAwayFav) greenColor else whiteColor)
         views.setTextColor(R.id.item_home_code, if (isHomeFav) greenColor else whiteColor)
+        views.setTextColor(R.id.item_away_score, whiteColor)
+        views.setTextColor(R.id.item_home_score, whiteColor)
+        views.setTextColor(R.id.item_status_badge, whiteColor)
 
         val awayBitmap = NbaRepository.getCachedLogoBitmap(context, game.away.code)
         if (awayBitmap != null) {
@@ -146,28 +240,39 @@ private class NbaWidgetRemoteViewsFactory(
                 views.setViewVisibility(R.id.item_home_score, View.VISIBLE)
                 views.setTextViewText(R.id.item_away_score, game.away.score)
                 views.setTextViewText(R.id.item_home_score, game.home.score)
-                views.setTextViewText(R.id.item_status_badge, "FINAL")
+                views.setTextViewText(R.id.item_status_badge, if (compact) "FT" else "FINAL")
                 views.setInt(
                     R.id.item_status_badge,
                     "setBackgroundResource",
-                    if (opacityPct <= 55) R.drawable.widget_badge_transparent else R.drawable.widget_badge_final
+                    WidgetPresetHelper.headerBadgeBackground(opacityPct, contrastSafe)
                 )
             }
             com.pambayun.nbawidget.data.FeedStatusHelper.MatchState.PRE_PAST_KICKOFF_STALE -> {
-                views.setViewVisibility(R.id.item_away_score, View.GONE)
-                views.setViewVisibility(R.id.item_home_score, View.GONE)
+                views.setViewVisibility(R.id.item_away_score, if (compact) View.VISIBLE else View.GONE)
+                views.setViewVisibility(R.id.item_home_score, if (compact) View.VISIBLE else View.GONE)
+                if (compact) {
+                    views.setTextViewText(R.id.item_away_score, game.away.score.ifBlank { "-" })
+                    views.setTextViewText(R.id.item_home_score, game.home.score.ifBlank { "-" })
+                }
                 val base = game.tipoffTimeShortWib.ifBlank { game.tipoffWib.ifBlank { "WIB" } }
                 views.setTextViewText(R.id.item_status_badge, "CACHE • $base")
                 views.setInt(R.id.item_status_badge, "setBackgroundResource", R.drawable.widget_badge_stale)
             }
             com.pambayun.nbawidget.data.FeedStatusHelper.MatchState.PRE_UPCOMING -> {
-                views.setViewVisibility(R.id.item_away_score, View.GONE)
-                views.setViewVisibility(R.id.item_home_score, View.GONE)
-                views.setTextViewText(
-                    R.id.item_status_badge,
+                val showScores = compact
+                views.setViewVisibility(R.id.item_away_score, if (showScores) View.VISIBLE else View.GONE)
+                views.setViewVisibility(R.id.item_home_score, if (showScores) View.VISIBLE else View.GONE)
+                if (showScores) {
+                    views.setTextViewText(R.id.item_away_score, "-")
+                    views.setTextViewText(R.id.item_home_score, "-")
+                }
+                val timeLabel = if (ticker) {
+                    game.tipoffTimeShortWib.ifBlank { game.tipoffWib.ifBlank { game.tipoffTimeWib } }
+                } else {
                     game.tipoffWib.ifBlank { game.tipoffTimeWib }
-                )
-                views.setInt(R.id.item_status_badge, "setBackgroundResource", R.drawable.widget_badge_transparent)
+                }
+                views.setTextViewText(R.id.item_status_badge, timeLabel)
+                views.setInt(R.id.item_status_badge, "setBackgroundResource", R.drawable.widget_badge_contrast)
             }
         }
 
@@ -192,7 +297,7 @@ private class NbaWidgetRemoteViewsFactory(
 
     override fun getLoadingView(): RemoteViews? = null
 
-    override fun getViewTypeCount(): Int = 1
+    override fun getViewTypeCount(): Int = 2
 
     override fun getItemId(position: Int): Long = position.toLong()
 

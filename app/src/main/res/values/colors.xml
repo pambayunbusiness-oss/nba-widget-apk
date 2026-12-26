@@ -26,4 +26,6 @@
     <color name="ic_launcher_background">#000000</color>
     <color name="accent_gold">#F5C542</color>
     <color name="accent_blue">#4EA8FF</color>
+    <color name="widget_text_on_contrast">#FFFFFFFF</color>
+    <color name="widget_text_muted_on_contrast">#F2F4F8FF</color>
 </resources>
