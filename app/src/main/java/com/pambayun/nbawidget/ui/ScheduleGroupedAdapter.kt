@@ -315,6 +315,7 @@ class ScheduleGroupedAdapter(
 
             // Star button lets user choose which team(s) to favorite into SharedPreferences
             starBtn.setOnClickListener {
+                HapticTick.light(starBtn)
                 showFavoritePickerDialog(ctx, game, onFavoritesChanged)
             }
 

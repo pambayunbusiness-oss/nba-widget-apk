@@ -134,6 +134,7 @@ class ScheduleTabFragment : Fragment(), MainDataListener {
         }
 
         binding.swipeSchedule.setOnRefreshListener {
+            HapticTick.light(binding.swipeSchedule)
             (activity as? MainActivity)?.refreshAll(forceRefresh = true) {
                 _binding?.swipeSchedule?.isRefreshing = false
             }

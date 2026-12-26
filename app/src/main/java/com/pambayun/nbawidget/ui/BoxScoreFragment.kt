@@ -99,8 +99,9 @@ class BoxScoreFragment : Fragment(), MatchDetailListener {
         binding.thBlk.setOnClickListener { onSortHeaderClicked(SortColumn.BLK) }
 
         binding.toggleTeam.check(R.id.btn_box_away)
-        binding.toggleTeam.addOnButtonCheckedListener { _, checkedId, isChecked ->
+        binding.toggleTeam.addOnButtonCheckedListener { group, checkedId, isChecked ->
             if (isChecked) {
+                HapticTick.light(group)
                 showingAway = (checkedId == R.id.btn_box_away)
                 renderList()
             }

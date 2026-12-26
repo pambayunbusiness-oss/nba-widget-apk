@@ -258,6 +258,7 @@ class FootballScheduleAdapter(
             }
 
             b.btnFavStar.setOnClickListener {
+                HapticTick.light(b.btnFavStar)
                 // Quick-toggle both clubs dialog or toggle home club if none starred
                 if (isFav) {
                     val current = FootballPreferences.getFavoriteClubs(ctx).toMutableSet()

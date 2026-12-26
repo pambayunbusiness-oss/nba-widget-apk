@@ -36,6 +36,7 @@ class PlayoffTabFragment : Fragment(), MainDataListener {
         binding.rvPlayoff.adapter = adapter
 
         binding.swipePlayoff.setOnRefreshListener {
+            HapticTick.light(binding.swipePlayoff)
             (activity as? MainActivity)?.refreshAll {
                 _binding?.swipePlayoff?.isRefreshing = false
             }

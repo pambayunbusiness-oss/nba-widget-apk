@@ -9,6 +9,7 @@ object NbaPreferences {
     private const val KEY_WIDGET_ROW_COUNT = "widget_row_count"
     private const val KEY_WIDGET_BG_COLOR = "widget_bg_color_hex"
     private const val KEY_WIDGET_OPACITY = "widget_opacity_pct"
+    private const val KEY_DATA_SAVER = "data_saver_mode"
 
     data class WidgetColorPreset(val key: String, val label: String, val hex: String)
 
@@ -102,6 +103,16 @@ object NbaPreferences {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putString(KEY_WIDGET_BG_COLOR, valid).apply()
         return valid
+    }
+
+    fun isDataSaverEnabled(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getBoolean(KEY_DATA_SAVER, false)
+    }
+
+    fun saveDataSaverEnabled(context: Context, enabled: Boolean) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_DATA_SAVER, enabled).apply()
     }
 
     fun getWidgetOpacity(context: Context): Int {
