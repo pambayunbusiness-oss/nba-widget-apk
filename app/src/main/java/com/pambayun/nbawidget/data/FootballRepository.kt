@@ -130,6 +130,26 @@ object FootballRepository {
         return LiveOverrideStore.mergeFootballSchedule(repoFeed, overrideSnap)
     }
 
+    /**
+     * Widget-safe disk hydrate: repository cache first, then the last durable widget snapshot.
+     * Never depends on an in-memory schedule that disappears when the widget process restarts.
+     */
+    fun loadScheduleForWidget(context: Context, league: FootballLeague): FootballScheduleFeed? {
+        val cached = runCatching { loadCachedSchedule(context, league) }.getOrNull()
+        val snapshot = runCatching {
+            com.pambayun.nbawidget.widget.WidgetDiskSnapshot.loadFootballSchedule(context, league)
+        }.getOrNull()
+        val picked = com.pambayun.nbawidget.widget.WidgetDiskSnapshot.pickFootballFeed(cached, snapshot)
+        if (picked != null && (picked.games.isNotEmpty() || picked.recentResults.isNotEmpty())) {
+            com.pambayun.nbawidget.widget.WidgetDiskSnapshot.saveFootballSchedule(context, league, picked)
+        }
+        return picked
+    }
+
+    fun persistScheduleForWidget(context: Context, league: FootballLeague, feed: FootballScheduleFeed) {
+        com.pambayun.nbawidget.widget.WidgetDiskSnapshot.saveFootballSchedule(context, league, feed)
+    }
+
     fun loadCachedStandings(context: Context, league: FootballLeague): FootballStandingsFeed? {
         val file = standingsFile(context, league)
         if (!file.exists()) return null
@@ -216,7 +236,10 @@ object FootballRepository {
         forceRefresh: Boolean = false
     ): FootballScheduleFeed? = withContext(Dispatchers.IO) {
         if (DataSaverMode.shouldSkipBackgroundNetwork(context, forceRefresh)) {
-            loadCachedSchedule(context, league)?.let { return@withContext it }
+            loadScheduleForWidget(context, league)?.let { cached ->
+                persistScheduleForWidget(context, league, cached)
+                return@withContext cached
+            }
         }
         if (forceRefresh) {
             clearHttpResponseCache()
@@ -251,24 +274,30 @@ object FootballRepository {
                     newEntries = liveResult.entries,
                     fetchedAtEpoch = liveResult.fetchedAtEpoch
                 )
-                return@withContext LiveOverrideStore.mergeFootballSchedule(
+                val mergedLive = LiveOverrideStore.mergeFootballSchedule(
                     repoFeed = baseFeed,
                     snapshot = savedSnap,
                     nowEpoch = liveResult.fetchedAtEpoch,
                     overrideFetchFailed = false
                 )
+                persistScheduleForWidget(context, league, mergedLive)
+                return@withContext mergedLive
             } else if (!liveResult.success) {
                 val failedSnap = LiveOverrideStore.markLastFetchFailed(context, league.key)
-                return@withContext LiveOverrideStore.mergeFootballSchedule(
+                val mergedFailed = LiveOverrideStore.mergeFootballSchedule(
                     repoFeed = baseFeed,
                     snapshot = failedSnap,
                     overrideFetchFailed = true
                 )
+                persistScheduleForWidget(context, league, mergedFailed)
+                return@withContext mergedFailed
             }
         }
 
         val existingOverride = LiveOverrideStore.loadSnapshot(context, league.key)
-        LiveOverrideStore.mergeFootballSchedule(baseFeed, existingOverride)
+        val merged = LiveOverrideStore.mergeFootballSchedule(baseFeed, existingOverride)
+        persistScheduleForWidget(context, league, merged)
+        merged
     }
 
     suspend fun fetchStandings(

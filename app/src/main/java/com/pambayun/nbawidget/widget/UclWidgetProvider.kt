@@ -23,6 +23,7 @@ class UclWidgetProvider : AppWidgetProvider() {
         appWidgetIds: IntArray
     ) {
         super.onUpdate(context, appWidgetManager, appWidgetIds)
+        WidgetCacheHydrator.hydrateFromDisk(context)
         FootballWidgetRenderer.updateLeagueWidgets(context, FootballLeague.UCL, forceRefresh = !skipNextSync)
         if (!skipNextSync) {
             FootballSyncWorker.enqueueImmediate(context, priorityLeague = FootballLeague.UCL, forceRefresh = true)

@@ -30,6 +30,8 @@ object WidgetPinOrder {
                 rest.add(game)
             }
         }
-        return (pinned + rest).take(limit)
+        val ordered = (pinned + rest).take(limit)
+        // If pin metadata is stale, keep the chronological cache instead of emptying the widget.
+        return ordered.ifEmpty { games.take(limit) }
     }
 }

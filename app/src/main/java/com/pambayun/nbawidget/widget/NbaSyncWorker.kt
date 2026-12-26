@@ -24,6 +24,7 @@ class NbaSyncWorker(
         val forceRefresh = inputData.getBoolean(KEY_FORCE_REFRESH, false)
         if (!forceRefresh && com.pambayun.nbawidget.data.DataSaverMode.isEnabled(applicationContext)) {
             runCatching {
+                WidgetCacheHydrator.hydrateFromDisk(applicationContext)
                 WidgetRenderer.updateAllWidgets(
                     context = applicationContext,
                     isSyncing = false,

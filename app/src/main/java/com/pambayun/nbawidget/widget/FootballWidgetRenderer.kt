@@ -50,7 +50,10 @@ object FootballWidgetRenderer {
         val widgetIds = manager.getAppWidgetIds(component)
         if (widgetIds.isEmpty()) return
 
-        val resolvedFeed = feed ?: FootballRepository.loadCachedSchedule(context, league)
+        if (feed != null) {
+            FootballRepository.persistScheduleForWidget(context, league, feed)
+        }
+        val resolvedFeed = feed ?: FootballRepository.loadScheduleForWidget(context, league)
         val hasAnyLive = resolvedFeed?.games?.any {
             FeedStatusHelper.normalizeStatus(it.status) == FeedStatusHelper.STATUS_LIVE
         } == true

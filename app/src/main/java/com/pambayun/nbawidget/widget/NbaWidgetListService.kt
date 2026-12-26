@@ -42,63 +42,81 @@ private class NbaWidgetRemoteViewsFactory(
     }
 
     private fun loadData() {
-        favorites = NbaPreferences.getFavoriteTeams(context)
-        favoriteGames = NbaPreferences.getFavoriteGames(context)
-        pinnedGames = NbaPreferences.getPinnedGames(context)
-        pinnedTeam = NbaPreferences.getPinnedTeam(context)
-        opacityPct = NbaPreferences.getWidgetOpacity(context)
-        layoutPreset = NbaPreferences.getWidgetLayoutPreset(context)
-        contrastSafe = WidgetPresetHelper.usesContrastSafeChrome(context)
-        val rowLimit = NbaPreferences.getWidgetRowCount(context)
-        if (layoutPreset == WidgetPresetHelper.PRESET_STANDINGS_PEEK) {
-            val season = NbaRepository.loadCachedSeasonResults(context)
-            val seasonGames = season?.games.orEmpty()
-            standings = WidgetPresetHelper.computeNbaStandings(seasonGames).take(rowLimit)
-            if (standings.isEmpty()) {
-                val scheduleFinals = NbaRepository.loadCachedSchedule(context)?.games.orEmpty()
-                    .filter {
-                        com.pambayun.nbawidget.data.FeedStatusHelper.normalizeStatus(it.status) ==
-                            com.pambayun.nbawidget.data.FeedStatusHelper.STATUS_FINAL
-                    }
-                    .map { game ->
-                        com.pambayun.nbawidget.data.SeasonGameSummary(
-                            eventId = game.eventId,
-                            dateWib = game.tipoffDateWib,
-                            timeWib = game.tipoffTimeWib,
-                            tipoffWib = game.tipoffWib,
-                            tipoffEpoch = game.tipoffEpoch,
-                            away = game.away,
-                            home = game.home,
-                            status = game.status,
-                            statusText = game.statusText,
-                            venue = game.venue,
-                            hasBoxScore = false,
-                            detailFile = game.detailFile
-                        )
-                    }
-                standings = WidgetPresetHelper.computeNbaStandings(scheduleFinals).take(rowLimit)
+        val previousGames = games
+        val previousStandings = standings
+        try {
+            favorites = NbaPreferences.getFavoriteTeams(context)
+            favoriteGames = NbaPreferences.getFavoriteGames(context)
+            pinnedGames = NbaPreferences.getPinnedGames(context)
+            pinnedTeam = NbaPreferences.getPinnedTeam(context)
+            opacityPct = NbaPreferences.getWidgetOpacity(context)
+            layoutPreset = NbaPreferences.getWidgetLayoutPreset(context)
+            contrastSafe = WidgetPresetHelper.usesContrastSafeChrome(context)
+            val rowLimit = NbaPreferences.getWidgetRowCount(context)
+            if (layoutPreset == WidgetPresetHelper.PRESET_STANDINGS_PEEK) {
+                val season = NbaRepository.loadCachedSeasonResults(context)
+                val seasonGames = season?.games.orEmpty()
+                standings = WidgetPresetHelper.computeNbaStandings(seasonGames).take(rowLimit)
+                if (standings.isEmpty()) {
+                    val scheduleFinals = NbaRepository.loadScheduleForWidget(context)?.games.orEmpty()
+                        .filter {
+                            com.pambayun.nbawidget.data.FeedStatusHelper.normalizeStatus(it.status) ==
+                                com.pambayun.nbawidget.data.FeedStatusHelper.STATUS_FINAL
+                        }
+                        .map { game ->
+                            com.pambayun.nbawidget.data.SeasonGameSummary(
+                                eventId = game.eventId,
+                                dateWib = game.tipoffDateWib,
+                                timeWib = game.tipoffTimeWib,
+                                tipoffWib = game.tipoffWib,
+                                tipoffEpoch = game.tipoffEpoch,
+                                away = game.away,
+                                home = game.home,
+                                status = game.status,
+                                statusText = game.statusText,
+                                venue = game.venue,
+                                hasBoxScore = false,
+                                detailFile = game.detailFile
+                            )
+                        }
+                    standings = WidgetPresetHelper.computeNbaStandings(scheduleFinals).take(rowLimit)
+                }
+                if (standings.isEmpty() && previousStandings.isNotEmpty()) {
+                    standings = previousStandings
+                }
+                games = emptyList()
+                return
             }
-            games = emptyList()
-            return
+            standings = emptyList()
+            // Always hydrate from the persisted disk snapshot. Favorit / Quick Pin only restyle
+            // or reorder rows; they must not empty the widget when a network fetch is skipped.
+            val cached = NbaRepository.loadScheduleForWidget(context)
+            val sourceGames = cached?.games.orEmpty().ifEmpty { cached?.playoffs.orEmpty() }
+            val ordered = if (layoutPreset == WidgetPresetHelper.PRESET_LIVE_TICKER) {
+                WidgetPresetHelper.sortLiveTickerNba(sourceGames)
+            } else {
+                com.pambayun.nbawidget.data.NbaJsonParser.sortChronological(sourceGames)
+            }
+            val nextGames = WidgetPinOrder.prioritize(
+                games = ordered,
+                rowLimit = rowLimit,
+                eventId = { it.eventId },
+                involvesTeam = { game, team ->
+                    game.away.code.equals(team, ignoreCase = true) ||
+                        game.home.code.equals(team, ignoreCase = true)
+                },
+                pinnedGames = pinnedGames,
+                pinnedTeam = pinnedTeam
+            )
+            games = if (nextGames.isEmpty() && previousGames.isNotEmpty() && sourceGames.isNotEmpty()) {
+                previousGames
+            } else {
+                nextGames
+            }
+        } catch (_: Exception) {
+            if (games.isEmpty()) games = previousGames
+            if (standings.isEmpty()) standings = previousStandings
         }
-        standings = emptyList()
-        val cached = NbaRepository.loadCachedSchedule(context)
-        val ordered = if (layoutPreset == WidgetPresetHelper.PRESET_LIVE_TICKER) {
-            WidgetPresetHelper.sortLiveTickerNba(cached?.games.orEmpty())
-        } else {
-            com.pambayun.nbawidget.data.NbaJsonParser.sortChronological(cached?.games.orEmpty())
-        }
-        games = WidgetPinOrder.prioritize(
-            games = ordered,
-            rowLimit = rowLimit,
-            eventId = { it.eventId },
-            involvesTeam = { game, team ->
-                game.away.code.equals(team, ignoreCase = true) ||
-                    game.home.code.equals(team, ignoreCase = true)
-            },
-            pinnedGames = pinnedGames,
-            pinnedTeam = pinnedTeam
-        )
     }
 
     override fun onDestroy() {
@@ -113,11 +131,29 @@ private class NbaWidgetRemoteViewsFactory(
     }
 
     override fun getViewAt(position: Int): RemoteViews? {
-        return if (layoutPreset == WidgetPresetHelper.PRESET_STANDINGS_PEEK) {
-            bindStanding(position)
-        } else {
-            bindGame(position)
+        return try {
+            if (layoutPreset == WidgetPresetHelper.PRESET_STANDINGS_PEEK) {
+                bindStanding(position)
+            } else {
+                bindGame(position)
+            }
+        } catch (_: Exception) {
+            fallbackGameView(position)
         }
+    }
+
+    private fun fallbackGameView(position: Int): RemoteViews? {
+        val game = games.getOrNull(position) ?: return null
+        val views = RemoteViews(context.packageName, R.layout.item_widget_game)
+        views.setTextViewText(R.id.item_away_code, game.away.code)
+        views.setTextViewText(R.id.item_home_code, game.home.code)
+        views.setTextViewText(
+            R.id.item_status_badge,
+            game.tipoffWib.ifBlank { game.tipoffTimeWib.ifBlank { game.statusText } }
+        )
+        views.setImageViewResource(R.id.item_away_logo, R.drawable.ic_nba_logo_fallback)
+        views.setImageViewResource(R.id.item_home_logo, R.drawable.ic_nba_logo_fallback)
+        return views
     }
 
     private fun bindStanding(position: Int): RemoteViews? {
@@ -141,7 +177,7 @@ private class NbaWidgetRemoteViewsFactory(
                 ContextCompat.getColor(context, R.color.widget_text_on_contrast)
             }
         )
-        val logo = NbaRepository.getCachedLogoBitmap(context, row.code)
+        val logo = WidgetBitmapHelper.forWidgetRow(NbaRepository.getCachedLogoBitmap(context, row.code))
         if (logo != null) {
             views.setImageViewBitmap(R.id.item_standing_logo, logo)
         } else {
@@ -189,14 +225,14 @@ private class NbaWidgetRemoteViewsFactory(
         views.setTextColor(R.id.item_home_score, whiteColor)
         views.setTextColor(R.id.item_status_badge, whiteColor)
 
-        val awayBitmap = NbaRepository.getCachedLogoBitmap(context, game.away.code)
+        val awayBitmap = WidgetBitmapHelper.forWidgetRow(NbaRepository.getCachedLogoBitmap(context, game.away.code))
         if (awayBitmap != null) {
             views.setImageViewBitmap(R.id.item_away_logo, awayBitmap)
         } else {
             views.setImageViewResource(R.id.item_away_logo, R.drawable.ic_nba_logo_fallback)
         }
 
-        val homeBitmap = NbaRepository.getCachedLogoBitmap(context, game.home.code)
+        val homeBitmap = WidgetBitmapHelper.forWidgetRow(NbaRepository.getCachedLogoBitmap(context, game.home.code))
         if (homeBitmap != null) {
             views.setImageViewBitmap(R.id.item_home_logo, homeBitmap)
         } else {

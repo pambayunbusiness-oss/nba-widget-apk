@@ -23,6 +23,7 @@ class SerieAWidgetProvider : AppWidgetProvider() {
         appWidgetIds: IntArray
     ) {
         super.onUpdate(context, appWidgetManager, appWidgetIds)
+        WidgetCacheHydrator.hydrateFromDisk(context)
         FootballWidgetRenderer.updateLeagueWidgets(context, FootballLeague.SERIE_A, forceRefresh = !skipNextSync)
         if (!skipNextSync) {
             FootballSyncWorker.enqueueImmediate(context, priorityLeague = FootballLeague.SERIE_A, forceRefresh = true)
