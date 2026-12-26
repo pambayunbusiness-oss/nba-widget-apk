@@ -22,17 +22,6 @@ class NbaSyncWorker(
 
     override suspend fun doWork(): Result {
         val forceRefresh = inputData.getBoolean(KEY_FORCE_REFRESH, false)
-        if (!forceRefresh && com.pambayun.nbawidget.data.DataSaverMode.isEnabled(applicationContext)) {
-            runCatching {
-                WidgetCacheHydrator.hydrateFromDisk(applicationContext)
-                WidgetRenderer.updateAllWidgets(
-                    context = applicationContext,
-                    isSyncing = false,
-                    forceRefresh = false
-                )
-            }
-            return Result.success()
-        }
         return try {
             val feed = NbaRepository.fetchSchedule(applicationContext, forceRefresh = forceRefresh)
             WidgetRenderer.updateAllWidgets(
@@ -84,10 +73,6 @@ class NbaSyncWorker(
                 ExistingPeriodicWorkPolicy.KEEP,
                 request
             )
-        }
-
-        fun cancelPeriodic(context: Context) {
-            WorkManager.getInstance(context).cancelUniqueWork(PERIODIC_WORK_NAME)
         }
 
         fun enqueueImmediate(context: Context, forceRefresh: Boolean = false) {

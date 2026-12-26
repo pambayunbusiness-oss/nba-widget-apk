@@ -235,12 +235,6 @@ object FootballRepository {
         league: FootballLeague,
         forceRefresh: Boolean = false
     ): FootballScheduleFeed? = withContext(Dispatchers.IO) {
-        if (DataSaverMode.shouldSkipBackgroundNetwork(context, forceRefresh)) {
-            loadScheduleForWidget(context, league)?.let { cached ->
-                persistScheduleForWidget(context, league, cached)
-                return@withContext cached
-            }
-        }
         if (forceRefresh) {
             clearHttpResponseCache()
         }
@@ -305,9 +299,6 @@ object FootballRepository {
         league: FootballLeague,
         forceRefresh: Boolean = false
     ): FootballStandingsFeed? = withContext(Dispatchers.IO) {
-        if (DataSaverMode.shouldSkipBackgroundNetwork(context, forceRefresh)) {
-            loadCachedStandings(context, league)?.let { return@withContext it }
-        }
         if (forceRefresh) {
             clearHttpResponseCache()
         }
@@ -328,9 +319,6 @@ object FootballRepository {
         context: Context,
         forceRefresh: Boolean = false
     ): UclKnockoutFeed? = withContext(Dispatchers.IO) {
-        if (DataSaverMode.shouldSkipBackgroundNetwork(context, forceRefresh)) {
-            loadCachedUclKnockout(context)?.let { return@withContext it }
-        }
         if (forceRefresh) {
             clearHttpResponseCache()
         }
@@ -365,9 +353,6 @@ object FootballRepository {
         forceRefresh: Boolean = false,
         leagueKeyHint: String? = null
     ): PreparedFootballMatch? = withContext(Dispatchers.IO) {
-        if (DataSaverMode.shouldSkipBackgroundNetwork(context, forceRefresh)) {
-            loadPreparedCachedGameDetail(context, eventId, leagueKeyHint)?.let { return@withContext it }
-        }
         if (forceRefresh) {
             clearHttpResponseCache()
         }

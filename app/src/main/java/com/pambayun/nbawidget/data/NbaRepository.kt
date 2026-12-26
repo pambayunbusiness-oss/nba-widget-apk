@@ -190,12 +190,6 @@ object NbaRepository {
         context: Context,
         forceRefresh: Boolean = false
     ): ScheduleFeed? = withContext(Dispatchers.IO) {
-        if (DataSaverMode.shouldSkipBackgroundNetwork(context, forceRefresh)) {
-            loadScheduleForWidget(context)?.let { cached ->
-                persistScheduleForWidget(context, cached)
-                return@withContext cached
-            }
-        }
         if (forceRefresh) {
             clearHttpResponseCache()
         }
@@ -259,9 +253,6 @@ object NbaRepository {
         context: Context,
         forceRefresh: Boolean = false
     ): SeasonResultsFeed? = withContext(Dispatchers.IO) {
-        if (DataSaverMode.shouldSkipBackgroundNetwork(context, forceRefresh)) {
-            loadCachedSeasonResults(context)?.let { return@withContext it }
-        }
         if (forceRefresh) {
             clearHttpResponseCache()
         }
@@ -282,9 +273,6 @@ object NbaRepository {
         eventId: String,
         forceRefresh: Boolean = false
     ): GameDetail? = withContext(Dispatchers.IO) {
-        if (DataSaverMode.shouldSkipBackgroundNetwork(context, forceRefresh)) {
-            loadCachedGameDetail(context, eventId)?.let { return@withContext it }
-        }
         if (forceRefresh) {
             clearHttpResponseCache()
         }

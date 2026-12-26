@@ -7,7 +7,7 @@ import com.pambayun.nbawidget.data.NbaRepository
 
 /**
  * Reloads persisted schedule snapshots and redraws homescreen widgets from disk.
- * Used on process start, widget wake, and data-saver cache-only refreshes.
+ * Used on process start and widget wake so homescreen lists stay populated from disk.
  */
 object WidgetCacheHydrator {
 

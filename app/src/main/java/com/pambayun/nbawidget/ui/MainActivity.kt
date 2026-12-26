@@ -16,7 +16,6 @@ import androidx.viewpager2.adapter.FragmentStateAdapter
 import com.google.android.material.tabs.TabLayout
 import com.google.android.material.tabs.TabLayoutMediator
 import com.pambayun.nbawidget.R
-import com.pambayun.nbawidget.data.DataSaverMode
 import com.pambayun.nbawidget.data.FootballLeague
 import com.pambayun.nbawidget.data.FootballRepository
 import com.pambayun.nbawidget.data.NbaRepository
@@ -78,7 +77,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         setupSportCapsules()
-        setupDataSaverToggle()
         handleNavigationIntent(intent)
 
         binding.btnSync.setOnClickListener {
@@ -133,19 +131,6 @@ class MainActivity : AppCompatActivity() {
         binding.capsuleAmericanFootball.setOnClickListener {
             HapticTick.light(it)
             selectSport(SportSection.AMERICAN_FOOTBALL)
-        }
-    }
-
-    private fun setupDataSaverToggle() {
-        binding.switchDataSaver.isChecked = DataSaverMode.isEnabled(this)
-        binding.switchDataSaver.setOnCheckedChangeListener { button, isChecked ->
-            HapticTick.light(button)
-            DataSaverMode.setEnabled(this, isChecked)
-            if (isChecked) {
-                binding.tvLastUpdated.text = "Mode Hemat Kuota aktif • polling latar dijeda"
-            } else {
-                refreshAll(forceRefresh = false)
-            }
         }
     }
 

@@ -88,8 +88,8 @@ private class NbaWidgetRemoteViewsFactory(
                 return
             }
             standings = emptyList()
-            // Always hydrate from the persisted disk snapshot. Favorit / Quick Pin only restyle
-            // or reorder rows; they must not empty the widget when a network fetch is skipped.
+            // Always hydrate from the persisted disk snapshot when in-memory rows are empty.
+            // Favorit / Quick Pin only restyle or reorder rows; they must not empty the widget.
             val cached = NbaRepository.loadScheduleForWidget(context)
             val sourceGames = cached?.games.orEmpty().ifEmpty { cached?.playoffs.orEmpty() }
             val ordered = if (layoutPreset == WidgetPresetHelper.PRESET_LIVE_TICKER) {
