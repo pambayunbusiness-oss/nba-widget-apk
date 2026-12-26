@@ -55,59 +55,78 @@ private class FootballWidgetRemoteViewsFactory(
     }
 
     private fun loadData() {
-        favorites = FootballPreferences.getFavoriteClubs(context)
-        favoriteGames = FootballPreferences.getFavoriteGames(context)
-        pinnedGames = FootballPreferences.getPinnedGames(context, league.key)
-        pinnedClub = FootballPreferences.getPinnedClub(context, league.key)
-        opacityPct = FootballPreferences.getWidgetOpacity(context)
-        layoutPreset = FootballPreferences.getWidgetLayoutPreset(context)
-        contrastSafe = WidgetPresetHelper.usesContrastSafeChrome(context)
-        val rowLimit = FootballPreferences.getWidgetRowCount(context)
-        if (layoutPreset == WidgetPresetHelper.PRESET_STANDINGS_PEEK) {
-            val feed = FootballRepository.loadCachedStandings(context, league)
-            standings = feed?.groups.orEmpty()
-                .flatMap { it.entries }
-                .sortedBy { it.rank }
-                .take(rowLimit)
-            games = emptyList()
-            return
-        }
-        standings = emptyList()
-        val cached = FootballRepository.loadCachedSchedule(context, league)
-        val rawGames = cached?.games.orEmpty()
-        val upcoming = if (rawGames.isNotEmpty()) {
-            FootballJsonParser.sortUpcoming(rawGames)
-        } else {
-            emptyList()
-        }
-        val recent = FootballJsonParser.sortRecent(cached?.recentResults.orEmpty())
-        val upcomingIds = upcoming.map { it.eventId }.toSet()
-        val pinnedRecent = recent.filter { game ->
-            game.eventId !in upcomingIds && isPinnedFootballGame(game)
-        }
-        val ordered = when {
-            layoutPreset == WidgetPresetHelper.PRESET_LIVE_TICKER -> {
-                val pool = if (rawGames.isNotEmpty()) rawGames else cached?.recentResults.orEmpty()
-                val tickerOrdered = WidgetPresetHelper.sortLiveTickerFootball(pool)
-                val tickerIds = tickerOrdered.map { it.eventId }.toSet()
-                tickerOrdered + recent.filter { game ->
-                    game.eventId !in tickerIds && isPinnedFootballGame(game)
+        val previousGames = games
+        val previousStandings = standings
+        try {
+            favorites = FootballPreferences.getFavoriteClubs(context)
+            favoriteGames = FootballPreferences.getFavoriteGames(context)
+            pinnedGames = FootballPreferences.getPinnedGames(context, league.key)
+            pinnedClub = FootballPreferences.getPinnedClub(context, league.key)
+            opacityPct = FootballPreferences.getWidgetOpacity(context)
+            layoutPreset = FootballPreferences.getWidgetLayoutPreset(context)
+            contrastSafe = WidgetPresetHelper.usesContrastSafeChrome(context)
+            val rowLimit = FootballPreferences.getWidgetRowCount(context)
+            if (layoutPreset == WidgetPresetHelper.PRESET_STANDINGS_PEEK) {
+                val feed = FootballRepository.loadCachedStandings(context, league)
+                standings = feed?.groups.orEmpty()
+                    .flatMap { it.entries }
+                    .sortedBy { it.rank }
+                    .take(rowLimit)
+                if (standings.isEmpty() && previousStandings.isNotEmpty()) {
+                    standings = previousStandings
                 }
+                games = emptyList()
+                return
             }
-            upcoming.isNotEmpty() -> upcoming + pinnedRecent
-            else -> recent
+            standings = emptyList()
+            // Always hydrate from the persisted disk snapshot. Favorit / Quick Pin only restyle
+            // or reorder rows; they must not empty the widget when a network fetch is skipped.
+            val cached = FootballRepository.loadScheduleForWidget(context, league)
+            val rawGames = cached?.games.orEmpty()
+            val upcoming = if (rawGames.isNotEmpty()) {
+                FootballJsonParser.sortUpcoming(rawGames)
+            } else {
+                emptyList()
+            }
+            val recent = FootballJsonParser.sortRecent(cached?.recentResults.orEmpty())
+            val upcomingIds = upcoming.map { it.eventId }.toSet()
+            val pinnedRecent = recent.filter { game ->
+                game.eventId !in upcomingIds && isPinnedFootballGame(game)
+            }
+            val ordered = when {
+                layoutPreset == WidgetPresetHelper.PRESET_LIVE_TICKER -> {
+                    val pool = if (rawGames.isNotEmpty()) rawGames else cached?.recentResults.orEmpty()
+                    val tickerOrdered = WidgetPresetHelper.sortLiveTickerFootball(pool)
+                    val tickerIds = tickerOrdered.map { it.eventId }.toSet()
+                    tickerOrdered + recent.filter { game ->
+                        game.eventId !in tickerIds && isPinnedFootballGame(game)
+                    }
+                }
+                upcoming.isNotEmpty() -> upcoming + pinnedRecent
+                rawGames.isNotEmpty() -> FootballJsonParser.sortUpcoming(rawGames)
+                else -> recent
+            }
+            val nextGames = WidgetPinOrder.prioritize(
+                games = ordered,
+                rowLimit = rowLimit,
+                eventId = { it.eventId },
+                involvesTeam = { game, team ->
+                    game.home.code.equals(team, ignoreCase = true) ||
+                        game.away.code.equals(team, ignoreCase = true)
+                },
+                pinnedGames = pinnedGames,
+                pinnedTeam = pinnedClub
+            )
+            val diskHasRows = rawGames.isNotEmpty() || recent.isNotEmpty()
+            games = if (nextGames.isEmpty() && previousGames.isNotEmpty() && diskHasRows) {
+                previousGames
+            } else {
+                nextGames
+            }
+        } catch (_: Exception) {
+            if (games.isEmpty()) games = previousGames
+            if (standings.isEmpty()) standings = previousStandings
         }
-        games = WidgetPinOrder.prioritize(
-            games = ordered,
-            rowLimit = rowLimit,
-            eventId = { it.eventId },
-            involvesTeam = { game, team ->
-                game.home.code.equals(team, ignoreCase = true) ||
-                    game.away.code.equals(team, ignoreCase = true)
-            },
-            pinnedGames = pinnedGames,
-            pinnedTeam = pinnedClub
-        )
     }
 
     private fun isPinnedFootballGame(game: FootballGame): Boolean {
@@ -129,11 +148,35 @@ private class FootballWidgetRemoteViewsFactory(
     }
 
     override fun getViewAt(position: Int): RemoteViews? {
-        return if (layoutPreset == WidgetPresetHelper.PRESET_STANDINGS_PEEK) {
-            bindStanding(position)
-        } else {
-            bindGame(position)
+        return try {
+            if (layoutPreset == WidgetPresetHelper.PRESET_STANDINGS_PEEK) {
+                bindStanding(position)
+            } else {
+                bindGame(position)
+            }
+        } catch (_: Exception) {
+            fallbackGameView(position)
         }
+    }
+
+    private fun fallbackGameView(position: Int): RemoteViews? {
+        val game = games.getOrNull(position) ?: return null
+        val views = RemoteViews(context.packageName, R.layout.item_widget_football_game)
+        views.setTextViewText(
+            R.id.item_home_code,
+            game.home.code.ifBlank { game.home.shortName.take(3).uppercase(Locale.US) }
+        )
+        views.setTextViewText(
+            R.id.item_away_code,
+            game.away.code.ifBlank { game.away.shortName.take(3).uppercase(Locale.US) }
+        )
+        views.setTextViewText(
+            R.id.item_status_badge,
+            game.kickoffWib.ifBlank { game.kickoffTimeWib.ifBlank { game.statusText } }
+        )
+        views.setImageViewResource(R.id.item_home_logo, R.drawable.ic_football_team_fallback)
+        views.setImageViewResource(R.id.item_away_logo, R.drawable.ic_football_team_fallback)
+        return views
     }
 
     private fun bindStanding(position: Int): RemoteViews? {
@@ -158,7 +201,9 @@ private class FootballWidgetRemoteViewsFactory(
                 ContextCompat.getColor(context, R.color.widget_text_on_contrast)
             }
         )
-        val logo = FootballRepository.getCachedLogoBitmap(context, "${league.key}_$code")
+        val logo = WidgetBitmapHelper.forWidgetRow(
+            FootballRepository.getCachedLogoBitmap(context, "${league.key}_$code")
+        )
         if (logo != null) {
             views.setImageViewBitmap(R.id.item_standing_logo, logo)
         } else {
@@ -206,14 +251,18 @@ private class FootballWidgetRemoteViewsFactory(
         views.setTextColor(R.id.item_away_score, whiteColor)
         views.setTextColor(R.id.item_status_badge, whiteColor)
 
-        val homeBitmap = FootballRepository.getCachedLogoBitmap(context, "${league.key}_${game.home.code}")
+        val homeBitmap = WidgetBitmapHelper.forWidgetRow(
+            FootballRepository.getCachedLogoBitmap(context, "${league.key}_${game.home.code}")
+        )
         if (homeBitmap != null) {
             views.setImageViewBitmap(R.id.item_home_logo, homeBitmap)
         } else {
             views.setImageViewResource(R.id.item_home_logo, R.drawable.ic_football_team_fallback)
         }
 
-        val awayBitmap = FootballRepository.getCachedLogoBitmap(context, "${league.key}_${game.away.code}")
+        val awayBitmap = WidgetBitmapHelper.forWidgetRow(
+            FootballRepository.getCachedLogoBitmap(context, "${league.key}_${game.away.code}")
+        )
         if (awayBitmap != null) {
             views.setImageViewBitmap(R.id.item_away_logo, awayBitmap)
         } else {

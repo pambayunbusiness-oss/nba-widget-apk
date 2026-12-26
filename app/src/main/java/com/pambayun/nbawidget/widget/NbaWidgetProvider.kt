@@ -22,6 +22,7 @@ class NbaWidgetProvider : AppWidgetProvider() {
         appWidgetIds: IntArray
     ) {
         super.onUpdate(context, appWidgetManager, appWidgetIds)
+        WidgetCacheHydrator.hydrateFromDisk(context)
         WidgetRenderer.updateAllWidgets(context, forceRefresh = !skipNextSync)
         if (!skipNextSync) {
             NbaSyncWorker.enqueueImmediate(context, forceRefresh = true)

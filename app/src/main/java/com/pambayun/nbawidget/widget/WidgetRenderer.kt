@@ -35,7 +35,10 @@ object WidgetRenderer {
         val widgetIds = manager.getAppWidgetIds(component)
         if (widgetIds.isEmpty()) return
 
-        val resolvedFeed = feed ?: NbaRepository.loadCachedSchedule(context)
+        if (feed != null) {
+            NbaRepository.persistScheduleForWidget(context, feed)
+        }
+        val resolvedFeed = feed ?: NbaRepository.loadScheduleForWidget(context)
         val hasAnyLive = resolvedFeed?.games?.any {
             FeedStatusHelper.normalizeStatus(it.status) == FeedStatusHelper.STATUS_LIVE
         } == true

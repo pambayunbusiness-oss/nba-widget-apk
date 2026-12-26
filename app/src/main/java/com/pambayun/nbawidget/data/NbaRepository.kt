@@ -121,6 +121,26 @@ object NbaRepository {
         return LiveOverrideStore.mergeNbaSchedule(repoFeed, overrideSnap)
     }
 
+    /**
+     * Widget-safe disk hydrate: repository cache first, then the last durable widget snapshot.
+     * Never depends on an in-memory schedule that disappears when the widget process restarts.
+     */
+    fun loadScheduleForWidget(context: Context): ScheduleFeed? {
+        val cached = runCatching { loadCachedSchedule(context) }.getOrNull()
+        val snapshot = runCatching {
+            com.pambayun.nbawidget.widget.WidgetDiskSnapshot.loadNbaSchedule(context)
+        }.getOrNull()
+        val picked = com.pambayun.nbawidget.widget.WidgetDiskSnapshot.pickNbaFeed(cached, snapshot)
+        if (picked != null && (picked.games.isNotEmpty() || picked.playoffs.isNotEmpty())) {
+            com.pambayun.nbawidget.widget.WidgetDiskSnapshot.saveNbaSchedule(context, picked)
+        }
+        return picked
+    }
+
+    fun persistScheduleForWidget(context: Context, feed: ScheduleFeed) {
+        com.pambayun.nbawidget.widget.WidgetDiskSnapshot.saveNbaSchedule(context, feed)
+    }
+
     fun loadCachedSeasonResults(context: Context): SeasonResultsFeed? {
         val file = seasonResultsFile(context)
         if (!file.exists()) return null
@@ -171,7 +191,10 @@ object NbaRepository {
         forceRefresh: Boolean = false
     ): ScheduleFeed? = withContext(Dispatchers.IO) {
         if (DataSaverMode.shouldSkipBackgroundNetwork(context, forceRefresh)) {
-            loadCachedSchedule(context)?.let { return@withContext it }
+            loadScheduleForWidget(context)?.let { cached ->
+                persistScheduleForWidget(context, cached)
+                return@withContext cached
+            }
         }
         if (forceRefresh) {
             clearHttpResponseCache()
@@ -206,24 +229,30 @@ object NbaRepository {
                     newEntries = liveResult.entries,
                     fetchedAtEpoch = liveResult.fetchedAtEpoch
                 )
-                return@withContext LiveOverrideStore.mergeNbaSchedule(
+                val mergedLive = LiveOverrideStore.mergeNbaSchedule(
                     repoFeed = baseFeed,
                     snapshot = savedSnap,
                     nowEpoch = liveResult.fetchedAtEpoch,
                     overrideFetchFailed = false
                 )
+                persistScheduleForWidget(context, mergedLive)
+                return@withContext mergedLive
             } else if (!liveResult.success) {
                 val failedSnap = LiveOverrideStore.markLastFetchFailed(context, LiveOverrideStore.SCOPE_NBA)
-                return@withContext LiveOverrideStore.mergeNbaSchedule(
+                val mergedFailed = LiveOverrideStore.mergeNbaSchedule(
                     repoFeed = baseFeed,
                     snapshot = failedSnap,
                     overrideFetchFailed = true
                 )
+                persistScheduleForWidget(context, mergedFailed)
+                return@withContext mergedFailed
             }
         }
 
         val existingOverride = LiveOverrideStore.loadSnapshot(context, LiveOverrideStore.SCOPE_NBA)
-        LiveOverrideStore.mergeNbaSchedule(baseFeed, existingOverride)
+        val merged = LiveOverrideStore.mergeNbaSchedule(baseFeed, existingOverride)
+        persistScheduleForWidget(context, merged)
+        merged
     }
 
     suspend fun fetchSeasonResults(
