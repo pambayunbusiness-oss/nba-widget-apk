@@ -28,6 +28,7 @@
             android:exported="false"
             android:launchMode="singleTop"
             android:parentActivityName=".ui.MainActivity"
+            android:enableOnBackInvokedCallback="false"
             android:theme="@style/Theme.NbaWidget.MatchDetail" />
 
         <receiver
@@ -53,6 +54,7 @@
             android:exported="false"
             android:launchMode="singleTop"
             android:parentActivityName=".ui.MainActivity"
+            android:enableOnBackInvokedCallback="false"
             android:theme="@style/Theme.NbaWidget.MatchDetail" />
 
         <receiver

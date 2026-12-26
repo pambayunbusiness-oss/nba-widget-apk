@@ -5,6 +5,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import com.pambayun.nbawidget.R
 import com.pambayun.nbawidget.data.FootballGame
@@ -31,6 +32,7 @@ class FootballScheduleAdapter(
     private var favorites: Set<String> = emptySet()
 
     fun submit(games: List<FootballGame>, favs: Set<String>) {
+        val previousFavorites = favorites
         favorites = favs
         val nowEpoch = com.pambayun.nbawidget.data.FeedStatusHelper.nowEpochSeconds()
         val grouped = LinkedHashMap<String, MutableList<FootballGame>>()
@@ -60,8 +62,26 @@ class FootballScheduleAdapter(
             built.add(Row.DayHeader(header, list.size))
             list.forEach { built.add(Row.MatchRow(it)) }
         }
+        val previousRows = rows
+        if (previousRows == built && previousFavorites == favs) return
         rows = built
-        notifyDataSetChanged()
+        DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+            override fun getOldListSize(): Int = previousRows.size
+            override fun getNewListSize(): Int = built.size
+            override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
+                val oldRow = previousRows[oldItemPosition]
+                val newRow = built[newItemPosition]
+                return when {
+                    oldRow is Row.DayHeader && newRow is Row.DayHeader -> oldRow.label == newRow.label
+                    oldRow is Row.MatchRow && newRow is Row.MatchRow -> oldRow.game.eventId == newRow.game.eventId
+                    else -> false
+                }
+            }
+            override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
+                if (previousFavorites != favs) return false
+                return previousRows[oldItemPosition] == built[newItemPosition]
+            }
+        }).dispatchUpdatesTo(this)
     }
 
     override fun getItemViewType(position: Int): Int {

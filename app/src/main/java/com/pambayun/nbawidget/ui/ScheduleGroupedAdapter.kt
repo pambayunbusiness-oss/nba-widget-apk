@@ -11,6 +11,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import com.pambayun.nbawidget.R
 import com.pambayun.nbawidget.data.NbaPreferences
@@ -34,6 +35,7 @@ class ScheduleGroupedAdapter(
     private var favorites: Set<String> = emptySet()
 
     fun submit(games: List<ScheduleGame>, favs: Set<String>) {
+        val previousFavorites = favorites
         favorites = favs
         val built = mutableListOf<Row>()
 
@@ -94,8 +96,26 @@ class ScheduleGroupedAdapter(
             dayGames.forEach { built.add(Row.GameRow(it)) }
         }
 
+        val previousRows = rows
+        if (previousRows == built && previousFavorites == favs) return
         rows = built
-        notifyDataSetChanged()
+        DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+            override fun getOldListSize(): Int = previousRows.size
+            override fun getNewListSize(): Int = built.size
+            override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
+                val oldRow = previousRows[oldItemPosition]
+                val newRow = built[newItemPosition]
+                return when {
+                    oldRow is Row.DayHeader && newRow is Row.DayHeader -> oldRow.label == newRow.label
+                    oldRow is Row.GameRow && newRow is Row.GameRow -> oldRow.game.eventId == newRow.game.eventId
+                    else -> false
+                }
+            }
+            override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
+                if (previousFavorites != favs) return false
+                return previousRows[oldItemPosition] == built[newItemPosition]
+            }
+        }).dispatchUpdatesTo(this)
     }
 
     override fun getItemViewType(position: Int): Int {
