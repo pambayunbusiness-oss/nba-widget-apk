@@ -72,7 +72,9 @@ class FootballPitchView @JvmOverloads constructor(
     fun setLineups(
         away: FootballTeamLineup?,
         home: FootballTeamLineup?,
-        scope: CoroutineScope
+        scope: CoroutineScope,
+        awayCoords: List<Pair<Float, Float>>? = null,
+        homeCoords: List<Pair<Float, Float>>? = null
     ) {
         removeAllViews()
         placedNodes.clear()
@@ -87,8 +89,8 @@ class FootballPitchView @JvmOverloads constructor(
             home?.formation?.takeIf { it.isNotBlank() }
         ).joinToString(" • ")
 
-        away?.let { addTeamNodes(it, isHome = false, scope = scope) }
-        home?.let { addTeamNodes(it, isHome = true, scope = scope) }
+        away?.let { addTeamNodes(it, isHome = false, scope = scope, preparedCoords = awayCoords) }
+        home?.let { addTeamNodes(it, isHome = true, scope = scope, preparedCoords = homeCoords) }
 
         requestLayout()
         invalidate()
@@ -97,12 +99,17 @@ class FootballPitchView @JvmOverloads constructor(
     private fun addTeamNodes(
         team: FootballTeamLineup,
         isHome: Boolean,
-        scope: CoroutineScope
+        scope: CoroutineScope,
+        preparedCoords: List<Pair<Float, Float>>? = null
     ) {
         val starters = team.starters.take(11)
         if (starters.isEmpty()) return
 
-        val coords = computeNormalizedPositions(starters, team.formation, isHome)
+        val coords = if (preparedCoords != null && preparedCoords.size == starters.size) {
+            preparedCoords
+        } else {
+            FootballPitchLayout.screenCoords(starters, team.formation, isHome)
+        }
         val inflater = LayoutInflater.from(context)
 
         starters.forEachIndexed { idx, player ->
@@ -142,27 +149,6 @@ class FootballPitchView @JvmOverloads constructor(
 
             addView(node)
             placedNodes.add(PlacedNode(node, nx, ny))
-        }
-    }
-
-    private fun computeNormalizedPositions(
-        starters: List<FootballLineupPlayer>,
-        formation: String?,
-        isHome: Boolean
-    ): List<Pair<Float, Float>> {
-        // Always place by formation + position. Feed coordX/coordY follow ESPN
-        // formationPlace order, which is not the tactical row order.
-        val raw = FootballPitchLayout.rawCoords(starters, formation)
-        return starters.indices.map { idx ->
-            val point = raw.getOrNull(idx)
-            val rawX = (point?.x ?: 0.5f).coerceIn(0.08f, 0.92f)
-            val rawY = (point?.y ?: 0.5f).coerceIn(0.08f, 0.96f)
-            val t = ((rawY - 0.12f) / (0.94f - 0.12f)).coerceIn(0f, 1f)
-            if (isHome) {
-                rawX to (0.57f + t * 0.34f)
-            } else {
-                (1f - rawX).coerceIn(0.08f, 0.92f) to (0.43f - t * 0.34f)
-            }
         }
     }
 

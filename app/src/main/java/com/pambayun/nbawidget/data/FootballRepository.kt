@@ -79,6 +79,13 @@ object FootballRepository {
         return FootballLineupSync.alignToMatch(enriched)
     }
 
+    private data class CachedPrepared(
+        val stamp: String,
+        val prepared: PreparedFootballMatch
+    )
+
+    private val preparedMemory = LruCache<String, CachedPrepared>(32)
+
     private fun uclKnockoutFile(context: Context): File =
         File(cacheDir(context), "ucl_knockout.json")
 
@@ -144,11 +151,55 @@ object FootballRepository {
         eventId: String,
         leagueKeyHint: String? = null
     ): FootballGameDetail? {
+        return loadPreparedCachedGameDetailBlocking(context, eventId, leagueKeyHint)?.detail
+    }
+
+    suspend fun loadPreparedCachedGameDetail(
+        context: Context,
+        eventId: String,
+        leagueKeyHint: String? = null
+    ): PreparedFootballMatch? = withContext(Dispatchers.Default) {
+        loadPreparedCachedGameDetailBlocking(context, eventId, leagueKeyHint)
+    }
+
+    private fun loadPreparedCachedGameDetailBlocking(
+        context: Context,
+        eventId: String,
+        leagueKeyHint: String?
+    ): PreparedFootballMatch? {
+        val stamp = detailCacheStamp(context, eventId, leagueKeyHint)
+        preparedMemory.get(eventId)?.let { cached ->
+            if (cached.stamp == stamp) return cached.prepared
+        }
         val repoDetail = loadCachedRepoGameDetail(context, eventId) ?: return null
         val scope = repoDetail.leagueKey.ifBlank { leagueKeyHint.orEmpty().ifBlank { FootballLeague.EPL.key } }
         val overrideSnap = LiveOverrideStore.loadSnapshot(context, scope)
         val merged = LiveOverrideStore.mergeFootballGameDetail(repoDetail, overrideSnap)
-        return applyCachedEspnLineups(context, merged)
+        val aligned = applyCachedEspnLineups(context, merged)
+        return rememberPrepared(context, aligned, leagueKeyHint)
+    }
+
+    private fun rememberPrepared(
+        context: Context,
+        detail: FootballGameDetail,
+        leagueKeyHint: String?
+    ): PreparedFootballMatch {
+        val prepared = PreparedFootballMatch.from(detail)
+        val stamp = detailCacheStamp(context, detail.eventId, leagueKeyHint ?: detail.leagueKey)
+        preparedMemory.put(detail.eventId, CachedPrepared(stamp, prepared))
+        return prepared
+    }
+
+    private fun detailCacheStamp(context: Context, eventId: String, leagueKeyHint: String?): String {
+        val gameStamp = gameDetailFile(context, eventId).takeIf { it.exists() }?.lastModified() ?: 0L
+        val espnStamp = espnLineupFile(context, eventId).takeIf { it.exists() }?.lastModified() ?: 0L
+        val scope = leagueKeyHint.orEmpty().ifBlank { FootballLeague.EPL.key }
+        val overrideEpoch = LiveOverrideStore.loadSnapshot(context, scope)
+            ?.entries
+            ?.firstOrNull { it.eventId == eventId }
+            ?.fetchedAtEpoch
+            ?: 0L
+        return "$gameStamp:$espnStamp:$overrideEpoch"
     }
 
     fun loadCachedUclKnockout(context: Context): UclKnockoutFeed? {
@@ -268,7 +319,14 @@ object FootballRepository {
         eventId: String,
         forceRefresh: Boolean = false,
         leagueKeyHint: String? = null
-    ): FootballGameDetail? = withContext(Dispatchers.IO) {
+    ): FootballGameDetail? = fetchPreparedGameDetail(context, eventId, forceRefresh, leagueKeyHint)?.detail
+
+    suspend fun fetchPreparedGameDetail(
+        context: Context,
+        eventId: String,
+        forceRefresh: Boolean = false,
+        leagueKeyHint: String? = null
+    ): PreparedFootballMatch? = withContext(Dispatchers.IO) {
         if (forceRefresh) {
             clearHttpResponseCache()
         }
@@ -334,11 +392,13 @@ object FootballRepository {
         if (summaryJson.isNullOrBlank() && shouldEnrichEvents) {
             summaryJson = EspnLiveFallbackClient.fetchFootballSummaryJson(league, eventId)
         }
-        if (!summaryJson.isNullOrBlank()) {
+        val refreshed = if (!summaryJson.isNullOrBlank()) {
             writeTextAtomic(espnLineupFile(context, eventId), summaryJson)
-            return@withContext applyEspnMatchRefresh(mergedDetail, summaryJson)
+            applyEspnMatchRefresh(mergedDetail, summaryJson)
+        } else {
+            applyCachedEspnLineups(context, mergedDetail)
         }
-        applyCachedEspnLineups(context, mergedDetail)
+        rememberPrepared(context, refreshed, leagueKeyHint)
     }
 
     fun getCachedLogoBitmap(context: Context, cacheKey: String): Bitmap? {
