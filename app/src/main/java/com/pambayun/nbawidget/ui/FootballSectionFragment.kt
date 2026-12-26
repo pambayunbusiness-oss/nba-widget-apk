@@ -33,6 +33,7 @@ import com.pambayun.nbawidget.data.UclKnockoutFeed
 import com.pambayun.nbawidget.data.UclKnockoutTie
 import com.pambayun.nbawidget.databinding.FragmentFootballSectionBinding
 import com.pambayun.nbawidget.widget.FootballWidgetRenderer
+import com.pambayun.nbawidget.widget.WidgetPresetHelper
 import com.pambayun.nbawidget.widget.WidgetRenderer
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -50,6 +51,8 @@ class FootballSectionFragment : Fragment() {
     private var showRecentResults: Boolean = false
     private var suppressRowCallback = false
     private var suppressOpacityCallback = false
+    private var suppressPresetCallback = false
+    private var previewLightWallpaper = false
 
     private val scheduleCache = mutableMapOf<FootballLeague, FootballScheduleFeed>()
     private val standingsCache = mutableMapOf<FootballLeague, FootballStandingsFeed>()
@@ -209,6 +212,7 @@ class FootballSectionFragment : Fragment() {
         if (_binding == null) return
         syncFavoritesUi()
         syncRowChip(FootballPreferences.getWidgetRowCount(ctx))
+        syncLayoutPresetChips(FootballPreferences.getWidgetLayoutPreset(ctx))
         buildColorSwatches()
         syncOpacityUi()
         renderActiveLeague()
@@ -277,6 +281,7 @@ class FootballSectionFragment : Fragment() {
         val ctx = requireContext()
         syncFavoritesUi()
         syncRowChip(FootballPreferences.getWidgetRowCount(ctx))
+        syncLayoutPresetChips(FootballPreferences.getWidgetLayoutPreset(ctx))
         buildColorSwatches()
         syncOpacityUi()
 
@@ -303,6 +308,28 @@ class FootballSectionFragment : Fragment() {
             Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show()
         }
 
+        binding.chipGroupFbLayoutPresets.setOnCheckedStateChangeListener { _, checkedIds ->
+            if (suppressPresetCallback || checkedIds.isEmpty()) return@setOnCheckedStateChangeListener
+            val key = when (checkedIds.first()) {
+                R.id.chip_fb_preset_compact_score -> WidgetPresetHelper.PRESET_COMPACT_SCORE
+                R.id.chip_fb_preset_live_ticker -> WidgetPresetHelper.PRESET_LIVE_TICKER
+                R.id.chip_fb_preset_standings_peek -> WidgetPresetHelper.PRESET_STANDINGS_PEEK
+                else -> return@setOnCheckedStateChangeListener
+            }
+            val preset = FootballPreferences.applyWidgetLayoutPreset(requireContext(), key)
+                ?: return@setOnCheckedStateChangeListener
+            syncRowChip(preset.rowCount)
+            buildColorSwatches()
+            syncOpacityUi()
+            notifyAllWidgetsAndParent()
+            Toast.makeText(requireContext(), "Preset ${preset.label} diterapkan", Toast.LENGTH_SHORT).show()
+        }
+
+        binding.chipGroupFbPreviewWallpaper.setOnCheckedStateChangeListener { _, checkedIds ->
+            previewLightWallpaper = checkedIds.firstOrNull() == R.id.chip_fb_preview_wallpaper_light
+            updatePreview(requireContext())
+        }
+
         binding.chipGroupFbRows.setOnCheckedStateChangeListener { _, checkedIds ->
             if (suppressRowCallback || checkedIds.isEmpty()) return@setOnCheckedStateChangeListener
             val count = when (checkedIds.first()) {
@@ -313,6 +340,8 @@ class FootballSectionFragment : Fragment() {
                 else -> 3
             }
             FootballPreferences.saveWidgetRowCount(requireContext(), count)
+            FootballPreferences.markWidgetLayoutCustom(requireContext())
+            syncLayoutPresetChips(NbaPreferences.DEFAULT_WIDGET_LAYOUT_PRESET)
             notifyAllWidgetsAndParent()
             Toast.makeText(requireContext(), "Widget disetel ke $count laga", Toast.LENGTH_SHORT).show()
         }
@@ -322,6 +351,8 @@ class FootballSectionFragment : Fragment() {
                 if (suppressOpacityCallback || !fromUser) return
                 val c = context ?: return
                 FootballPreferences.saveWidgetOpacity(c, progress)
+                FootballPreferences.markWidgetLayoutCustom(c)
+                syncLayoutPresetChips(NbaPreferences.DEFAULT_WIDGET_LAYOUT_PRESET)
                 updatePreview(c)
                 syncOpacityChips(progress)
             }
@@ -345,6 +376,8 @@ class FootballSectionFragment : Fragment() {
                 else -> return@setOnCheckedStateChangeListener
             }
             FootballPreferences.saveWidgetOpacity(c, pct)
+            FootballPreferences.markWidgetLayoutCustom(c)
+            syncLayoutPresetChips(NbaPreferences.DEFAULT_WIDGET_LAYOUT_PRESET)
             syncOpacityUi()
             notifyAllWidgetsAndParent()
         }
@@ -993,6 +1026,8 @@ class FootballSectionFragment : Fragment() {
             pill.addView(tv)
             pill.setOnClickListener {
                 FootballPreferences.saveWidgetBgColorHex(ctx, preset.hex)
+                FootballPreferences.markWidgetLayoutCustom(ctx)
+                syncLayoutPresetChips(NbaPreferences.DEFAULT_WIDGET_LAYOUT_PRESET)
                 buildColorSwatches()
                 updatePreview(ctx)
                 notifyAllWidgetsAndParent()
@@ -1034,7 +1069,9 @@ class FootballSectionFragment : Fragment() {
         val b = _binding ?: return
         val colorHex = FootballPreferences.getWidgetBgColorHex(ctx)
         val opacity = FootballPreferences.getWidgetOpacity(ctx)
+        val contrastSafe = WidgetPresetHelper.usesContrastSafeChrome(ctx)
         val league = activeFootballLeague() ?: FootballLeague.EPL
+        val preset = FootballPreferences.getWidgetLayoutPreset(ctx)
 
         b.tvFbOpacityValue.text = when {
             opacity == 0 -> "0% (Transparan Penuh)"
@@ -1043,10 +1080,57 @@ class FootballSectionFragment : Fragment() {
             opacity < 100 -> "$opacity% (Gelap)"
             else -> "100% (Solid)"
         }
-        b.tvFbPreviewTitle.text = "${FootballWidgetRenderer.shortTitleFor(league)} Widget"
-        b.tvFbPreviewBadge.text = if (opacity == 0) "Transparan" else "$opacity%"
-        b.ivFbPreviewBg.setImageBitmap(WidgetRenderer.createBackgroundBitmap(320, 72, colorHex, opacity))
+        b.tvFbPreviewTitle.text = when (preset) {
+            WidgetPresetHelper.PRESET_COMPACT_SCORE -> "${FootballWidgetRenderer.shortTitleFor(league)} • Compact"
+            WidgetPresetHelper.PRESET_LIVE_TICKER -> "${FootballWidgetRenderer.shortTitleFor(league)} • Ticker"
+            WidgetPresetHelper.PRESET_STANDINGS_PEEK -> "${FootballWidgetRenderer.shortTitleFor(league)} • Standings"
+            else -> "${FootballWidgetRenderer.shortTitleFor(league)} Widget"
+        }
+        b.tvFbPreviewTitle.setTextColor(ContextCompat.getColor(ctx, R.color.widget_text_on_contrast))
+        b.tvFbPreviewBadge.text = if (opacity == 0 && !contrastSafe) "Transparan" else "$opacity%"
+        b.fbPreviewWallpaperFrame.setBackgroundResource(
+            if (previewLightWallpaper) R.drawable.widget_bg_preview_wallpaper_light
+            else R.drawable.widget_bg_preview_wallpaper
+        )
+        b.ivFbPreviewBg.setImageBitmap(
+            WidgetRenderer.createBackgroundBitmap(320, 72, colorHex, opacity, contrastSafe)
+        )
+        val feed = scheduleCache[league]
+        val hasLive = feed?.games?.any {
+            com.pambayun.nbawidget.data.FeedStatusHelper.normalizeStatus(it.status) ==
+                com.pambayun.nbawidget.data.FeedStatusHelper.STATUS_LIVE
+        } == true
+        val isStale = feed == null || com.pambayun.nbawidget.data.FeedStatusHelper.isFeedStale(
+            feed.updatedAtEpoch,
+            feed.stale,
+            hasLive
+        )
+        val freshness = WidgetPresetHelper.resolveFreshness(
+            rawUpdatedAt = feed?.updatedAt.orEmpty(),
+            updatedAtEpoch = feed?.updatedAtEpoch ?: 0L,
+            fromCache = feed?.fromCache ?: true,
+            isStale = isStale,
+            isSyncing = false,
+            isLiveOverride = feed?.liveOverrideApplied == true && feed.fromCache.not() && !isStale
+        )
+        b.tvFbPreviewFreshnessBadge.text = "${freshness.sourceLabel} • ${freshness.updateTimeLabel}"
+        b.tvFbPreviewFreshnessBadge.setBackgroundResource(
+            if (freshness.isLive) R.drawable.widget_badge_live_feed else R.drawable.widget_badge_cache
+        )
         loadLeagueLogoInto(b.ivFbPreviewLogo, league)
+    }
+
+    private fun syncLayoutPresetChips(preset: String) {
+        suppressPresetCallback = true
+        val chipId = when (preset) {
+            WidgetPresetHelper.PRESET_COMPACT_SCORE -> R.id.chip_fb_preset_compact_score
+            WidgetPresetHelper.PRESET_LIVE_TICKER -> R.id.chip_fb_preset_live_ticker
+            WidgetPresetHelper.PRESET_STANDINGS_PEEK -> R.id.chip_fb_preset_standings_peek
+            else -> View.NO_ID
+        }
+        if (chipId == View.NO_ID) binding.chipGroupFbLayoutPresets.clearCheck()
+        else binding.chipGroupFbLayoutPresets.check(chipId)
+        suppressPresetCallback = false
     }
 
     private fun applyBottomNavClearance() {

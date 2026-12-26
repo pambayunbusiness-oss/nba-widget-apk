@@ -51,16 +51,6 @@ object FootballWidgetRenderer {
         if (widgetIds.isEmpty()) return
 
         val resolvedFeed = feed ?: FootballRepository.loadCachedSchedule(context, league)
-        val hasFreshLive = resolvedFeed?.games?.any { game ->
-            FeedStatusHelper.evaluateMatchFreshness(
-                rawStatus = game.status,
-                startEpoch = game.kickoffEpoch,
-                feedUpdatedAtEpoch = game.feedUpdatedAtEpoch.takeIf { it > 0L } ?: resolvedFeed.updatedAtEpoch,
-                explicitFeedStale = game.feedStale || resolvedFeed.stale,
-                fromCache = game.fromCache || resolvedFeed.fromCache,
-                isBasketball = false
-            ).state == FeedStatusHelper.MatchState.LIVE_FRESH
-        } == true
         val hasAnyLive = resolvedFeed?.games?.any {
             FeedStatusHelper.normalizeStatus(it.status) == FeedStatusHelper.STATUS_LIVE
         } == true
@@ -70,20 +60,23 @@ object FootballWidgetRenderer {
             hasLiveGames = hasAnyLive
         )
         val fromCache = resolvedFeed?.fromCache ?: true
-        val headerLabel = FeedStatusHelper.buildWidgetHeaderLabel(
-            rawUpdatedAt = resolvedFeed?.updatedAt.orEmpty(),
-            updatedAtEpoch = resolvedFeed?.updatedAtEpoch ?: 0L,
-            fromCache = fromCache,
-            isStale = isFeedStale,
+        val standingsFeed = if (WidgetPresetHelper.isStandingsPeek(context)) {
+            FootballRepository.loadCachedStandings(context, league)
+        } else {
+            null
+        }
+        val freshness = WidgetPresetHelper.resolveFreshness(
+            rawUpdatedAt = standingsFeed?.updatedAt?.ifBlank { resolvedFeed?.updatedAt.orEmpty() }
+                ?: resolvedFeed?.updatedAt.orEmpty(),
+            updatedAtEpoch = standingsFeed?.updatedAtEpoch?.takeIf { it > 0L }
+                ?: resolvedFeed?.updatedAtEpoch ?: 0L,
+            fromCache = standingsFeed?.fromCache ?: fromCache,
+            isStale = standingsFeed?.stale ?: isFeedStale,
             isSyncing = isSyncing,
             isLiveOverride = resolvedFeed?.liveOverrideApplied == true && !fromCache && !isFeedStale
         )
-        val dotColor = when {
-            isSyncing -> ContextCompat.getColor(context, R.color.accent_gold)
-            hasFreshLive -> ContextCompat.getColor(context, R.color.status_live_red)
-            fromCache || isFeedStale -> ContextCompat.getColor(context, R.color.accent_gold)
-            else -> ContextCompat.getColor(context, R.color.accent_favorite_green)
-        }
+        val contrastSafe = WidgetPresetHelper.usesContrastSafeChrome(context)
+        val layoutPreset = WidgetPresetHelper.currentPreset(context)
 
         val refreshNonce = refreshNonceOverride ?: if (forceRefresh) {
             NbaPreferences.bumpWidgetRefreshNonce(context)
@@ -103,9 +96,20 @@ object FootballWidgetRenderer {
         for (appWidgetId in widgetIds) {
             val views = RemoteViews(context.packageName, layoutRes)
             views.setTextViewText(R.id.widget_title, shortTitle)
-            views.setTextViewText(R.id.widget_row_badge, "$rowLimit laga")
-            views.setTextViewText(R.id.widget_clock_wib, headerLabel)
-            views.setTextColor(R.id.widget_status_dot, dotColor)
+            val rowBadgeLabel = if (layoutPreset == WidgetPresetHelper.PRESET_STANDINGS_PEEK) {
+                "$rowLimit klub"
+            } else {
+                "$rowLimit laga"
+            }
+            views.setTextViewText(R.id.widget_row_badge, rowBadgeLabel)
+            WidgetPresetHelper.bindFreshnessHeader(context, views, freshness)
+            views.setTextColor(R.id.widget_row_badge, ContextCompat.getColor(context, R.color.widget_text_on_contrast))
+            val emptyLabel = if (layoutPreset == WidgetPresetHelper.PRESET_STANDINGS_PEEK) {
+                "Tap refresh untuk memuat klasemen $shortTitle"
+            } else {
+                "Tap refresh untuk memuat jadwal $shortTitle"
+            }
+            views.setTextViewText(R.id.widget_empty, emptyLabel)
 
             if (league == FootballLeague.UCL) {
                 views.setImageViewResource(R.id.widget_league_logo, R.drawable.ic_league_ucl)
@@ -119,15 +123,14 @@ object FootballWidgetRenderer {
             val options = manager.getAppWidgetOptions(appWidgetId)
             val widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 320).coerceIn(180, 720)
             val heightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 200).coerceIn(100, 720)
-            val bgBitmap = WidgetRenderer.createBackgroundBitmap(widthDp, heightDp, bgColorHex, opacityPct)
+            val bgBitmap = WidgetRenderer.createBackgroundBitmap(widthDp, heightDp, bgColorHex, opacityPct, contrastSafe)
             views.setImageViewBitmap(R.id.widget_bg_image, bgBitmap)
 
-            val badgeDrawable = if (opacityPct <= 55) {
-                R.drawable.widget_badge_transparent
-            } else {
-                R.drawable.widget_badge_final
-            }
-            views.setInt(R.id.widget_row_badge, "setBackgroundResource", badgeDrawable)
+            views.setInt(
+                R.id.widget_row_badge,
+                "setBackgroundResource",
+                WidgetPresetHelper.headerBadgeBackground(opacityPct, contrastSafe)
+            )
 
             // Header click opens MainActivity directly to Football tab for this league
             val appIntent = Intent(context, MainActivity::class.java).apply {
@@ -145,6 +148,7 @@ object FootballWidgetRenderer {
             views.setOnClickPendingIntent(R.id.widget_title, appPending)
             views.setOnClickPendingIntent(R.id.widget_league_logo, appPending)
             views.setOnClickPendingIntent(R.id.widget_clock_wib, appPending)
+            views.setOnClickPendingIntent(R.id.widget_freshness_badge, appPending)
             views.setOnClickPendingIntent(R.id.widget_row_badge, appPending)
 
             // Refresh button broadcast specific to this league widget
@@ -170,9 +174,17 @@ object FootballWidgetRenderer {
             views.setRemoteAdapter(R.id.widget_list, serviceIntent)
             views.setEmptyView(R.id.widget_list, R.id.widget_empty)
 
-            // Click row -> FootballMatchDetailActivity
-            val detailTemplate = Intent(context, FootballMatchDetailActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            // Standings peek opens the football tab; score/ticker rows still open match detail.
+            val detailTemplate = if (layoutPreset == WidgetPresetHelper.PRESET_STANDINGS_PEEK) {
+                Intent(context, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    putExtra(MainActivity.EXTRA_OPEN_SPORT, MainActivity.SPORT_FOOTBALL)
+                    putExtra(MainActivity.EXTRA_OPEN_LEAGUE, league.key)
+                }
+            } else {
+                Intent(context, FootballMatchDetailActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                }
             }
             val templateFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
