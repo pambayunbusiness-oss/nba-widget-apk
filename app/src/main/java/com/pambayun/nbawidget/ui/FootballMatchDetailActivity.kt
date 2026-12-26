@@ -12,8 +12,10 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.viewpager2.adapter.FragmentStateAdapter
+import com.google.android.material.tabs.TabLayout
 import com.google.android.material.tabs.TabLayoutMediator
 import com.pambayun.nbawidget.R
+import com.pambayun.nbawidget.data.DataSaverMode
 import com.pambayun.nbawidget.data.FeedStatusHelper
 import com.pambayun.nbawidget.data.FootballGameDetail
 import com.pambayun.nbawidget.data.FootballLeague
@@ -68,8 +70,28 @@ class FootballMatchDetailActivity : AppCompatActivity() {
 
         binding.btnBack.setOnClickListener { finishWithoutAnimation() }
         binding.btnDetailRefresh.setOnClickListener {
+            HapticTick.light(it)
             cancelMatchJobs()
             fetchLatestDetail(forceRefresh = true, generation = loadGeneration)
+        }
+        binding.btnShareMatchCard.setOnClickListener {
+            MatchCardShare.shareFootball(
+                this,
+                latestPrepared,
+                latestDetail,
+                MatchCardShare.FootballShareFallback(
+                    leagueName = intent.getStringExtra(EXTRA_LEAGUE_NAME).orEmpty(),
+                    homeCode = intent.getStringExtra(EXTRA_HOME_CODE).orEmpty(),
+                    homeName = intent.getStringExtra(EXTRA_HOME_NAME).orEmpty(),
+                    homeScore = intent.getStringExtra(EXTRA_HOME_SCORE).orEmpty().ifBlank { "0" },
+                    awayCode = intent.getStringExtra(EXTRA_AWAY_CODE).orEmpty(),
+                    awayName = intent.getStringExtra(EXTRA_AWAY_NAME).orEmpty(),
+                    awayScore = intent.getStringExtra(EXTRA_AWAY_SCORE).orEmpty().ifBlank { "0" },
+                    status = intent.getStringExtra(EXTRA_STATUS).orEmpty(),
+                    statusText = intent.getStringExtra(EXTRA_STATUS_TEXT).orEmpty(),
+                    venue = intent.getStringExtra(EXTRA_VENUE).orEmpty()
+                )
+            )
         }
 
         binding.viewPager.adapter = FootballDetailPagerAdapter(this)
@@ -83,6 +105,7 @@ class FootballMatchDetailActivity : AppCompatActivity() {
                 else -> getString(R.string.tab_standings)
             }
         }.attach()
+        attachTabHaptic(binding.tabLayout)
 
         if (eventId.isNotEmpty()) {
             openMatch(allowNetwork = true)
@@ -116,6 +139,7 @@ class FootballMatchDetailActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (!ownsLaunchGuard || eventId.isEmpty() || loadJob?.isActive == true) return
+        if (DataSaverMode.isEnabled(this) && latestPrepared != null) return
         val latestStatus = FeedStatusHelper.normalizeStatus(latestPrepared?.detail?.status.orEmpty())
         val launchLive = FeedStatusHelper.normalizeStatus(intent.getStringExtra(EXTRA_STATUS).orEmpty()) ==
             FeedStatusHelper.STATUS_LIVE
@@ -169,7 +193,8 @@ class FootballMatchDetailActivity : AppCompatActivity() {
             val needsLiveFallback = cachedStatus == FeedStatusHelper.STATUS_LIVE ||
                 launchStatus == FeedStatusHelper.STATUS_LIVE
             val missingLocalArchive = cached == null
-            if (allowNetwork && (needsLiveFallback || missingLocalArchive)) {
+            val dataSaverBlocksAuto = DataSaverMode.isEnabled(this@FootballMatchDetailActivity) && cached != null
+            if (allowNetwork && !dataSaverBlocksAuto && (needsLiveFallback || missingLocalArchive)) {
                 fetchLatestDetail(forceRefresh = false, generation = generation)
             } else {
                 liveSyncCompleted = true
@@ -288,6 +313,22 @@ class FootballMatchDetailActivity : AppCompatActivity() {
     private fun applyPrepared(prepared: PreparedFootballMatch) {
         latestPrepared = prepared
         applyDetail(prepared.detail)
+    }
+
+    private fun attachTabHaptic(tabLayout: TabLayout) {
+        var skipInitial = true
+        tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab) {
+                if (skipInitial) {
+                    skipInitial = false
+                    return
+                }
+                HapticTick.light(tabLayout)
+            }
+
+            override fun onTabUnselected(tab: TabLayout.Tab) = Unit
+            override fun onTabReselected(tab: TabLayout.Tab) = Unit
+        })
     }
 
     override fun finish() {

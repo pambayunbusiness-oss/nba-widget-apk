@@ -263,6 +263,17 @@
             android:textColor="@color/accent_favorite_green"
             android:textSize="11sp"
             android:visibility="gone" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_share_match_card"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="8dp"
+            android:text="@string/share_match_card"
+            android:textSize="11sp"
+            app:backgroundTint="@color/bg_card_elevated" />
     </LinearLayout>
 
     <ProgressBar

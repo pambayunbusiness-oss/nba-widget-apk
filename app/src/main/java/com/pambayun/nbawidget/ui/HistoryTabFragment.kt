@@ -129,6 +129,7 @@ class HistoryTabFragment : Fragment(), MainDataListener {
         }
 
         binding.swipeHistory.setOnRefreshListener {
+            HapticTick.light(binding.swipeHistory)
             (activity as? MainActivity)?.refreshAll {
                 _binding?.swipeHistory?.isRefreshing = false
             }

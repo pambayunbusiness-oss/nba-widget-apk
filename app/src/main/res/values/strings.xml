@@ -5,6 +5,9 @@
     <string name="widget_description">Jadwal, skor live WIB, odds, playoff, dan box score NBA dengan jumlah baris (3/5/7/10/15) serta sorotan tim favorit pilihan sendiri.</string>
     <string name="nba_label">NBA</string>
     <string name="refresh">Segarkan</string>
+    <string name="data_saver_mode">Mode Hemat Kuota</string>
+    <string name="data_saver_hint">Jeda polling latar. Segarkan manual tetap aktif.</string>
+    <string name="share_match_card">Bagikan Kartu</string>
     <string name="favorites_title">Tim Favorit (Bintang ★)</string>
     <string name="favorites_hint">Ketuk ★ pada laga atau tulis kode tim (mis: LAL,GSW)</string>
     <string name="save_favorites">Simpan</string>

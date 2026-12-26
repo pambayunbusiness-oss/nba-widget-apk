@@ -64,12 +64,14 @@ class ScheduleTabFragment : Fragment(), MainDataListener {
         syncWidgetStyleUi()
 
         binding.chipScheduleAll.setOnClickListener {
+            HapticTick.light(it)
             showFavoritesOnly = false
             NbaPreferences.saveScheduleFavoritesOnly(requireContext(), false)
             syncScheduleFilterChips()
             renderGames((activity as? MainActivity)?.scheduleFeed)
         }
         binding.chipScheduleFavorites.setOnClickListener {
+            HapticTick.light(it)
             showFavoritesOnly = true
             NbaPreferences.saveScheduleFavoritesOnly(requireContext(), true)
             syncScheduleFilterChips()
@@ -181,6 +183,7 @@ class ScheduleTabFragment : Fragment(), MainDataListener {
         }
 
         binding.swipeSchedule.setOnRefreshListener {
+            HapticTick.light(binding.swipeSchedule)
             (activity as? MainActivity)?.refreshAll(forceRefresh = true) {
                 _binding?.swipeSchedule?.isRefreshing = false
             }

@@ -84,6 +84,7 @@ class FootballSectionFragment : Fragment() {
         binding.rvFootballSchedule.itemAnimator = null
 
         standingsAdapter = FootballStandingsAdapter(viewLifecycleOwner.lifecycleScope) { code ->
+            HapticTick.light(binding.rvFootballStandings)
             val nowFav = FootballPreferences.toggleFavoriteClub(requireContext(), code)
             Toast.makeText(
                 requireContext(),
@@ -103,9 +104,11 @@ class FootballSectionFragment : Fragment() {
         applyBottomNavClearance()
 
         binding.swipeFootballSchedule.setOnRefreshListener {
+            HapticTick.light(binding.swipeFootballSchedule)
             refreshActiveLeague(forceRefresh = true) { _binding?.swipeFootballSchedule?.isRefreshing = false }
         }
         binding.swipeFootballStandings.setOnRefreshListener {
+            HapticTick.light(binding.swipeFootballStandings)
             refreshActiveLeague(forceRefresh = true) { _binding?.swipeFootballStandings?.isRefreshing = false }
         }
 
@@ -220,22 +223,37 @@ class FootballSectionFragment : Fragment() {
     }
 
     private fun setupLeagueCapsules() {
-        binding.leagueEpl.setOnClickListener { selectCapsule(CapsuleLeague.EPL) }
-        binding.leagueSerieA.setOnClickListener { selectCapsule(CapsuleLeague.SERIE_A) }
-        binding.leagueUcl.setOnClickListener { selectCapsule(CapsuleLeague.UCL) }
-        binding.leagueUel.setOnClickListener { selectCapsule(CapsuleLeague.UEL) }
+        binding.leagueEpl.setOnClickListener {
+            HapticTick.light(it)
+            selectCapsule(CapsuleLeague.EPL)
+        }
+        binding.leagueSerieA.setOnClickListener {
+            HapticTick.light(it)
+            selectCapsule(CapsuleLeague.SERIE_A)
+        }
+        binding.leagueUcl.setOnClickListener {
+            HapticTick.light(it)
+            selectCapsule(CapsuleLeague.UCL)
+        }
+        binding.leagueUel.setOnClickListener {
+            HapticTick.light(it)
+            selectCapsule(CapsuleLeague.UEL)
+        }
     }
 
     private fun setupSubTabs() {
         binding.btnFootballTabSchedule.setOnClickListener {
+            HapticTick.light(it)
             activeSubTab = SubTab.SCHEDULE
             styleSubTabs()
         }
         binding.btnFootballTabStandings.setOnClickListener {
+            HapticTick.light(it)
             activeSubTab = SubTab.STANDINGS
             styleSubTabs()
         }
         binding.btnFootballTabKnockout.setOnClickListener {
+            HapticTick.light(it)
             activeSubTab = SubTab.KNOCKOUT
             styleSubTabs()
             renderKnockout()
@@ -250,16 +268,19 @@ class FootballSectionFragment : Fragment() {
 
     private fun setupScheduleToggle() {
         binding.chipFbUpcoming.setOnClickListener {
+            HapticTick.light(it)
             showRecentResults = false
             styleScheduleToggle()
             renderSchedule()
         }
         binding.chipFbRecent.setOnClickListener {
+            HapticTick.light(it)
             showRecentResults = true
             styleScheduleToggle()
             renderSchedule()
         }
         binding.chipFbFavorites.setOnClickListener {
+            HapticTick.light(it)
             showFavoritesOnly = !showFavoritesOnly
             FootballPreferences.saveScheduleFavoritesOnly(requireContext(), showFavoritesOnly)
             styleScheduleToggle()

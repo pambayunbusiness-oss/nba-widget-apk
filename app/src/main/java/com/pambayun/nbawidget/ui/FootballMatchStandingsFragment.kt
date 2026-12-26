@@ -39,6 +39,7 @@ class FootballMatchStandingsFragment : Fragment(), FootballMatchDetailListener {
         val ctx = requireContext()
 
         adapter = FootballStandingsAdapter(viewLifecycleOwner.lifecycleScope) { code ->
+            HapticTick.light(binding.rvMatchStandings)
             val nowFav = FootballPreferences.toggleFavoriteClub(ctx, code)
             Toast.makeText(
                 ctx,
@@ -51,6 +52,7 @@ class FootballMatchStandingsFragment : Fragment(), FootballMatchDetailListener {
         binding.rvMatchStandings.adapter = adapter
 
         binding.swipeMatchStandings.setOnRefreshListener {
+            HapticTick.light(binding.swipeMatchStandings)
             loadStandings(forceFetch = true) {
                 _binding?.swipeMatchStandings?.isRefreshing = false
             }

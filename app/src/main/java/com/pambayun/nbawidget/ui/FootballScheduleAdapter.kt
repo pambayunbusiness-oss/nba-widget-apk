@@ -284,9 +284,11 @@ class FootballScheduleAdapter(
             }
 
             b.btnFavStar.setOnClickListener {
+                HapticTick.light(b.btnFavStar)
                 showPickFavoriteClubDialog(ctx, game)
             }
             b.btnFavStar.setOnLongClickListener {
+                HapticTick.light(b.btnFavStar)
                 val nowFav = FootballPreferences.toggleFavoriteGame(ctx, game.eventId)
                 android.widget.Toast.makeText(
                     ctx,
@@ -297,6 +299,7 @@ class FootballScheduleAdapter(
                 true
             }
             b.btnQuickPin.setOnClickListener {
+                HapticTick.light(b.btnQuickPin)
                 showQuickPinDialog(ctx, game)
             }
 

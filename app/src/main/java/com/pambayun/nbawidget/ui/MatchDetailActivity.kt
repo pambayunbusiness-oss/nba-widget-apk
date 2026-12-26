@@ -8,6 +8,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.viewpager2.adapter.FragmentStateAdapter
 import com.google.android.material.tabs.TabLayoutMediator
 import com.pambayun.nbawidget.R
+import com.google.android.material.tabs.TabLayout
+import com.pambayun.nbawidget.data.DataSaverMode
 import com.pambayun.nbawidget.data.FeedStatusHelper
 import com.pambayun.nbawidget.data.GameDetail
 import com.pambayun.nbawidget.data.NbaRepository
@@ -55,8 +57,26 @@ class MatchDetailActivity : AppCompatActivity() {
 
         binding.btnBack.setOnClickListener { finish() }
         binding.btnDetailRefresh.setOnClickListener {
+            HapticTick.light(it)
             cancelMatchJobs()
             fetchLatestDetail(forceRefresh = true, generation = loadGeneration, showProgress = true)
+        }
+        binding.btnShareMatchCard.setOnClickListener {
+            MatchCardShare.shareNba(
+                this,
+                latestDetail,
+                MatchCardShare.NbaShareFallback(
+                    awayCode = intent.getStringExtra(EXTRA_AWAY_CODE).orEmpty(),
+                    awayName = intent.getStringExtra(EXTRA_AWAY_NAME).orEmpty(),
+                    awayScore = intent.getStringExtra(EXTRA_AWAY_SCORE).orEmpty().ifBlank { "0" },
+                    homeCode = intent.getStringExtra(EXTRA_HOME_CODE).orEmpty(),
+                    homeName = intent.getStringExtra(EXTRA_HOME_NAME).orEmpty(),
+                    homeScore = intent.getStringExtra(EXTRA_HOME_SCORE).orEmpty().ifBlank { "0" },
+                    status = intent.getStringExtra(EXTRA_STATUS).orEmpty(),
+                    statusText = intent.getStringExtra(EXTRA_STATUS_TEXT).orEmpty(),
+                    venue = intent.getStringExtra(EXTRA_VENUE).orEmpty()
+                )
+            )
         }
 
         val adapter = DetailPagerAdapter(this)
@@ -71,6 +91,7 @@ class MatchDetailActivity : AppCompatActivity() {
                 else -> getString(R.string.tab_odds)
             }
         }.attach()
+        attachTabHaptic(binding.tabLayout)
 
         val defaultTab = intent.getIntExtra(EXTRA_DEFAULT_TAB, 0).coerceIn(0, 3)
         if (defaultTab != 0) {
@@ -106,6 +127,10 @@ class MatchDetailActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (!ownsLaunchGuard || eventId.isEmpty() || loadJob?.isActive == true) return
+        if (DataSaverMode.isEnabled(this) && latestDetail != null) {
+            maybeStartLivePolling()
+            return
+        }
         val latestStatus = FeedStatusHelper.normalizeStatus(latestDetail?.status.orEmpty())
         val launchLive = FeedStatusHelper.normalizeStatus(intent.getStringExtra(EXTRA_STATUS).orEmpty()) ==
             FeedStatusHelper.STATUS_LIVE
@@ -169,7 +194,8 @@ class MatchDetailActivity : AppCompatActivity() {
             val inActiveWindow = tipoff > 0L &&
                 nowEpoch >= tipoff - 5L * 60L &&
                 nowEpoch <= tipoff + 18L * 3600L
-            if (allowNetwork && (needsLiveFallback || cached == null || inActiveWindow || (emptyBox && needsLiveFallback))) {
+            val dataSaverBlocksAuto = DataSaverMode.isEnabled(this@MatchDetailActivity) && cached != null
+            if (allowNetwork && !dataSaverBlocksAuto && (needsLiveFallback || cached == null || inActiveWindow || (emptyBox && needsLiveFallback))) {
                 fetchLatestDetail(forceRefresh = false, generation = generation, showProgress = cached == null)
             } else {
                 liveSyncCompleted = true
@@ -249,6 +275,11 @@ class MatchDetailActivity : AppCompatActivity() {
 
     private fun maybeStartLivePolling() {
         if (eventId.isEmpty() || isFinishing || isDestroyed) return
+        if (DataSaverMode.isEnabled(this)) {
+            livePollJob?.cancel()
+            livePollJob = null
+            return
+        }
         val status = FeedStatusHelper.normalizeStatus(
             latestDetail?.status ?: intent.getStringExtra(EXTRA_STATUS).orEmpty()
         )
@@ -268,6 +299,7 @@ class MatchDetailActivity : AppCompatActivity() {
             while (isActive) {
                 delay(LIVE_POLL_INTERVAL_MS)
                 if (isFinishing || isDestroyed) break
+                if (DataSaverMode.isEnabled(this@MatchDetailActivity)) break
                 val currentStatus = FeedStatusHelper.normalizeStatus(latestDetail?.status.orEmpty())
                 if (currentStatus == FeedStatusHelper.STATUS_FINAL) break
                 if (loadJob?.isActive == true) continue
@@ -278,6 +310,22 @@ class MatchDetailActivity : AppCompatActivity() {
                 )
             }
         }
+    }
+
+    private fun attachTabHaptic(tabLayout: TabLayout) {
+        var skipInitial = true
+        tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab) {
+                if (skipInitial) {
+                    skipInitial = false
+                    return
+                }
+                HapticTick.light(tabLayout)
+            }
+
+            override fun onTabUnselected(tab: TabLayout.Tab) = Unit
+            override fun onTabReselected(tab: TabLayout.Tab) = Unit
+        })
     }
 
     override fun finish() {

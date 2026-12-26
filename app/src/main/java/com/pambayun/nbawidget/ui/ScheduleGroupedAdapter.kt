@@ -354,9 +354,11 @@ class ScheduleGroupedAdapter(
 
             // Star button lets user choose which team(s) / this game to favorite into SharedPreferences
             starBtn.setOnClickListener {
+                HapticTick.light(starBtn)
                 showFavoritePickerDialog(ctx, game, onFavoritesChanged)
             }
             starBtn.setOnLongClickListener {
+                HapticTick.light(starBtn)
                 val nowFav = NbaPreferences.toggleFavoriteGame(ctx, game.eventId)
                 android.widget.Toast.makeText(
                     ctx,
@@ -367,6 +369,7 @@ class ScheduleGroupedAdapter(
                 true
             }
             pinBtn.setOnClickListener {
+                HapticTick.light(pinBtn)
                 showQuickPinDialog(ctx, game, onFavoritesChanged)
             }
 

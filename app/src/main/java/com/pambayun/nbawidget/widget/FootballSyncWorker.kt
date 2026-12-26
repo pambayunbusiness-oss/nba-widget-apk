@@ -23,6 +23,16 @@ class FootballSyncWorker(
 
     override suspend fun doWork(): Result {
         val forceRefresh = inputData.getBoolean(KEY_FORCE_REFRESH, false)
+        if (!forceRefresh && com.pambayun.nbawidget.data.DataSaverMode.isEnabled(applicationContext)) {
+            runCatching {
+                FootballWidgetRenderer.updateAllFootballWidgets(
+                    context = applicationContext,
+                    isSyncing = false,
+                    forceRefresh = false
+                )
+            }
+            return Result.success()
+        }
         val priorityKey = inputData.getString(KEY_PRIORITY_LEAGUE)
         val orderedLeagues = FootballLeague.values().toList().let { all ->
             if (!priorityKey.isNullOrBlank()) {
@@ -111,6 +121,10 @@ class FootballSyncWorker(
                 ExistingPeriodicWorkPolicy.KEEP,
                 request
             )
+        }
+
+        fun cancelPeriodic(context: Context) {
+            WorkManager.getInstance(context).cancelUniqueWork(PERIODIC_WORK_NAME)
         }
 
         fun enqueueImmediate(
