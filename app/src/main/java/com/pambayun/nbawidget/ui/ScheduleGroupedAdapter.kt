@@ -33,10 +33,25 @@ class ScheduleGroupedAdapter(
 
     private var rows: List<Row> = emptyList()
     private var favorites: Set<String> = emptySet()
+    private var favoriteGames: Set<String> = emptySet()
+    private var pinnedGames: Set<String> = emptySet()
+    private var pinnedTeam: String = ""
 
-    fun submit(games: List<ScheduleGame>, favs: Set<String>) {
+    fun submit(
+        games: List<ScheduleGame>,
+        favs: Set<String>,
+        favGames: Set<String> = emptySet(),
+        pins: Set<String> = emptySet(),
+        pinTeam: String = ""
+    ) {
         val previousFavorites = favorites
+        val previousFavoriteGames = favoriteGames
+        val previousPinnedGames = pinnedGames
+        val previousPinnedTeam = pinnedTeam
         favorites = favs
+        favoriteGames = favGames
+        pinnedGames = pins
+        pinnedTeam = pinTeam
         val built = mutableListOf<Row>()
 
         // Split fresh LIVE at the top, stale/cached LIVE separately, then FINAL, then PRE grouped by WIB date
@@ -97,7 +112,11 @@ class ScheduleGroupedAdapter(
         }
 
         val previousRows = rows
-        if (previousRows == built && previousFavorites == favs) return
+        val marksUnchanged = previousFavorites == favs &&
+            previousFavoriteGames == favGames &&
+            previousPinnedGames == pins &&
+            previousPinnedTeam == pinTeam
+        if (previousRows == built && marksUnchanged) return
         rows = built
         DiffUtil.calculateDiff(object : DiffUtil.Callback() {
             override fun getOldListSize(): Int = previousRows.size
@@ -112,7 +131,7 @@ class ScheduleGroupedAdapter(
                 }
             }
             override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
-                if (previousFavorites != favs) return false
+                if (!marksUnchanged) return false
                 return previousRows[oldItemPosition] == built[newItemPosition]
             }
         }).dispatchUpdatesTo(this)
@@ -139,7 +158,13 @@ class ScheduleGroupedAdapter(
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val row = rows[position]) {
             is Row.DayHeader -> (holder as HeaderVH).bind(row)
-            is Row.GameRow -> (holder as GameVH).bind(row.game, favorites)
+            is Row.GameRow -> (holder as GameVH).bind(
+                row.game,
+                favorites,
+                favoriteGames,
+                pinnedGames,
+                pinnedTeam
+            )
         }
     }
 
@@ -179,14 +204,25 @@ class ScheduleGroupedAdapter(
         private val homeScore: TextView = itemView.findViewById(R.id.tv_home_score)
         private val meta: TextView = itemView.findViewById(R.id.tv_game_meta)
         private val starBtn: ImageButton = itemView.findViewById(R.id.btn_fav_star)
+        private val pinBtn: ImageButton = itemView.findViewById(R.id.btn_quick_pin)
 
-        fun bind(game: ScheduleGame, favorites: Set<String>) {
+        fun bind(
+            game: ScheduleGame,
+            favorites: Set<String>,
+            favoriteGames: Set<String>,
+            pinnedGames: Set<String>,
+            pinnedTeam: String
+        ) {
             val ctx = itemView.context
             val awayUpper = game.away.code.uppercase(Locale.US)
             val homeUpper = game.home.code.uppercase(Locale.US)
             val isAwayFav = favorites.contains(awayUpper)
             val isHomeFav = favorites.contains(homeUpper)
-            val isFav = isAwayFav || isHomeFav
+            val isGameFav = favoriteGames.contains(game.eventId)
+            val isPinnedGame = pinnedGames.contains(game.eventId)
+            val isPinnedTeam = pinnedTeam.isNotBlank() && (pinnedTeam == awayUpper || pinnedTeam == homeUpper)
+            val isPinned = isPinnedGame || isPinnedTeam
+            val isFav = isAwayFav || isHomeFav || isGameFav || isPinned
 
             val green = ContextCompat.getColor(ctx, R.color.accent_favorite_green)
             val red = ContextCompat.getColor(ctx, R.color.status_live_red)
@@ -198,7 +234,10 @@ class ScheduleGroupedAdapter(
                 if (isFav) R.drawable.widget_pill_favorite else R.drawable.widget_pill_normal
             )
             starBtn.setImageResource(
-                if (isFav) R.drawable.ic_star_favorite else R.drawable.ic_star_outline
+                if (isAwayFav || isHomeFav || isGameFav) R.drawable.ic_star_favorite else R.drawable.ic_star_outline
+            )
+            pinBtn.setImageResource(
+                if (isPinned) R.drawable.ic_pin else R.drawable.ic_pin_outline
             )
 
             // Time column on left
@@ -313,9 +352,22 @@ class ScheduleGroupedAdapter(
                 }
             }
 
-            // Star button lets user choose which team(s) to favorite into SharedPreferences
+            // Star button lets user choose which team(s) / this game to favorite into SharedPreferences
             starBtn.setOnClickListener {
                 showFavoritePickerDialog(ctx, game, onFavoritesChanged)
+            }
+            starBtn.setOnLongClickListener {
+                val nowFav = NbaPreferences.toggleFavoriteGame(ctx, game.eventId)
+                android.widget.Toast.makeText(
+                    ctx,
+                    if (nowFav) "★ Laga ditandai favorit" else "Favorit laga dihapus",
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+                onFavoritesChanged()
+                true
+            }
+            pinBtn.setOnClickListener {
+                showQuickPinDialog(ctx, game, onFavoritesChanged)
             }
 
             root.setOnClickListener {
@@ -348,18 +400,21 @@ class ScheduleGroupedAdapter(
             onChanged: () -> Unit
         ) {
             val currentFavs = NbaPreferences.getFavoriteTeams(context)
+            val currentFavGames = NbaPreferences.getFavoriteGames(context)
             val awayCode = game.away.code.uppercase(Locale.US)
             val homeCode = game.home.code.uppercase(Locale.US)
             val labels = arrayOf(
                 "${game.away.name} ($awayCode)",
-                "${game.home.name} ($homeCode)"
+                "${game.home.name} ($homeCode)",
+                "Laga ini"
             )
             val checked = booleanArrayOf(
                 currentFavs.contains(awayCode),
-                currentFavs.contains(homeCode)
+                currentFavs.contains(homeCode),
+                currentFavGames.contains(game.eventId)
             )
             AlertDialog.Builder(context)
-                .setTitle("Pilih Tim Favorit ★")
+                .setTitle("Pilih Favorit ★")
                 .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
                     checked[which] = isChecked
                 }
@@ -368,6 +423,59 @@ class ScheduleGroupedAdapter(
                     if (checked[0]) updated.add(awayCode) else updated.remove(awayCode)
                     if (checked[1]) updated.add(homeCode) else updated.remove(homeCode)
                     NbaPreferences.saveFavoriteTeams(context, updated)
+                    val updatedGames = currentFavGames.toMutableSet()
+                    if (checked[2]) updatedGames.add(game.eventId) else updatedGames.remove(game.eventId)
+                    NbaPreferences.saveFavoriteGames(context, updatedGames)
+                    onChanged()
+                }
+                .setNegativeButton("Batal", null)
+                .show()
+        }
+
+        private fun showQuickPinDialog(
+            context: Context,
+            game: ScheduleGame,
+            onChanged: () -> Unit
+        ) {
+            val awayCode = game.away.code.uppercase(Locale.US)
+            val homeCode = game.home.code.uppercase(Locale.US)
+            val pinnedGames = NbaPreferences.getPinnedGames(context)
+            val pinnedTeam = NbaPreferences.getPinnedTeam(context)
+            val gamePinned = pinnedGames.contains(game.eventId)
+            val items = arrayOf(
+                if (gamePinned) "Lepas pin laga ini" else "Pin laga ini ke widget",
+                if (pinnedTeam == awayCode) "Lepas pin tim $awayCode" else "Pin tim $awayCode ke widget",
+                if (pinnedTeam == homeCode) "Lepas pin tim $homeCode" else "Pin tim $homeCode ke widget",
+                "Lepas semua pin widget"
+            )
+            AlertDialog.Builder(context)
+                .setTitle("Quick Pin Widget")
+                .setItems(items) { _, which ->
+                    when (which) {
+                        0 -> {
+                            val nowPinned = NbaPreferences.togglePinnedGame(context, game.eventId)
+                            android.widget.Toast.makeText(
+                                context,
+                                if (nowPinned) "Laga di-pin ke widget" else "Pin laga dilepas",
+                                android.widget.Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                        1 -> {
+                            if (pinnedTeam == awayCode) {
+                                NbaPreferences.savePinnedTeam(context, "")
+                            } else {
+                                NbaPreferences.savePinnedTeam(context, awayCode)
+                            }
+                        }
+                        2 -> {
+                            if (pinnedTeam == homeCode) {
+                                NbaPreferences.savePinnedTeam(context, "")
+                            } else {
+                                NbaPreferences.savePinnedTeam(context, homeCode)
+                            }
+                        }
+                        3 -> NbaPreferences.clearWidgetPin(context)
+                    }
                     onChanged()
                 }
                 .setNegativeButton("Batal", null)

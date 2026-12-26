@@ -30,10 +30,25 @@ class FootballScheduleAdapter(
 
     private var rows: List<Row> = emptyList()
     private var favorites: Set<String> = emptySet()
+    private var favoriteGames: Set<String> = emptySet()
+    private var pinnedGames: Set<String> = emptySet()
+    private var pinnedClub: String = ""
 
-    fun submit(games: List<FootballGame>, favs: Set<String>) {
+    fun submit(
+        games: List<FootballGame>,
+        favs: Set<String>,
+        favGames: Set<String> = emptySet(),
+        pins: Set<String> = emptySet(),
+        pinClub: String = ""
+    ) {
         val previousFavorites = favorites
+        val previousFavoriteGames = favoriteGames
+        val previousPinnedGames = pinnedGames
+        val previousPinnedClub = pinnedClub
         favorites = favs
+        favoriteGames = favGames
+        pinnedGames = pins
+        pinnedClub = pinClub
         val nowEpoch = com.pambayun.nbawidget.data.FeedStatusHelper.nowEpochSeconds()
         val grouped = LinkedHashMap<String, MutableList<FootballGame>>()
         games.forEach { game ->
@@ -63,7 +78,11 @@ class FootballScheduleAdapter(
             list.forEach { built.add(Row.MatchRow(it)) }
         }
         val previousRows = rows
-        if (previousRows == built && previousFavorites == favs) return
+        val marksUnchanged = previousFavorites == favs &&
+            previousFavoriteGames == favGames &&
+            previousPinnedGames == pins &&
+            previousPinnedClub == pinClub
+        if (previousRows == built && marksUnchanged) return
         rows = built
         DiffUtil.calculateDiff(object : DiffUtil.Callback() {
             override fun getOldListSize(): Int = previousRows.size
@@ -78,7 +97,7 @@ class FootballScheduleAdapter(
                 }
             }
             override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
-                if (previousFavorites != favs) return false
+                if (!marksUnchanged) return false
                 return previousRows[oldItemPosition] == built[newItemPosition]
             }
         }).dispatchUpdatesTo(this)
@@ -135,13 +154,20 @@ class FootballScheduleAdapter(
             val awayCode = game.away.code.uppercase(Locale.US)
             val isHomeFav = favorites.contains(homeCode)
             val isAwayFav = favorites.contains(awayCode)
-            val isFav = isHomeFav || isAwayFav
+            val isGameFav = favoriteGames.contains(game.eventId)
+            val isPinnedGame = pinnedGames.contains(game.eventId)
+            val isPinnedClub = pinnedClub.isNotBlank() && (pinnedClub == homeCode || pinnedClub == awayCode)
+            val isPinned = isPinnedGame || isPinnedClub
+            val isFav = isHomeFav || isAwayFav || isGameFav || isPinned
 
             b.cardRoot.setBackgroundResource(
                 if (isFav) R.drawable.widget_pill_favorite else R.drawable.widget_pill_normal
             )
             b.btnFavStar.setImageResource(
-                if (isFav) R.drawable.ic_star_favorite else R.drawable.ic_star_outline
+                if (isHomeFav || isAwayFav || isGameFav) R.drawable.ic_star_favorite else R.drawable.ic_star_outline
+            )
+            b.btnQuickPin.setImageResource(
+                if (isPinned) R.drawable.ic_pin else R.drawable.ic_pin_outline
             )
 
             b.tvHomeCode.text = game.home.code.ifBlank { game.home.shortName.take(3).uppercase(Locale.US) }
@@ -258,16 +284,20 @@ class FootballScheduleAdapter(
             }
 
             b.btnFavStar.setOnClickListener {
-                // Quick-toggle both clubs dialog or toggle home club if none starred
-                if (isFav) {
-                    val current = FootballPreferences.getFavoriteClubs(ctx).toMutableSet()
-                    current.remove(homeCode)
-                    current.remove(awayCode)
-                    FootballPreferences.saveFavoriteClubs(ctx, current)
-                    onFavoritesChanged()
-                } else {
-                    showPickFavoriteClubDialog(ctx, game)
-                }
+                showPickFavoriteClubDialog(ctx, game)
+            }
+            b.btnFavStar.setOnLongClickListener {
+                val nowFav = FootballPreferences.toggleFavoriteGame(ctx, game.eventId)
+                android.widget.Toast.makeText(
+                    ctx,
+                    if (nowFav) "★ Laga ditandai favorit" else "Favorit laga dihapus",
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+                onFavoritesChanged()
+                true
+            }
+            b.btnQuickPin.setOnClickListener {
+                showQuickPinDialog(ctx, game)
             }
 
             b.cardRoot.setOnClickListener {
@@ -294,24 +324,80 @@ class FootballScheduleAdapter(
         }
 
         private fun showPickFavoriteClubDialog(ctx: android.content.Context, game: FootballGame) {
-            val items = arrayOf(
-                "★ ${game.home.name} (${game.home.code})",
-                "★ ${game.away.name} (${game.away.code})",
-                "★ Keduanya"
+            val current = FootballPreferences.getFavoriteClubs(ctx)
+            val currentGames = FootballPreferences.getFavoriteGames(ctx)
+            val homeCode = game.home.code.uppercase(Locale.US)
+            val awayCode = game.away.code.uppercase(Locale.US)
+            val labels = arrayOf(
+                "${game.home.name} ($homeCode)",
+                "${game.away.name} ($awayCode)",
+                "Laga ini"
+            )
+            val checked = booleanArrayOf(
+                current.contains(homeCode),
+                current.contains(awayCode),
+                currentGames.contains(game.eventId)
             )
             androidx.appcompat.app.AlertDialog.Builder(ctx)
-                .setTitle("Tambah Klub Favorit")
+                .setTitle("Pilih Favorit ★")
+                .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
+                    checked[which] = isChecked
+                }
+                .setPositiveButton("Simpan") { _, _ ->
+                    val updated = current.toMutableSet()
+                    if (checked[0]) updated.add(homeCode) else updated.remove(homeCode)
+                    if (checked[1]) updated.add(awayCode) else updated.remove(awayCode)
+                    FootballPreferences.saveFavoriteClubs(ctx, updated)
+                    val updatedGames = currentGames.toMutableSet()
+                    if (checked[2]) updatedGames.add(game.eventId) else updatedGames.remove(game.eventId)
+                    FootballPreferences.saveFavoriteGames(ctx, updatedGames)
+                    onFavoritesChanged()
+                }
+                .setNegativeButton("Batal", null)
+                .show()
+        }
+
+        private fun showQuickPinDialog(ctx: android.content.Context, game: FootballGame) {
+            val leagueKey = game.leagueKey.ifBlank { FootballLeague.fromKey(game.leagueKey).key }
+            val homeCode = game.home.code.uppercase(Locale.US)
+            val awayCode = game.away.code.uppercase(Locale.US)
+            val pinnedGames = FootballPreferences.getPinnedGames(ctx, leagueKey)
+            val pinnedClub = FootballPreferences.getPinnedClub(ctx, leagueKey)
+            val gamePinned = pinnedGames.contains(game.eventId)
+            val items = arrayOf(
+                if (gamePinned) "Lepas pin laga ini" else "Pin laga ini ke widget",
+                if (pinnedClub == homeCode) "Lepas pin klub $homeCode" else "Pin klub $homeCode ke widget",
+                if (pinnedClub == awayCode) "Lepas pin klub $awayCode" else "Pin klub $awayCode ke widget",
+                "Lepas semua pin widget"
+            )
+            androidx.appcompat.app.AlertDialog.Builder(ctx)
+                .setTitle("Quick Pin Widget")
                 .setItems(items) { _, which ->
-                    val current = FootballPreferences.getFavoriteClubs(ctx).toMutableSet()
                     when (which) {
-                        0 -> current.add(game.home.code.uppercase(Locale.US))
-                        1 -> current.add(game.away.code.uppercase(Locale.US))
-                        2 -> {
-                            current.add(game.home.code.uppercase(Locale.US))
-                            current.add(game.away.code.uppercase(Locale.US))
+                        0 -> {
+                            val nowPinned = FootballPreferences.togglePinnedGame(ctx, leagueKey, game.eventId)
+                            android.widget.Toast.makeText(
+                                ctx,
+                                if (nowPinned) "Laga di-pin ke widget" else "Pin laga dilepas",
+                                android.widget.Toast.LENGTH_SHORT
+                            ).show()
                         }
+                        1 -> {
+                            if (pinnedClub == homeCode) {
+                                FootballPreferences.savePinnedClub(ctx, leagueKey, "")
+                            } else {
+                                FootballPreferences.savePinnedClub(ctx, leagueKey, homeCode)
+                            }
+                        }
+                        2 -> {
+                            if (pinnedClub == awayCode) {
+                                FootballPreferences.savePinnedClub(ctx, leagueKey, "")
+                            } else {
+                                FootballPreferences.savePinnedClub(ctx, leagueKey, awayCode)
+                            }
+                        }
+                        3 -> FootballPreferences.clearWidgetPin(ctx, leagueKey)
                     }
-                    FootballPreferences.saveFavoriteClubs(ctx, current)
                     onFavoritesChanged()
                 }
                 .setNegativeButton("Batal", null)

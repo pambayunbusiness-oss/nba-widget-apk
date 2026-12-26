@@ -29,6 +29,7 @@ class ScheduleTabFragment : Fragment(), MainDataListener {
     private val binding get() = _binding!!
     private var suppressChipCallback = false
     private var suppressOpacityCallback = false
+    private var showFavoritesOnly = false
     private var suppressPresetCallback = false
     private var previewLightWallpaper = false
     private lateinit var adapter: ScheduleGroupedAdapter
@@ -54,11 +55,26 @@ class ScheduleTabFragment : Fragment(), MainDataListener {
         binding.rvSchedule.setHasFixedSize(true)
         binding.rvSchedule.itemAnimator = null
 
+        showFavoritesOnly = NbaPreferences.isScheduleFavoritesOnly(ctx)
         syncFavoritesUi()
+        syncScheduleFilterChips()
         syncRowCountChip(NbaPreferences.getWidgetRowCount(ctx))
         syncLayoutPresetChips(NbaPreferences.getWidgetLayoutPreset(ctx))
         buildColorPresetSwatches()
         syncWidgetStyleUi()
+
+        binding.chipScheduleAll.setOnClickListener {
+            showFavoritesOnly = false
+            NbaPreferences.saveScheduleFavoritesOnly(requireContext(), false)
+            syncScheduleFilterChips()
+            renderGames((activity as? MainActivity)?.scheduleFeed)
+        }
+        binding.chipScheduleFavorites.setOnClickListener {
+            showFavoritesOnly = true
+            NbaPreferences.saveScheduleFavoritesOnly(requireContext(), true)
+            syncScheduleFilterChips()
+            renderGames((activity as? MainActivity)?.scheduleFeed)
+        }
 
         binding.btnToggleSettings.setOnClickListener {
             val showing = binding.panelSettings.visibility == View.VISIBLE
@@ -402,6 +418,7 @@ class ScheduleTabFragment : Fragment(), MainDataListener {
         val ctx = context ?: return
         if (_binding != null) {
             syncFavoritesUi()
+            syncScheduleFilterChips()
             syncRowCountChip(NbaPreferences.getWidgetRowCount(ctx))
             syncLayoutPresetChips(NbaPreferences.getWidgetLayoutPreset(ctx))
             buildColorPresetSwatches()
@@ -410,20 +427,65 @@ class ScheduleTabFragment : Fragment(), MainDataListener {
         }
     }
 
+    private fun syncScheduleFilterChips() {
+        val ctx = context ?: return
+        val activeColor = ContextCompat.getColor(ctx, R.color.accent_favorite_green)
+        val inactiveColor = ContextCompat.getColor(ctx, R.color.text_secondary)
+        binding.chipScheduleAll.setBackgroundResource(
+            if (!showFavoritesOnly) R.drawable.sport_capsule_active else R.drawable.sport_capsule_inactive
+        )
+        binding.chipScheduleAll.setTextColor(if (!showFavoritesOnly) activeColor else inactiveColor)
+        binding.chipScheduleFavorites.setBackgroundResource(
+            if (showFavoritesOnly) R.drawable.sport_capsule_active else R.drawable.sport_capsule_inactive
+        )
+        binding.chipScheduleFavorites.setTextColor(if (showFavoritesOnly) activeColor else inactiveColor)
+    }
+
+    private fun submitSchedule(games: List<com.pambayun.nbawidget.data.ScheduleGame>) {
+        val ctx = context ?: return
+        adapter.submit(
+            games,
+            NbaPreferences.getFavoriteTeams(ctx),
+            NbaPreferences.getFavoriteGames(ctx),
+            NbaPreferences.getPinnedGames(ctx),
+            NbaPreferences.getPinnedTeam(ctx)
+        )
+    }
+
     private fun renderGames(feed: ScheduleFeed?) {
         val ctx = context ?: return
         val rowLimit = NbaPreferences.getWidgetRowCount(ctx)
-        val total = feed?.games?.size ?: 0
-        binding.tvScheduleHeader.text = if (total > 0) {
-            "$total laga mendatang (WIB) • Widget: $rowLimit terdekat"
+        val sourceGames = feed?.games.orEmpty()
+        val visibleGames = if (showFavoritesOnly) {
+            sourceGames.filter { game ->
+                NbaPreferences.isFavoriteOrPinnedGame(ctx, game.eventId, game.away.code, game.home.code)
+            }
         } else {
-            "Semua Jadwal Mendatang (WIB)"
+            sourceGames
+        }
+        val total = visibleGames.size
+        binding.tvScheduleHeader.text = when {
+            showFavoritesOnly && sourceGames.isNotEmpty() ->
+                "$total laga favorit (WIB) • Widget: $rowLimit terdekat"
+            sourceGames.isNotEmpty() ->
+                "${sourceGames.size} laga mendatang (WIB) • Widget: $rowLimit terdekat"
+            else -> "Semua Jadwal Mendatang (WIB)"
         }
 
-        if (feed == null || feed.games.isEmpty()) {
-            adapter.submit(emptyList(), emptySet())
+        if (feed == null || sourceGames.isEmpty()) {
+            submitSchedule(emptyList())
             binding.rvSchedule.visibility = View.GONE
             binding.tvScheduleEmpty.visibility = View.VISIBLE
+            binding.tvScheduleEmpty.text = "Belum ada data jadwal. Tarik ke bawah untuk refresh."
+            binding.tvOfflineNotice.visibility = View.GONE
+            return
+        }
+
+        if (visibleGames.isEmpty()) {
+            submitSchedule(emptyList())
+            binding.rvSchedule.visibility = View.GONE
+            binding.tvScheduleEmpty.visibility = View.VISIBLE
+            binding.tvScheduleEmpty.text = "Belum ada laga favorit. Ketuk ★ pada laga atau pin ke widget."
             binding.tvOfflineNotice.visibility = View.GONE
             return
         }
@@ -455,8 +517,7 @@ class ScheduleTabFragment : Fragment(), MainDataListener {
             else -> binding.tvOfflineNotice.visibility = View.GONE
         }
 
-        val favorites = NbaPreferences.getFavoriteTeams(ctx)
-        adapter.submit(feed.games, favorites)
+        submitSchedule(visibleGames)
     }
 
     override fun onDestroyView() {
