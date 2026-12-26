@@ -13,20 +13,67 @@ import android.graphics.RectF
 import android.net.Uri
 import android.os.Build
 import android.widget.RemoteViews
+import androidx.core.content.ContextCompat
 import com.pambayun.nbawidget.R
+import com.pambayun.nbawidget.data.FeedStatusHelper
 import com.pambayun.nbawidget.data.NbaPreferences
+import com.pambayun.nbawidget.data.NbaRepository
 import com.pambayun.nbawidget.data.ScheduleFeed
 import com.pambayun.nbawidget.ui.MainActivity
 import com.pambayun.nbawidget.ui.MatchDetailActivity
 
 object WidgetRenderer {
 
-    @Suppress("UNUSED_PARAMETER")
-    fun updateAllWidgets(context: Context, feed: ScheduleFeed? = null) {
+    fun updateAllWidgets(
+        context: Context,
+        feed: ScheduleFeed? = null,
+        isSyncing: Boolean = false,
+        forceRefresh: Boolean = false
+    ) {
         val manager = AppWidgetManager.getInstance(context)
         val component = ComponentName(context, NbaWidgetProvider::class.java)
         val widgetIds = manager.getAppWidgetIds(component)
         if (widgetIds.isEmpty()) return
+
+        val resolvedFeed = feed ?: NbaRepository.loadCachedSchedule(context)
+        val hasFreshLive = resolvedFeed?.games?.any { game ->
+            FeedStatusHelper.evaluateMatchFreshness(
+                rawStatus = game.status,
+                startEpoch = game.tipoffEpoch,
+                feedUpdatedAtEpoch = game.feedUpdatedAtEpoch.takeIf { it > 0L } ?: resolvedFeed.updatedAtEpoch,
+                explicitFeedStale = game.feedStale || resolvedFeed.stale,
+                fromCache = game.fromCache || resolvedFeed.fromCache,
+                isBasketball = true
+            ).state == FeedStatusHelper.MatchState.LIVE_FRESH
+        } == true
+        val hasAnyLive = resolvedFeed?.games?.any {
+            FeedStatusHelper.normalizeStatus(it.status) == FeedStatusHelper.STATUS_LIVE
+        } == true
+        val isFeedStale = resolvedFeed == null || FeedStatusHelper.isFeedStale(
+            updatedAtEpoch = resolvedFeed.updatedAtEpoch,
+            explicitStale = resolvedFeed.stale,
+            hasLiveGames = hasAnyLive
+        )
+        val fromCache = resolvedFeed?.fromCache ?: true
+        val headerLabel = FeedStatusHelper.buildWidgetHeaderLabel(
+            rawUpdatedAt = resolvedFeed?.updatedAt.orEmpty(),
+            updatedAtEpoch = resolvedFeed?.updatedAtEpoch ?: 0L,
+            fromCache = fromCache,
+            isStale = isFeedStale,
+            isSyncing = isSyncing
+        )
+        val dotColor = when {
+            isSyncing -> ContextCompat.getColor(context, R.color.accent_gold)
+            hasFreshLive -> ContextCompat.getColor(context, R.color.status_live_red)
+            fromCache || isFeedStale -> ContextCompat.getColor(context, R.color.accent_gold)
+            else -> ContextCompat.getColor(context, R.color.accent_favorite_green)
+        }
+
+        val refreshNonce = if (forceRefresh) {
+            NbaPreferences.bumpWidgetRefreshNonce(context)
+        } else {
+            NbaPreferences.getWidgetRefreshNonce(context)
+        }
 
         val rowLimit = NbaPreferences.getWidgetRowCount(context)
         val bgColorHex = NbaPreferences.getWidgetBgColorHex(context)
@@ -35,6 +82,8 @@ object WidgetRenderer {
         for (appWidgetId in widgetIds) {
             val views = RemoteViews(context.packageName, R.layout.widget_nba)
             views.setTextViewText(R.id.widget_row_badge, "$rowLimit laga")
+            views.setTextViewText(R.id.widget_clock_wib, headerLabel)
+            views.setTextColor(R.id.widget_status_dot, dotColor)
 
             // Render dynamic rounded-rect background honoring color + transparency 0..100%
             val options = manager.getAppWidgetOptions(appWidgetId)
@@ -63,11 +112,13 @@ object WidgetRenderer {
             )
             views.setOnClickPendingIntent(R.id.widget_title, appPending)
             views.setOnClickPendingIntent(R.id.widget_nba_logo, appPending)
+            views.setOnClickPendingIntent(R.id.widget_clock_wib, appPending)
             views.setOnClickPendingIntent(R.id.widget_row_badge, appPending)
 
             // Refresh button broadcast
             val refreshIntent = Intent(context, NbaWidgetProvider::class.java).apply {
                 action = NbaWidgetProvider.ACTION_REFRESH
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
             }
             val refreshPending = PendingIntent.getBroadcast(
                 context,
@@ -77,11 +128,10 @@ object WidgetRenderer {
             )
             views.setOnClickPendingIntent(R.id.widget_btn_refresh, refreshPending)
 
-            // Bind RemoteViewsService adapter for adaptive/scrollable ListView (safe on Infinix XOS)
+            // Bind RemoteViewsService adapter with monotonic nonce URI so XOS drops stale factories
             val serviceIntent = Intent(context, NbaWidgetListService::class.java).apply {
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                // Unique URI prevents launchers from recycling stale adapter instances
-                data = Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
+                data = Uri.parse("nbawidget://list/$appWidgetId?nonce=$refreshNonce")
             }
             @Suppress("DEPRECATION")
             views.setRemoteAdapter(R.id.widget_list, serviceIntent)
@@ -110,6 +160,23 @@ object WidgetRenderer {
         // Notify ListView factory to reload latest cached schedule, favorites, opacity, and row count
         @Suppress("DEPRECATION")
         manager.notifyAppWidgetViewDataChanged(widgetIds, R.id.widget_list)
+    }
+
+    /**
+     * Explicitly dispatches ACTION_APPWIDGET_UPDATE so NbaWidgetProvider.onUpdate executes
+     * without re-triggering an infinite network sync loop.
+     */
+    fun dispatchAppWidgetUpdate(context: Context) {
+        val manager = AppWidgetManager.getInstance(context)
+        val component = ComponentName(context, NbaWidgetProvider::class.java)
+        val widgetIds = manager.getAppWidgetIds(component)
+        if (widgetIds.isEmpty()) return
+        val updateIntent = Intent(context, NbaWidgetProvider::class.java).apply {
+            action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+            putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, widgetIds)
+            putExtra(NbaWidgetProvider.EXTRA_SKIP_SYNC, true)
+        }
+        context.sendBroadcast(updateIntent)
     }
 
     /**

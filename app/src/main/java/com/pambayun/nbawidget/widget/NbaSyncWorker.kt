@@ -7,9 +7,11 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import com.pambayun.nbawidget.data.NbaRepository
 import java.util.concurrent.TimeUnit
 
@@ -19,19 +21,43 @@ class NbaSyncWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
-        val feed = NbaRepository.fetchSchedule(applicationContext)
-        WidgetRenderer.updateAllWidgets(applicationContext, feed)
-        // Warm detail cache only for nearest upcoming/live widget games and refresh season results index
-        feed?.games?.take(15)?.forEach { game ->
-            NbaRepository.fetchGameDetail(applicationContext, game.eventId)
+        val forceRefresh = inputData.getBoolean(KEY_FORCE_REFRESH, false)
+        return try {
+            val feed = NbaRepository.fetchSchedule(applicationContext, forceRefresh = forceRefresh)
+            WidgetRenderer.updateAllWidgets(
+                context = applicationContext,
+                feed = feed,
+                isSyncing = false,
+                forceRefresh = true
+            )
+            WidgetRenderer.dispatchAppWidgetUpdate(applicationContext)
+
+            // Warm detail cache for nearest active/upcoming widget games and refresh season results index
+            feed?.games?.take(10)?.forEach { game ->
+                runCatching {
+                    NbaRepository.fetchGameDetail(applicationContext, game.eventId, forceRefresh = forceRefresh)
+                }
+            }
+            runCatching {
+                NbaRepository.fetchSeasonResults(applicationContext, forceRefresh = forceRefresh)
+            }
+            if (feed != null && !feed.fromCache) Result.success() else Result.retry()
+        } catch (_: Exception) {
+            runCatching {
+                WidgetRenderer.updateAllWidgets(
+                    context = applicationContext,
+                    isSyncing = false,
+                    forceRefresh = false
+                )
+            }
+            Result.retry()
         }
-        NbaRepository.fetchSeasonResults(applicationContext)
-        return if (feed != null) Result.success() else Result.retry()
     }
 
     companion object {
         private const val PERIODIC_WORK_NAME = "nba_widget_periodic_sync"
         private const val IMMEDIATE_WORK_NAME = "nba_widget_immediate_sync"
+        const val KEY_FORCE_REFRESH = "key_force_refresh"
 
         fun schedulePeriodic(context: Context) {
             val constraints = Constraints.Builder()
@@ -49,8 +75,11 @@ class NbaSyncWorker(
             )
         }
 
-        fun enqueueImmediate(context: Context) {
-            val request = OneTimeWorkRequestBuilder<NbaSyncWorker>().build()
+        fun enqueueImmediate(context: Context, forceRefresh: Boolean = false) {
+            val request = OneTimeWorkRequestBuilder<NbaSyncWorker>()
+                .setInputData(workDataOf(KEY_FORCE_REFRESH to forceRefresh))
+                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                .build()
             WorkManager.getInstance(context).enqueueUniqueWork(
                 IMMEDIATE_WORK_NAME,
                 ExistingWorkPolicy.REPLACE,

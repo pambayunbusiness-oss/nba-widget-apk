@@ -37,17 +37,46 @@ class ScheduleGroupedAdapter(
         favorites = favs
         val built = mutableListOf<Row>()
 
-        // Split LIVE games at the top if any, then group PRE/rest by WIB date ascending
-        val liveGames = games.filter { it.status.equals("LIVE", ignoreCase = true) }
-        val nonLive = games.filterNot { it.status.equals("LIVE", ignoreCase = true) }
+        // Split fresh LIVE at the top, stale/cached LIVE separately, then FINAL, then PRE grouped by WIB date
+        val liveFresh = mutableListOf<ScheduleGame>()
+        val liveStale = mutableListOf<ScheduleGame>()
+        val finalGames = mutableListOf<ScheduleGame>()
+        val upcomingGames = mutableListOf<ScheduleGame>()
+        val nowEpoch = com.pambayun.nbawidget.data.FeedStatusHelper.nowEpochSeconds()
 
-        if (liveGames.isNotEmpty()) {
-            built.add(Row.DayHeader("LIVE SEKARANG", liveGames.size))
-            liveGames.forEach { built.add(Row.GameRow(it)) }
+        games.forEach { g ->
+            val freshness = com.pambayun.nbawidget.data.FeedStatusHelper.evaluateMatchFreshness(
+                rawStatus = g.status,
+                startEpoch = g.tipoffEpoch,
+                feedUpdatedAtEpoch = g.feedUpdatedAtEpoch,
+                explicitFeedStale = g.feedStale,
+                fromCache = g.fromCache,
+                isBasketball = true,
+                nowEpoch = nowEpoch
+            )
+            when (freshness.state) {
+                com.pambayun.nbawidget.data.FeedStatusHelper.MatchState.LIVE_FRESH -> liveFresh.add(g)
+                com.pambayun.nbawidget.data.FeedStatusHelper.MatchState.LIVE_STALE -> liveStale.add(g)
+                com.pambayun.nbawidget.data.FeedStatusHelper.MatchState.FINAL -> finalGames.add(g)
+                else -> upcomingGames.add(g)
+            }
+        }
+
+        if (liveFresh.isNotEmpty()) {
+            built.add(Row.DayHeader("LIVE SEKARANG", liveFresh.size))
+            liveFresh.forEach { built.add(Row.GameRow(it)) }
+        }
+        if (liveStale.isNotEmpty()) {
+            built.add(Row.DayHeader("STALE / CACHE • PERLU UPDATE", liveStale.size))
+            liveStale.forEach { built.add(Row.GameRow(it)) }
+        }
+        if (finalGames.isNotEmpty()) {
+            built.add(Row.DayHeader("FINAL", finalGames.size))
+            finalGames.forEach { built.add(Row.GameRow(it)) }
         }
 
         val grouped = LinkedHashMap<String, MutableList<ScheduleGame>>()
-        nonLive.forEach { g ->
+        upcomingGames.forEach { g ->
             val key = g.tipoffDateWib.ifBlank { g.tipoffDateShortWib.ifBlank { "TBD" } }
             grouped.getOrPut(key) { mutableListOf() }.add(g)
         }
@@ -101,10 +130,11 @@ class ScheduleGroupedAdapter(
         fun bind(row: Row.DayHeader) {
             label.text = row.label
             count.text = "${row.count} laga"
-            val colorRes = if (row.label.startsWith("LIVE")) {
-                R.color.status_live_red
-            } else {
-                R.color.accent_favorite_green
+            val colorRes = when {
+                row.label.startsWith("LIVE") -> R.color.status_live_red
+                row.label.startsWith("STALE") -> R.color.accent_gold
+                row.label.startsWith("FINAL") -> R.color.text_secondary
+                else -> R.color.accent_favorite_green
             }
             label.setTextColor(ContextCompat.getColor(itemView.context, colorRes))
         }
@@ -140,6 +170,7 @@ class ScheduleGroupedAdapter(
 
             val green = ContextCompat.getColor(ctx, R.color.accent_favorite_green)
             val red = ContextCompat.getColor(ctx, R.color.status_live_red)
+            val gold = ContextCompat.getColor(ctx, R.color.accent_gold)
             val primary = ContextCompat.getColor(ctx, R.color.text_primary)
             val muted = ContextCompat.getColor(ctx, R.color.text_muted)
 
@@ -151,8 +182,16 @@ class ScheduleGroupedAdapter(
             )
 
             // Time column on left
-            when (game.status.uppercase(Locale.US)) {
-                "LIVE" -> {
+            val freshness = com.pambayun.nbawidget.data.FeedStatusHelper.evaluateMatchFreshness(
+                rawStatus = game.status,
+                startEpoch = game.tipoffEpoch,
+                feedUpdatedAtEpoch = game.feedUpdatedAtEpoch,
+                explicitFeedStale = game.feedStale,
+                fromCache = game.fromCache,
+                isBasketball = true
+            )
+            when (freshness.state) {
+                com.pambayun.nbawidget.data.FeedStatusHelper.MatchState.LIVE_FRESH -> {
                     timeText.text = "LIVE"
                     timeText.setTextColor(red)
                     statusSub.text = game.statusText.ifBlank { "Q${game.seasonType}" }
@@ -162,7 +201,23 @@ class ScheduleGroupedAdapter(
                     awayScore.text = game.away.score
                     homeScore.text = game.home.score
                 }
-                "FINAL" -> {
+                com.pambayun.nbawidget.data.FeedStatusHelper.MatchState.LIVE_STALE -> {
+                    timeText.text = if (game.fromCache) "CACHE" else "STALE"
+                    timeText.setTextColor(gold)
+                    val feedTs = com.pambayun.nbawidget.data.FeedStatusHelper.formatFeedTimestampWib(
+                        game.feedUpdatedAt,
+                        game.feedUpdatedAtEpoch,
+                        compact = true
+                    )
+                    val rawClock = game.statusText.ifBlank { "LIVE" }
+                    statusSub.text = if (feedTs.isNotBlank()) "$rawClock • $feedTs" else "$rawClock • lama"
+                    statusSub.setTextColor(gold)
+                    awayScore.visibility = View.VISIBLE
+                    homeScore.visibility = View.VISIBLE
+                    awayScore.text = game.away.score
+                    homeScore.text = game.home.score
+                }
+                com.pambayun.nbawidget.data.FeedStatusHelper.MatchState.FINAL -> {
                     timeText.text = "FINAL"
                     timeText.setTextColor(muted)
                     statusSub.text = game.tipoffTimeShortWib.ifBlank { "WIB" }
@@ -172,7 +227,15 @@ class ScheduleGroupedAdapter(
                     awayScore.text = game.away.score
                     homeScore.text = game.home.score
                 }
-                else -> {
+                com.pambayun.nbawidget.data.FeedStatusHelper.MatchState.PRE_PAST_KICKOFF_STALE -> {
+                    timeText.text = game.tipoffTimeShortWib.ifBlank { "WIB" }
+                    timeText.setTextColor(gold)
+                    statusSub.text = "Cache • lewat KO"
+                    statusSub.setTextColor(gold)
+                    awayScore.visibility = View.GONE
+                    homeScore.visibility = View.GONE
+                }
+                com.pambayun.nbawidget.data.FeedStatusHelper.MatchState.PRE_UPCOMING -> {
                     timeText.text = game.tipoffTimeShortWib.ifBlank {
                         game.tipoffTimeWib.replace("WIB", "").trim().ifBlank { "TBD" }
                     }

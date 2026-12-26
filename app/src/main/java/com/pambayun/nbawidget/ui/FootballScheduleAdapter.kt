@@ -32,14 +32,26 @@ class FootballScheduleAdapter(
 
     fun submit(games: List<FootballGame>, favs: Set<String>) {
         favorites = favs
+        val nowEpoch = com.pambayun.nbawidget.data.FeedStatusHelper.nowEpochSeconds()
         val grouped = LinkedHashMap<String, MutableList<FootballGame>>()
         games.forEach { game ->
-            val key = if (game.status.equals("LIVE", ignoreCase = true)) {
-                "LIVE SEKARANG"
-            } else if (game.kickoffDayWib.isNotBlank() && game.kickoffDateShortWib.isNotBlank()) {
-                "${game.kickoffDayWib} • ${game.kickoffDateShortWib}"
-            } else {
-                game.round.ifBlank { "Jadwal WIB" }
+            val freshness = com.pambayun.nbawidget.data.FeedStatusHelper.evaluateMatchFreshness(
+                rawStatus = game.status,
+                startEpoch = game.kickoffEpoch,
+                feedUpdatedAtEpoch = game.feedUpdatedAtEpoch,
+                explicitFeedStale = game.feedStale,
+                fromCache = game.fromCache,
+                isBasketball = false,
+                nowEpoch = nowEpoch
+            )
+            val key = when (freshness.state) {
+                com.pambayun.nbawidget.data.FeedStatusHelper.MatchState.LIVE_FRESH -> "LIVE SEKARANG"
+                com.pambayun.nbawidget.data.FeedStatusHelper.MatchState.LIVE_STALE -> "STALE / CACHE • PERLU UPDATE"
+                else -> if (game.kickoffDayWib.isNotBlank() && game.kickoffDateShortWib.isNotBlank()) {
+                    "${game.kickoffDayWib} • ${game.kickoffDateShortWib}"
+                } else {
+                    game.round.ifBlank { "Jadwal WIB" }
+                }
             }
             grouped.getOrPut(key) { mutableListOf() }.add(game)
         }
@@ -81,6 +93,12 @@ class FootballScheduleAdapter(
         fun bind(row: Row.DayHeader) {
             b.tvDayHeader.text = row.label
             b.tvDayCount.text = "${row.count} laga"
+            val colorRes = when {
+                row.label.startsWith("LIVE") -> R.color.status_live_red
+                row.label.startsWith("STALE") -> R.color.accent_gold
+                else -> R.color.accent_favorite_green
+            }
+            b.tvDayHeader.setTextColor(ContextCompat.getColor(b.root.context, colorRes))
         }
     }
 
@@ -90,6 +108,7 @@ class FootballScheduleAdapter(
             val green = ContextCompat.getColor(ctx, R.color.accent_favorite_green)
             val white = ContextCompat.getColor(ctx, R.color.text_primary)
             val liveRed = ContextCompat.getColor(ctx, R.color.status_live_red)
+            val gold = ContextCompat.getColor(ctx, R.color.accent_gold)
             val muted = ContextCompat.getColor(ctx, R.color.text_muted)
 
             val homeCode = game.home.code.uppercase(Locale.US)
@@ -113,8 +132,16 @@ class FootballScheduleAdapter(
             b.tvHomeName.text = game.home.shortName.ifBlank { game.home.name }
             b.tvAwayName.text = game.away.shortName.ifBlank { game.away.name }
 
-            when (game.status.uppercase(Locale.US)) {
-                "LIVE" -> {
+            val freshness = com.pambayun.nbawidget.data.FeedStatusHelper.evaluateMatchFreshness(
+                rawStatus = game.status,
+                startEpoch = game.kickoffEpoch,
+                feedUpdatedAtEpoch = game.feedUpdatedAtEpoch,
+                explicitFeedStale = game.feedStale,
+                fromCache = game.fromCache,
+                isBasketball = false
+            )
+            when (freshness.state) {
+                com.pambayun.nbawidget.data.FeedStatusHelper.MatchState.LIVE_FRESH -> {
                     b.tvMatchTime.text = "LIVE"
                     b.tvMatchTime.setTextColor(liveRed)
                     b.tvMatchStatusSub.text = game.matchClock.ifBlank { game.statusText }
@@ -124,7 +151,23 @@ class FootballScheduleAdapter(
                     b.tvHomeScore.text = game.home.score
                     b.tvAwayScore.text = game.away.score
                 }
-                "FINAL" -> {
+                com.pambayun.nbawidget.data.FeedStatusHelper.MatchState.LIVE_STALE -> {
+                    b.tvMatchTime.text = if (game.fromCache) "CACHE" else "STALE"
+                    b.tvMatchTime.setTextColor(gold)
+                    val clock = game.matchClock.ifBlank { game.statusText.ifBlank { "LIVE" } }
+                    val feedTs = com.pambayun.nbawidget.data.FeedStatusHelper.formatFeedTimestampWib(
+                        game.feedUpdatedAt,
+                        game.feedUpdatedAtEpoch,
+                        compact = true
+                    )
+                    b.tvMatchStatusSub.text = if (feedTs.isNotBlank()) "$clock • $feedTs" else "$clock • lama"
+                    b.tvMatchStatusSub.setTextColor(gold)
+                    b.tvHomeScore.visibility = View.VISIBLE
+                    b.tvAwayScore.visibility = View.VISIBLE
+                    b.tvHomeScore.text = game.home.score
+                    b.tvAwayScore.text = game.away.score
+                }
+                com.pambayun.nbawidget.data.FeedStatusHelper.MatchState.FINAL -> {
                     b.tvMatchTime.text = "FT"
                     b.tvMatchTime.setTextColor(white)
                     b.tvMatchStatusSub.text = game.kickoffTimeShortWib.ifBlank { "Selesai" }
@@ -134,7 +177,15 @@ class FootballScheduleAdapter(
                     b.tvHomeScore.text = game.home.score
                     b.tvAwayScore.text = game.away.score
                 }
-                else -> {
+                com.pambayun.nbawidget.data.FeedStatusHelper.MatchState.PRE_PAST_KICKOFF_STALE -> {
+                    b.tvMatchTime.text = game.kickoffTimeShortWib.ifBlank { game.kickoffTimeWib.take(5) }
+                    b.tvMatchTime.setTextColor(gold)
+                    b.tvMatchStatusSub.text = "Cache • lewat KO"
+                    b.tvMatchStatusSub.setTextColor(gold)
+                    b.tvHomeScore.visibility = View.GONE
+                    b.tvAwayScore.visibility = View.GONE
+                }
+                com.pambayun.nbawidget.data.FeedStatusHelper.MatchState.PRE_UPCOMING -> {
                     b.tvMatchTime.text = game.kickoffTimeShortWib.ifBlank { game.kickoffTimeWib.take(5) }
                     b.tvMatchTime.setTextColor(white)
                     b.tvMatchStatusSub.text = "WIB"

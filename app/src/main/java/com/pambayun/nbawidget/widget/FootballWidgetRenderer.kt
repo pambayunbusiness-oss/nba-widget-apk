@@ -8,27 +8,87 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.widget.RemoteViews
+import androidx.core.content.ContextCompat
 import com.pambayun.nbawidget.R
+import com.pambayun.nbawidget.data.FeedStatusHelper
 import com.pambayun.nbawidget.data.FootballLeague
 import com.pambayun.nbawidget.data.FootballPreferences
 import com.pambayun.nbawidget.data.FootballRepository
+import com.pambayun.nbawidget.data.FootballScheduleFeed
+import com.pambayun.nbawidget.data.NbaPreferences
 import com.pambayun.nbawidget.ui.FootballMatchDetailActivity
 import com.pambayun.nbawidget.ui.MainActivity
 
 object FootballWidgetRenderer {
 
-    fun updateAllFootballWidgets(context: Context) {
-        updateLeagueWidgets(context, FootballLeague.EPL)
-        updateLeagueWidgets(context, FootballLeague.SERIE_A)
-        updateLeagueWidgets(context, FootballLeague.UCL)
+    fun updateAllFootballWidgets(
+        context: Context,
+        isSyncing: Boolean = false,
+        forceRefresh: Boolean = false
+    ) {
+        val nonce = if (forceRefresh) {
+            NbaPreferences.bumpWidgetRefreshNonce(context)
+        } else {
+            NbaPreferences.getWidgetRefreshNonce(context)
+        }
+        updateLeagueWidgets(context, FootballLeague.EPL, isSyncing = isSyncing, refreshNonceOverride = nonce)
+        updateLeagueWidgets(context, FootballLeague.SERIE_A, isSyncing = isSyncing, refreshNonceOverride = nonce)
+        updateLeagueWidgets(context, FootballLeague.UCL, isSyncing = isSyncing, refreshNonceOverride = nonce)
     }
 
-    fun updateLeagueWidgets(context: Context, league: FootballLeague) {
+    fun updateLeagueWidgets(
+        context: Context,
+        league: FootballLeague,
+        feed: FootballScheduleFeed? = null,
+        isSyncing: Boolean = false,
+        forceRefresh: Boolean = false,
+        refreshNonceOverride: Int? = null
+    ) {
         val manager = AppWidgetManager.getInstance(context)
         val providerClass = providerClassFor(league)
         val component = ComponentName(context, providerClass)
         val widgetIds = manager.getAppWidgetIds(component)
         if (widgetIds.isEmpty()) return
+
+        val resolvedFeed = feed ?: FootballRepository.loadCachedSchedule(context, league)
+        val hasFreshLive = resolvedFeed?.games?.any { game ->
+            FeedStatusHelper.evaluateMatchFreshness(
+                rawStatus = game.status,
+                startEpoch = game.kickoffEpoch,
+                feedUpdatedAtEpoch = game.feedUpdatedAtEpoch.takeIf { it > 0L } ?: resolvedFeed.updatedAtEpoch,
+                explicitFeedStale = game.feedStale || resolvedFeed.stale,
+                fromCache = game.fromCache || resolvedFeed.fromCache,
+                isBasketball = false
+            ).state == FeedStatusHelper.MatchState.LIVE_FRESH
+        } == true
+        val hasAnyLive = resolvedFeed?.games?.any {
+            FeedStatusHelper.normalizeStatus(it.status) == FeedStatusHelper.STATUS_LIVE
+        } == true
+        val isFeedStale = resolvedFeed == null || FeedStatusHelper.isFeedStale(
+            updatedAtEpoch = resolvedFeed.updatedAtEpoch,
+            explicitStale = resolvedFeed.stale,
+            hasLiveGames = hasAnyLive
+        )
+        val fromCache = resolvedFeed?.fromCache ?: true
+        val headerLabel = FeedStatusHelper.buildWidgetHeaderLabel(
+            rawUpdatedAt = resolvedFeed?.updatedAt.orEmpty(),
+            updatedAtEpoch = resolvedFeed?.updatedAtEpoch ?: 0L,
+            fromCache = fromCache,
+            isStale = isFeedStale,
+            isSyncing = isSyncing
+        )
+        val dotColor = when {
+            isSyncing -> ContextCompat.getColor(context, R.color.accent_gold)
+            hasFreshLive -> ContextCompat.getColor(context, R.color.status_live_red)
+            fromCache || isFeedStale -> ContextCompat.getColor(context, R.color.accent_gold)
+            else -> ContextCompat.getColor(context, R.color.accent_favorite_green)
+        }
+
+        val refreshNonce = refreshNonceOverride ?: if (forceRefresh) {
+            NbaPreferences.bumpWidgetRefreshNonce(context)
+        } else {
+            NbaPreferences.getWidgetRefreshNonce(context)
+        }
 
         val layoutRes = layoutResFor(league)
         val shortTitle = shortTitleFor(league)
@@ -43,6 +103,8 @@ object FootballWidgetRenderer {
             val views = RemoteViews(context.packageName, layoutRes)
             views.setTextViewText(R.id.widget_title, shortTitle)
             views.setTextViewText(R.id.widget_row_badge, "$rowLimit laga")
+            views.setTextViewText(R.id.widget_clock_wib, headerLabel)
+            views.setTextColor(R.id.widget_status_dot, dotColor)
 
             if (league == FootballLeague.UCL) {
                 views.setImageViewResource(R.id.widget_league_logo, R.drawable.ic_league_ucl)
@@ -81,11 +143,13 @@ object FootballWidgetRenderer {
             )
             views.setOnClickPendingIntent(R.id.widget_title, appPending)
             views.setOnClickPendingIntent(R.id.widget_league_logo, appPending)
+            views.setOnClickPendingIntent(R.id.widget_clock_wib, appPending)
             views.setOnClickPendingIntent(R.id.widget_row_badge, appPending)
 
             // Refresh button broadcast specific to this league widget
             val refreshIntent = Intent(context, providerClass).apply {
                 action = refreshAction
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
             }
             val refreshPending = PendingIntent.getBroadcast(
                 context,
@@ -95,11 +159,11 @@ object FootballWidgetRenderer {
             )
             views.setOnClickPendingIntent(R.id.widget_btn_refresh, refreshPending)
 
-            // Unique URI per league & widget ID so XOS launcher never recycles another league's adapter
+            // Unique URI per league, widget ID, and refresh nonce so XOS launcher never recycles stale adapter
             val serviceIntent = Intent(context, FootballWidgetListService::class.java).apply {
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
                 putExtra(FootballWidgetListService.EXTRA_LEAGUE_KEY, league.key)
-                data = Uri.parse("footballwidget://${league.key}/$appWidgetId")
+                data = Uri.parse("footballwidget://${league.key}/$appWidgetId?nonce=$refreshNonce")
             }
             @Suppress("DEPRECATION")
             views.setRemoteAdapter(R.id.widget_list, serviceIntent)
@@ -127,6 +191,24 @@ object FootballWidgetRenderer {
 
         @Suppress("DEPRECATION")
         manager.notifyAppWidgetViewDataChanged(widgetIds, R.id.widget_list)
+    }
+
+    fun dispatchAllLeagueUpdates(context: Context) {
+        FootballLeague.values().forEach { dispatchLeagueWidgetUpdate(context, it) }
+    }
+
+    fun dispatchLeagueWidgetUpdate(context: Context, league: FootballLeague) {
+        val manager = AppWidgetManager.getInstance(context)
+        val providerClass = providerClassFor(league)
+        val component = ComponentName(context, providerClass)
+        val widgetIds = manager.getAppWidgetIds(component)
+        if (widgetIds.isEmpty()) return
+        val updateIntent = Intent(context, providerClass).apply {
+            action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+            putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, widgetIds)
+            putExtra(NbaWidgetProvider.EXTRA_SKIP_SYNC, true)
+        }
+        context.sendBroadcast(updateIntent)
     }
 
     fun providerClassFor(league: FootballLeague): Class<*> = when (league) {

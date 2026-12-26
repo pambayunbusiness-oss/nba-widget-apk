@@ -9,6 +9,7 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.RectF
+import android.net.http.HttpResponseCache
 import android.util.LruCache
 import com.pambayun.nbawidget.BuildConfig
 import kotlinx.coroutines.Dispatchers
@@ -17,12 +18,15 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.atomic.AtomicInteger
 
 object NbaRepository {
     private const val CONNECT_TIMEOUT_MS = 8000
     private const val READ_TIMEOUT_MS = 12000
     private const val LOGO_TARGET_PX = 72
     private const val HEADSHOT_TARGET_PX = 96
+
+    private val requestNonce = AtomicInteger(0)
 
     // Memory caches prevent flicker while scrolling RecyclerViews
     private val logoMemoryCache = object : LruCache<String, Bitmap>(64) {}
@@ -49,6 +53,33 @@ object NbaRepository {
     private fun gameDetailFile(context: Context, eventId: String): File =
         File(gamesCacheDir(context), "$eventId.json")
 
+    private fun clearHttpResponseCache() {
+        runCatching {
+            HttpResponseCache.getInstalled()?.delete()
+        }
+    }
+
+    private fun buildFreshUrl(relativePath: String, forceRefresh: Boolean): String {
+        val ts = System.currentTimeMillis()
+        val nonce = requestNonce.incrementAndGet()
+        val flag = if (forceRefresh) "&fresh=1" else ""
+        return "${BuildConfig.FEED_BASE_URL}$relativePath?t=$ts&r=$nonce$flag"
+    }
+
+    private fun writeTextAtomic(target: File, content: String) {
+        val tmp = File(target.parentFile, "${target.name}.tmp")
+        runCatching {
+            tmp.writeText(content, Charsets.UTF_8)
+            if (!tmp.renameTo(target)) {
+                target.writeText(content, Charsets.UTF_8)
+                tmp.delete()
+            }
+        }.onFailure {
+            runCatching { tmp.delete() }
+            runCatching { target.writeText(content, Charsets.UTF_8) }
+        }
+    }
+
     fun loadCachedSchedule(context: Context): ScheduleFeed? {
         val file = scheduleFile(context)
         if (!file.exists()) return null
@@ -73,17 +104,23 @@ object NbaRepository {
         }.getOrNull()
     }
 
-    suspend fun fetchSchedule(context: Context): ScheduleFeed? = withContext(Dispatchers.IO) {
-        val url = "${BuildConfig.FEED_BASE_URL}schedule.json?t=${System.currentTimeMillis()}"
-        val body = httpGetText(url)
+    suspend fun fetchSchedule(
+        context: Context,
+        forceRefresh: Boolean = false
+    ): ScheduleFeed? = withContext(Dispatchers.IO) {
+        if (forceRefresh) {
+            clearHttpResponseCache()
+        }
+        val url = buildFreshUrl("schedule.json", forceRefresh)
+        val body = httpGetText(url, forceNoCache = true)
         if (!body.isNullOrBlank()) {
             val parsed = runCatching { NbaJsonParser.parseSchedule(body, fromCache = false) }.getOrNull()
             if (parsed != null) {
-                runCatching { scheduleFile(context).writeText(body, Charsets.UTF_8) }
-                // Pre-cache logos for the nearest 15 widget candidate games
+                writeTextAtomic(scheduleFile(context), body)
+                // Pre-cache missing logos for nearest widget candidate games without failing feed refresh
                 parsed.games.take(15).forEach { game ->
-                    downloadAndCacheLogo(context, game.away.code, game.away.logo)
-                    downloadAndCacheLogo(context, game.home.code, game.home.logo)
+                    runCatching { downloadAndCacheLogo(context, game.away.code, game.away.logo) }
+                    runCatching { downloadAndCacheLogo(context, game.home.code, game.home.logo) }
                 }
                 return@withContext parsed
             }
@@ -91,28 +128,41 @@ object NbaRepository {
         loadCachedSchedule(context)
     }
 
-    suspend fun fetchSeasonResults(context: Context): SeasonResultsFeed? = withContext(Dispatchers.IO) {
-        val url = "${BuildConfig.FEED_BASE_URL}season_results.json?t=${System.currentTimeMillis()}"
-        val body = httpGetText(url)
+    suspend fun fetchSeasonResults(
+        context: Context,
+        forceRefresh: Boolean = false
+    ): SeasonResultsFeed? = withContext(Dispatchers.IO) {
+        if (forceRefresh) {
+            clearHttpResponseCache()
+        }
+        val url = buildFreshUrl("season_results.json", forceRefresh)
+        val body = httpGetText(url, forceNoCache = true)
         if (!body.isNullOrBlank()) {
             val parsed = runCatching { NbaJsonParser.parseSeasonResults(body, fromCache = false) }.getOrNull()
             if (parsed != null) {
-                runCatching { seasonResultsFile(context).writeText(body, Charsets.UTF_8) }
+                writeTextAtomic(seasonResultsFile(context), body)
                 return@withContext parsed
             }
         }
         loadCachedSeasonResults(context)
     }
 
-    suspend fun fetchGameDetail(context: Context, eventId: String): GameDetail? = withContext(Dispatchers.IO) {
-        val url = "${BuildConfig.FEED_BASE_URL}games/$eventId.json?t=${System.currentTimeMillis()}"
-        val body = httpGetText(url)
+    suspend fun fetchGameDetail(
+        context: Context,
+        eventId: String,
+        forceRefresh: Boolean = false
+    ): GameDetail? = withContext(Dispatchers.IO) {
+        if (forceRefresh) {
+            clearHttpResponseCache()
+        }
+        val url = buildFreshUrl("games/$eventId.json", forceRefresh)
+        val body = httpGetText(url, forceNoCache = true)
         if (!body.isNullOrBlank()) {
             val parsed = runCatching { NbaJsonParser.parseGameDetail(body, fromCache = false) }.getOrNull()
             if (parsed != null) {
-                runCatching { gameDetailFile(context, eventId).writeText(body, Charsets.UTF_8) }
-                downloadAndCacheLogo(context, parsed.away.code, parsed.away.logo)
-                downloadAndCacheLogo(context, parsed.home.code, parsed.home.logo)
+                writeTextAtomic(gameDetailFile(context, eventId), body)
+                runCatching { downloadAndCacheLogo(context, parsed.away.code, parsed.away.logo) }
+                runCatching { downloadAndCacheLogo(context, parsed.home.code, parsed.home.logo) }
                 return@withContext parsed
             }
         }
@@ -222,12 +272,12 @@ object NbaRepository {
         return raw.replace(Regex("[^a-zA-Z0-9_-]"), "_").take(48)
     }
 
-    private fun httpGetText(urlString: String): String? {
-        val bytes = httpGetBytes(urlString) ?: return null
+    private fun httpGetText(urlString: String, forceNoCache: Boolean = false): String? {
+        val bytes = httpGetBytes(urlString, forceNoCache = forceNoCache) ?: return null
         return String(bytes, Charsets.UTF_8)
     }
 
-    private fun httpGetBytes(urlString: String): ByteArray? {
+    private fun httpGetBytes(urlString: String, forceNoCache: Boolean = false): ByteArray? {
         var conn: HttpURLConnection? = null
         return try {
             conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
@@ -235,7 +285,13 @@ object NbaRepository {
                 connectTimeout = CONNECT_TIMEOUT_MS
                 readTimeout = READ_TIMEOUT_MS
                 useCaches = false
+                defaultUseCaches = false
                 setRequestProperty("User-Agent", "NBA-Widget-Android/1.2")
+                if (forceNoCache) {
+                    setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0")
+                    setRequestProperty("Pragma", "no-cache")
+                    setRequestProperty("Expires", "0")
+                }
             }
             if (conn.responseCode == HttpURLConnection.HTTP_OK) {
                 conn.inputStream.use { it.readBytes() }

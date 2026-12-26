@@ -132,7 +132,7 @@ class ScheduleTabFragment : Fragment(), MainDataListener {
         }
 
         binding.swipeSchedule.setOnRefreshListener {
-            (activity as? MainActivity)?.refreshAll {
+            (activity as? MainActivity)?.refreshAll(forceRefresh = true) {
                 _binding?.swipeSchedule?.isRefreshing = false
             }
         }
@@ -341,7 +341,30 @@ class ScheduleTabFragment : Fragment(), MainDataListener {
 
         binding.tvScheduleEmpty.visibility = View.GONE
         binding.rvSchedule.visibility = View.VISIBLE
-        binding.tvOfflineNotice.visibility = if (feed.fromCache) View.VISIBLE else View.GONE
+        val hasLive = feed.games.any {
+            com.pambayun.nbawidget.data.FeedStatusHelper.normalizeStatus(it.status) ==
+                com.pambayun.nbawidget.data.FeedStatusHelper.STATUS_LIVE
+        }
+        val isStale = com.pambayun.nbawidget.data.FeedStatusHelper.isFeedStale(
+            feed.updatedAtEpoch,
+            feed.stale,
+            hasLive
+        )
+        when {
+            feed.fromCache && isStale -> {
+                binding.tvOfflineNotice.visibility = View.VISIBLE
+                binding.tvOfflineNotice.text = "Cache • Stale"
+            }
+            feed.fromCache -> {
+                binding.tvOfflineNotice.visibility = View.VISIBLE
+                binding.tvOfflineNotice.text = "Cache offline"
+            }
+            isStale -> {
+                binding.tvOfflineNotice.visibility = View.VISIBLE
+                binding.tvOfflineNotice.text = "Feed stale"
+            }
+            else -> binding.tvOfflineNotice.visibility = View.GONE
+        }
 
         val favorites = NbaPreferences.getFavoriteTeams(ctx)
         adapter.submit(feed.games, favorites)

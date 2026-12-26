@@ -51,7 +51,12 @@ private class FootballWidgetRemoteViewsFactory(
         opacityPct = FootballPreferences.getWidgetOpacity(context)
         val rowLimit = FootballPreferences.getWidgetRowCount(context)
         val cached = FootballRepository.loadCachedSchedule(context, league)
-        val ordered = FootballJsonParser.sortUpcoming(cached?.games.orEmpty())
+        val rawGames = cached?.games.orEmpty()
+        val ordered = if (rawGames.isNotEmpty()) {
+            FootballJsonParser.sortUpcoming(rawGames)
+        } else {
+            FootballJsonParser.sortRecent(cached?.recentResults.orEmpty())
+        }
         games = ordered.take(rowLimit)
     }
 
@@ -102,8 +107,16 @@ private class FootballWidgetRemoteViewsFactory(
             views.setImageViewResource(R.id.item_away_logo, R.drawable.ic_football_team_fallback)
         }
 
-        when (game.status.uppercase(Locale.US)) {
-            "LIVE" -> {
+        val freshness = com.pambayun.nbawidget.data.FeedStatusHelper.evaluateMatchFreshness(
+            rawStatus = game.status,
+            startEpoch = game.kickoffEpoch,
+            feedUpdatedAtEpoch = game.feedUpdatedAtEpoch,
+            explicitFeedStale = game.feedStale,
+            fromCache = game.fromCache,
+            isBasketball = false
+        )
+        when (freshness.state) {
+            com.pambayun.nbawidget.data.FeedStatusHelper.MatchState.LIVE_FRESH -> {
                 views.setViewVisibility(R.id.item_home_score, View.VISIBLE)
                 views.setViewVisibility(R.id.item_away_score, View.VISIBLE)
                 views.setTextViewText(R.id.item_home_score, game.home.score)
@@ -115,7 +128,20 @@ private class FootballWidgetRemoteViewsFactory(
                 )
                 views.setInt(R.id.item_status_badge, "setBackgroundResource", R.drawable.widget_badge_live)
             }
-            "FINAL" -> {
+            com.pambayun.nbawidget.data.FeedStatusHelper.MatchState.LIVE_STALE -> {
+                views.setViewVisibility(R.id.item_home_score, View.VISIBLE)
+                views.setViewVisibility(R.id.item_away_score, View.VISIBLE)
+                views.setTextViewText(R.id.item_home_score, game.home.score)
+                views.setTextViewText(R.id.item_away_score, game.away.score)
+                val clockLabel = game.matchClock.ifBlank { game.statusText }
+                val prefix = if (game.fromCache) "CACHE" else "STALE"
+                views.setTextViewText(
+                    R.id.item_status_badge,
+                    if (clockLabel.isNotBlank()) "$prefix • $clockLabel" else prefix
+                )
+                views.setInt(R.id.item_status_badge, "setBackgroundResource", R.drawable.widget_badge_stale)
+            }
+            com.pambayun.nbawidget.data.FeedStatusHelper.MatchState.FINAL -> {
                 views.setViewVisibility(R.id.item_home_score, View.VISIBLE)
                 views.setViewVisibility(R.id.item_away_score, View.VISIBLE)
                 views.setTextViewText(R.id.item_home_score, game.home.score)
@@ -127,7 +153,14 @@ private class FootballWidgetRemoteViewsFactory(
                     if (opacityPct <= 55) R.drawable.widget_badge_transparent else R.drawable.widget_badge_final
                 )
             }
-            else -> {
+            com.pambayun.nbawidget.data.FeedStatusHelper.MatchState.PRE_PAST_KICKOFF_STALE -> {
+                views.setViewVisibility(R.id.item_home_score, View.GONE)
+                views.setViewVisibility(R.id.item_away_score, View.GONE)
+                val base = game.kickoffTimeShortWib.ifBlank { game.kickoffWib.ifBlank { "WIB" } }
+                views.setTextViewText(R.id.item_status_badge, "CACHE • $base")
+                views.setInt(R.id.item_status_badge, "setBackgroundResource", R.drawable.widget_badge_stale)
+            }
+            com.pambayun.nbawidget.data.FeedStatusHelper.MatchState.PRE_UPCOMING -> {
                 views.setViewVisibility(R.id.item_home_score, View.GONE)
                 views.setViewVisibility(R.id.item_away_score, View.GONE)
                 views.setTextViewText(

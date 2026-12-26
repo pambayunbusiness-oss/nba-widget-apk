@@ -34,7 +34,7 @@ class MatchDetailActivity : AppCompatActivity() {
         bindHeaderFromIntent()
 
         binding.btnBack.setOnClickListener { finish() }
-        binding.btnDetailRefresh.setOnClickListener { fetchLatestDetail() }
+        binding.btnDetailRefresh.setOnClickListener { fetchLatestDetail(forceRefresh = true) }
 
         val adapter = DetailPagerAdapter(this)
         binding.viewPager.adapter = adapter
@@ -60,7 +60,7 @@ class MatchDetailActivity : AppCompatActivity() {
             if (cached != null) {
                 applyDetail(cached)
             }
-            fetchLatestDetail()
+            fetchLatestDetail(forceRefresh = false)
         }
     }
 
@@ -82,7 +82,7 @@ class MatchDetailActivity : AppCompatActivity() {
         binding.tvDetailAwayName.text = awayName
         binding.tvDetailHomeName.text = homeName
         binding.tvDetailVenue.text = venue
-        updateScoreAndStatus(status, statusText, awayScore, homeScore)
+        updateScoreAndStatus(status, statusText, awayScore, homeScore, isStale = false, fromCache = false)
 
         lifecycleScope.launch {
             NbaRepository.loadOrFetchLogoBitmap(this@MatchDetailActivity, awayCode, awayLogo)
@@ -92,14 +92,23 @@ class MatchDetailActivity : AppCompatActivity() {
         }
     }
 
-    private fun fetchLatestDetail() {
+    private fun fetchLatestDetail(forceRefresh: Boolean = false) {
         if (eventId.isEmpty()) return
         binding.progressDetail.visibility = View.VISIBLE
+        binding.btnDetailRefresh.isEnabled = false
         lifecycleScope.launch {
-            val detail = NbaRepository.fetchGameDetail(this@MatchDetailActivity, eventId)
-            binding.progressDetail.visibility = View.GONE
-            if (detail != null) {
-                applyDetail(detail)
+            try {
+                val detail = NbaRepository.fetchGameDetail(
+                    this@MatchDetailActivity,
+                    eventId,
+                    forceRefresh = forceRefresh
+                )
+                if (detail != null) {
+                    applyDetail(detail)
+                }
+            } finally {
+                binding.progressDetail.visibility = View.GONE
+                binding.btnDetailRefresh.isEnabled = true
             }
         }
     }
@@ -111,13 +120,56 @@ class MatchDetailActivity : AppCompatActivity() {
         binding.tvDetailAwayName.text = detail.away.name
         binding.tvDetailHomeName.text = detail.home.name
         binding.tvDetailVenue.text = detail.venue
+
+        val freshness = com.pambayun.nbawidget.data.FeedStatusHelper.evaluateMatchFreshness(
+            rawStatus = detail.status,
+            startEpoch = detail.tipoffEpoch,
+            feedUpdatedAtEpoch = detail.updatedAtEpoch,
+            explicitFeedStale = detail.stale,
+            fromCache = detail.fromCache,
+            isBasketball = true
+        )
         updateScoreAndStatus(
-            detail.status,
+            freshness.normalizedStatus,
             detail.statusText.ifBlank { detail.tipoffWib },
             detail.away.score,
-            detail.home.score
+            detail.home.score,
+            isStale = freshness.isStale,
+            fromCache = detail.fromCache
         )
-        binding.tvDetailCacheNotice.visibility = if (detail.fromCache) View.VISIBLE else View.GONE
+
+        val feedTs = com.pambayun.nbawidget.data.FeedStatusHelper.formatFeedTimestampWib(
+            detail.updatedAt,
+            detail.updatedAtEpoch,
+            compact = false
+        )
+        when {
+            detail.fromCache && freshness.isStale -> {
+                binding.tvDetailCacheNotice.visibility = View.VISIBLE
+                binding.tvDetailCacheNotice.text = if (feedTs.isNotBlank()) {
+                    "Cache lama (update $feedTs) • belum ada pembaruan feed"
+                } else {
+                    "Menampilkan cache lama • belum ada pembaruan feed"
+                }
+            }
+            freshness.isStale -> {
+                binding.tvDetailCacheNotice.visibility = View.VISIBLE
+                binding.tvDetailCacheNotice.text = if (feedTs.isNotBlank()) {
+                    "Data feed stale (update $feedTs) • ketuk refresh untuk cek ulang"
+                } else {
+                    "Data feed belum diperbarui sejak tipoff"
+                }
+            }
+            detail.fromCache -> {
+                binding.tvDetailCacheNotice.visibility = View.VISIBLE
+                binding.tvDetailCacheNotice.text = if (feedTs.isNotBlank()) {
+                    "Cache offline • Update $feedTs"
+                } else {
+                    getString(R.string.offline_cache_notice)
+                }
+            }
+            else -> binding.tvDetailCacheNotice.visibility = View.GONE
+        }
 
         lifecycleScope.launch {
             NbaRepository.loadOrFetchLogoBitmap(this@MatchDetailActivity, detail.away.code, detail.away.logo)
@@ -137,23 +189,37 @@ class MatchDetailActivity : AppCompatActivity() {
         status: String,
         statusText: String,
         awayScore: String,
-        homeScore: String
+        homeScore: String,
+        isStale: Boolean,
+        fromCache: Boolean
     ) {
-        when (status.uppercase()) {
-            "LIVE" -> {
+        when (com.pambayun.nbawidget.data.FeedStatusHelper.normalizeStatus(status)) {
+            com.pambayun.nbawidget.data.FeedStatusHelper.STATUS_LIVE -> {
                 binding.tvDetailScore.text = "$awayScore - $homeScore"
-                binding.tvDetailStatus.text = if (statusText.isNotBlank()) "LIVE • $statusText" else "LIVE"
-                binding.tvDetailStatus.setBackgroundResource(R.drawable.widget_badge_live)
+                if (isStale) {
+                    val prefix = if (fromCache) "CACHE" else "STALE"
+                    binding.tvDetailStatus.text = if (statusText.isNotBlank()) "$prefix • $statusText" else prefix
+                    binding.tvDetailStatus.setBackgroundResource(R.drawable.widget_badge_stale)
+                } else {
+                    binding.tvDetailStatus.text = if (statusText.isNotBlank()) "LIVE • $statusText" else "LIVE"
+                    binding.tvDetailStatus.setBackgroundResource(R.drawable.widget_badge_live)
+                }
             }
-            "FINAL" -> {
+            com.pambayun.nbawidget.data.FeedStatusHelper.STATUS_FINAL -> {
                 binding.tvDetailScore.text = "$awayScore - $homeScore"
                 binding.tvDetailStatus.text = "FINAL"
                 binding.tvDetailStatus.setBackgroundResource(R.drawable.widget_badge_final)
             }
             else -> {
                 binding.tvDetailScore.text = "VS"
-                binding.tvDetailStatus.text = statusText.ifBlank { "PRE" }
-                binding.tvDetailStatus.setBackgroundResource(R.drawable.widget_badge_pre)
+                binding.tvDetailStatus.text = if (isStale) {
+                    "CACHE • ${statusText.ifBlank { "PRE" }}"
+                } else {
+                    statusText.ifBlank { "PRE" }
+                }
+                binding.tvDetailStatus.setBackgroundResource(
+                    if (isStale) R.drawable.widget_badge_stale else R.drawable.widget_badge_pre
+                )
             }
         }
     }

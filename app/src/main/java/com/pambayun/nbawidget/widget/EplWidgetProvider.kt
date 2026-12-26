@@ -9,10 +9,12 @@ import com.pambayun.nbawidget.data.FootballLeague
 
 class EplWidgetProvider : AppWidgetProvider() {
 
+    private var skipNextSync = false
+
     override fun onEnabled(context: Context) {
         super.onEnabled(context)
         FootballSyncWorker.schedulePeriodic(context)
-        FootballSyncWorker.enqueueImmediate(context)
+        FootballSyncWorker.enqueueImmediate(context, priorityLeague = FootballLeague.EPL, forceRefresh = true)
     }
 
     override fun onUpdate(
@@ -21,8 +23,10 @@ class EplWidgetProvider : AppWidgetProvider() {
         appWidgetIds: IntArray
     ) {
         super.onUpdate(context, appWidgetManager, appWidgetIds)
-        FootballWidgetRenderer.updateLeagueWidgets(context, FootballLeague.EPL)
-        FootballSyncWorker.enqueueImmediate(context)
+        FootballWidgetRenderer.updateLeagueWidgets(context, FootballLeague.EPL, forceRefresh = !skipNextSync)
+        if (!skipNextSync) {
+            FootballSyncWorker.enqueueImmediate(context, priorityLeague = FootballLeague.EPL, forceRefresh = true)
+        }
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -36,10 +40,16 @@ class EplWidgetProvider : AppWidgetProvider() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
+        skipNextSync = intent.getBooleanExtra(NbaWidgetProvider.EXTRA_SKIP_SYNC, false)
         super.onReceive(context, intent)
         if (intent.action == ACTION_REFRESH) {
-            FootballWidgetRenderer.updateLeagueWidgets(context, FootballLeague.EPL)
-            FootballSyncWorker.enqueueImmediate(context)
+            FootballWidgetRenderer.updateLeagueWidgets(
+                context,
+                FootballLeague.EPL,
+                isSyncing = true,
+                forceRefresh = true
+            )
+            FootballSyncWorker.enqueueImmediate(context, priorityLeague = FootballLeague.EPL, forceRefresh = true)
         }
     }
 

@@ -89,8 +89,16 @@ private class NbaWidgetRemoteViewsFactory(
             views.setImageViewResource(R.id.item_home_logo, R.drawable.ic_nba_logo_fallback)
         }
 
-        when (game.status.uppercase()) {
-            "LIVE" -> {
+        val freshness = com.pambayun.nbawidget.data.FeedStatusHelper.evaluateMatchFreshness(
+            rawStatus = game.status,
+            startEpoch = game.tipoffEpoch,
+            feedUpdatedAtEpoch = game.feedUpdatedAtEpoch,
+            explicitFeedStale = game.feedStale,
+            fromCache = game.fromCache,
+            isBasketball = true
+        )
+        when (freshness.state) {
+            com.pambayun.nbawidget.data.FeedStatusHelper.MatchState.LIVE_FRESH -> {
                 views.setViewVisibility(R.id.item_away_score, View.VISIBLE)
                 views.setViewVisibility(R.id.item_home_score, View.VISIBLE)
                 views.setTextViewText(R.id.item_away_score, game.away.score)
@@ -101,7 +109,19 @@ private class NbaWidgetRemoteViewsFactory(
                 )
                 views.setInt(R.id.item_status_badge, "setBackgroundResource", R.drawable.widget_badge_live)
             }
-            "FINAL" -> {
+            com.pambayun.nbawidget.data.FeedStatusHelper.MatchState.LIVE_STALE -> {
+                views.setViewVisibility(R.id.item_away_score, View.VISIBLE)
+                views.setViewVisibility(R.id.item_home_score, View.VISIBLE)
+                views.setTextViewText(R.id.item_away_score, game.away.score)
+                views.setTextViewText(R.id.item_home_score, game.home.score)
+                val prefix = if (game.fromCache) "CACHE" else "STALE"
+                views.setTextViewText(
+                    R.id.item_status_badge,
+                    if (game.statusText.isNotBlank()) "$prefix • ${game.statusText}" else prefix
+                )
+                views.setInt(R.id.item_status_badge, "setBackgroundResource", R.drawable.widget_badge_stale)
+            }
+            com.pambayun.nbawidget.data.FeedStatusHelper.MatchState.FINAL -> {
                 views.setViewVisibility(R.id.item_away_score, View.VISIBLE)
                 views.setViewVisibility(R.id.item_home_score, View.VISIBLE)
                 views.setTextViewText(R.id.item_away_score, game.away.score)
@@ -113,7 +133,14 @@ private class NbaWidgetRemoteViewsFactory(
                     if (opacityPct <= 55) R.drawable.widget_badge_transparent else R.drawable.widget_badge_final
                 )
             }
-            else -> {
+            com.pambayun.nbawidget.data.FeedStatusHelper.MatchState.PRE_PAST_KICKOFF_STALE -> {
+                views.setViewVisibility(R.id.item_away_score, View.GONE)
+                views.setViewVisibility(R.id.item_home_score, View.GONE)
+                val base = game.tipoffTimeShortWib.ifBlank { game.tipoffWib.ifBlank { "WIB" } }
+                views.setTextViewText(R.id.item_status_badge, "CACHE • $base")
+                views.setInt(R.id.item_status_badge, "setBackgroundResource", R.drawable.widget_badge_stale)
+            }
+            com.pambayun.nbawidget.data.FeedStatusHelper.MatchState.PRE_UPCOMING -> {
                 views.setViewVisibility(R.id.item_away_score, View.GONE)
                 views.setViewVisibility(R.id.item_home_score, View.GONE)
                 views.setTextViewText(

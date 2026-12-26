@@ -17,9 +17,18 @@ object FootballJsonParser {
         val root = JSONObject(jsonText)
         val leagueKey = optCleanString(root, "league_key").ifBlank { "epl" }
         val fallbackLeague = FootballLeague.fromKey(leagueKey)
+        val updatedAt = optCleanString(root, "updatedAt")
+        val updatedAtEpoch = FeedStatusHelper.parseUpdatedAtEpochSeconds(updatedAt)
+        val explicitStale = root.optBoolean("stale", false)
 
-        val games = sortUpcoming(parseGameList(root.optJSONArray("games"), fallbackLeague))
-        val recentResults = sortRecent(parseGameList(root.optJSONArray("recentResults"), fallbackLeague))
+        val games = sortUpcoming(
+            parseGameList(root.optJSONArray("games"), fallbackLeague, updatedAt, updatedAtEpoch, explicitStale, fromCache)
+        )
+        val recentResults = sortRecent(
+            parseGameList(root.optJSONArray("recentResults"), fallbackLeague, updatedAt, updatedAtEpoch, explicitStale, fromCache)
+        )
+        val hasLive = games.any { FeedStatusHelper.normalizeStatus(it.status) == FeedStatusHelper.STATUS_LIVE } ||
+            recentResults.any { FeedStatusHelper.normalizeStatus(it.status) == FeedStatusHelper.STATUS_LIVE }
 
         return FootballScheduleFeed(
             league = optCleanString(root, "league").ifBlank { fallbackLeague.slug },
@@ -27,14 +36,17 @@ object FootballJsonParser {
             leagueName = optCleanString(root, "league_name").ifBlank { fallbackLeague.displayName },
             leagueLogoUrl = optCleanString(root, "league_logo_url").ifBlank { fallbackLeague.defaultLogoUrl },
             leagueLogoDarkUrl = optCleanString(root, "league_logo_dark_url").ifBlank { fallbackLeague.defaultLogoDarkUrl },
-            updatedAt = optCleanString(root, "updatedAt"),
+            updatedAt = updatedAt,
             timezone = optCleanString(root, "timezone").ifBlank { "Asia/Jakarta" },
             season = optCleanString(root, "season").ifBlank { "2026-27" },
             totalUpcoming = root.optInt("totalUpcoming", games.size),
             totalRecent = root.optInt("totalRecent", recentResults.size),
             games = games,
             recentResults = recentResults,
-            fromCache = fromCache
+            fromCache = fromCache,
+            stale = FeedStatusHelper.isFeedStale(updatedAtEpoch, explicitStale, hasLive),
+            updatedAtEpoch = updatedAtEpoch,
+            fetchedAtEpochMs = System.currentTimeMillis()
         )
     }
 
@@ -42,6 +54,9 @@ object FootballJsonParser {
         val root = JSONObject(jsonText)
         val leagueKey = optCleanString(root, "league_key").ifBlank { "epl" }
         val fallbackLeague = FootballLeague.fromKey(leagueKey)
+        val updatedAt = optCleanString(root, "updatedAt")
+        val updatedAtEpoch = FeedStatusHelper.parseUpdatedAtEpochSeconds(updatedAt)
+        val explicitStale = root.optBoolean("stale", false)
 
         val groupsArr = root.optJSONArray("groups") ?: JSONArray()
         val groups = mutableListOf<FootballStandingGroup>()
@@ -83,10 +98,13 @@ object FootballJsonParser {
             leagueName = optCleanString(root, "league_name").ifBlank { fallbackLeague.displayName },
             leagueLogoUrl = optCleanString(root, "league_logo_url").ifBlank { fallbackLeague.defaultLogoUrl },
             leagueLogoDarkUrl = optCleanString(root, "league_logo_dark_url").ifBlank { fallbackLeague.defaultLogoDarkUrl },
-            updatedAt = optCleanString(root, "updatedAt"),
+            updatedAt = updatedAt,
             season = optCleanString(root, "season").ifBlank { "2026-27" },
             groups = groups,
-            fromCache = fromCache
+            fromCache = fromCache,
+            stale = FeedStatusHelper.isFeedStale(updatedAtEpoch, explicitStale, hasLiveGames = false),
+            updatedAtEpoch = updatedAtEpoch,
+            fetchedAtEpochMs = System.currentTimeMillis()
         )
     }
 
@@ -98,6 +116,19 @@ object FootballJsonParser {
         val attendance = if (root.has("attendance") && !root.isNull("attendance")) {
             root.optInt("attendance").takeIf { it > 0 }
         } else null
+        val updatedAt = optCleanString(root, "updatedAt")
+        val updatedAtEpoch = FeedStatusHelper.parseUpdatedAtEpochSeconds(updatedAt)
+        val explicitStale = root.optBoolean("stale", false)
+        val status = FeedStatusHelper.normalizeStatus(optCleanString(root, "status"))
+        val kickoffEpoch = root.optLong("kickoffEpoch", 0L)
+        val freshness = FeedStatusHelper.evaluateMatchFreshness(
+            rawStatus = status,
+            startEpoch = kickoffEpoch,
+            feedUpdatedAtEpoch = updatedAtEpoch,
+            explicitFeedStale = explicitStale,
+            fromCache = fromCache,
+            isBasketball = false
+        )
 
         val keyEvents = parseKeyEvents(root.optJSONArray("keyEvents"))
         return FootballGameDetail(
@@ -107,14 +138,14 @@ object FootballJsonParser {
             leagueName = optCleanString(root, "league_name").ifBlank { fallbackLeague.displayName },
             leagueLogoUrl = optCleanString(root, "league_logo_url").ifBlank { fallbackLeague.defaultLogoUrl },
             leagueLogoDarkUrl = optCleanString(root, "league_logo_dark_url").ifBlank { fallbackLeague.defaultLogoDarkUrl },
-            updatedAt = optCleanString(root, "updatedAt"),
+            updatedAt = updatedAt,
             timezone = optCleanString(root, "timezone").ifBlank { "Asia/Jakarta" },
-            status = optCleanString(root, "status").ifBlank { "PRE" },
+            status = status,
             statusText = optCleanString(root, "statusText"),
             matchClock = optCleanString(root, "matchClock"),
             kickoffWib = optCleanString(root, "kickoffWib"),
             kickoffIso = optCleanString(root, "kickoffIso"),
-            kickoffEpoch = root.optLong("kickoffEpoch", 0L),
+            kickoffEpoch = kickoffEpoch,
             venue = optCleanString(root, "venue"),
             attendance = attendance,
             round = optCleanString(root, "round"),
@@ -135,12 +166,18 @@ object FootballJsonParser {
             odds = parseOdds(root.optJSONObject("odds")),
             h2h = parseH2h(root.optJSONObject("h2h")),
             keyEvents = keyEvents,
-            fromCache = fromCache
+            fromCache = fromCache,
+            stale = freshness.isStale,
+            updatedAtEpoch = updatedAtEpoch,
+            fetchedAtEpochMs = System.currentTimeMillis()
         )
     }
 
     fun parseUclKnockout(jsonText: String, fromCache: Boolean): UclKnockoutFeed {
         val root = JSONObject(jsonText)
+        val updatedAt = optCleanString(root, "updatedAt")
+        val updatedAtEpoch = FeedStatusHelper.parseUpdatedAtEpochSeconds(updatedAt)
+        val explicitStale = root.optBoolean("stale", false)
         val roundsObj = root.optJSONObject("rounds")
         val rounds = UclKnockoutRounds(
             playoffs = parseKnockoutTies(roundsObj?.optJSONArray("playoffs"), "knockout-round-playoffs"),
@@ -153,7 +190,7 @@ object FootballJsonParser {
             league = optCleanString(root, "league").ifBlank { "uefa.champions" },
             leagueKey = optCleanString(root, "league_key").ifBlank { "ucl" },
             leagueName = optCleanString(root, "league_name").ifBlank { "UEFA Champions League" },
-            updatedAt = optCleanString(root, "updatedAt"),
+            updatedAt = updatedAt,
             season = optCleanString(root, "season").ifBlank { "2026-27" },
             stage = optCleanString(root, "stage").ifBlank { "league-phase" },
             active = root.optBoolean("active", rounds.hasMainBracket()),
@@ -162,7 +199,10 @@ object FootballJsonParser {
                 "Masih League Phase. Bracket fase gugur aktif mulai babak 16 Besar (Round of 16)."
             },
             rounds = rounds,
-            fromCache = fromCache
+            fromCache = fromCache,
+            stale = FeedStatusHelper.isFeedStale(updatedAtEpoch, explicitStale, hasLiveGames = false),
+            updatedAtEpoch = updatedAtEpoch,
+            fetchedAtEpochMs = System.currentTimeMillis()
         )
     }
 
@@ -217,30 +257,64 @@ object FootballJsonParser {
         return list.sortedBy { it.slot }
     }
 
+    /**
+     * Strict feed status priority:
+     * 0 = LIVE / in-progress (fresh LIVE before stale LIVE, then earliest kickoff)
+     * 1 = FINAL / post (newest finished first)
+     * 2 = PRE / upcoming schedule (nearest kickoff first)
+     */
     fun sortUpcoming(games: List<FootballGame>): List<FootballGame> {
-        return games.sortedWith(
-            compareBy<FootballGame>(
-                {
-                    when (it.status.uppercase(Locale.US)) {
-                        "LIVE" -> 0
-                        "PRE" -> 1
-                        else -> 2
-                    }
-                },
-                { if (it.kickoffEpoch > 0L) it.kickoffEpoch else Long.MAX_VALUE },
-                { it.eventId }
-            )
-        )
+        val nowEpoch = FeedStatusHelper.nowEpochSeconds()
+        return games.sortedWith { a, b ->
+            val pa = FeedStatusHelper.statusPriority(a.status)
+            val pb = FeedStatusHelper.statusPriority(b.status)
+            if (pa != pb) return@sortedWith pa.compareTo(pb)
+
+            when (pa) {
+                0 -> {
+                    val fa = FeedStatusHelper.evaluateMatchFreshness(
+                        a.status, a.kickoffEpoch, a.feedUpdatedAtEpoch, a.feedStale, a.fromCache,
+                        isBasketball = false, nowEpoch = nowEpoch
+                    )
+                    val fb = FeedStatusHelper.evaluateMatchFreshness(
+                        b.status, b.kickoffEpoch, b.feedUpdatedAtEpoch, b.feedStale, b.fromCache,
+                        isBasketball = false, nowEpoch = nowEpoch
+                    )
+                    if (fa.isStale != fb.isStale) return@sortedWith if (fa.isStale) 1 else -1
+                    val ea = if (a.kickoffEpoch > 0L) a.kickoffEpoch else Long.MAX_VALUE
+                    val eb = if (b.kickoffEpoch > 0L) b.kickoffEpoch else Long.MAX_VALUE
+                    ea.compareTo(eb).takeIf { it != 0 } ?: a.eventId.compareTo(b.eventId)
+                }
+                1 -> {
+                    val ea = if (a.kickoffEpoch > 0L) a.kickoffEpoch else Long.MIN_VALUE
+                    val eb = if (b.kickoffEpoch > 0L) b.kickoffEpoch else Long.MIN_VALUE
+                    eb.compareTo(ea).takeIf { it != 0 } ?: a.eventId.compareTo(b.eventId)
+                }
+                else -> {
+                    val ea = if (a.kickoffEpoch > 0L) a.kickoffEpoch else Long.MAX_VALUE
+                    val eb = if (b.kickoffEpoch > 0L) b.kickoffEpoch else Long.MAX_VALUE
+                    ea.compareTo(eb).takeIf { it != 0 } ?: a.eventId.compareTo(b.eventId)
+                }
+            }
+        }
     }
 
     fun sortRecent(games: List<FootballGame>): List<FootballGame> {
         return games.sortedWith(
-            compareByDescending<FootballGame> { it.kickoffEpoch }
+            compareBy<FootballGame> { FeedStatusHelper.statusPriority(it.status) }
+                .thenByDescending { it.kickoffEpoch }
                 .thenBy { it.eventId }
         )
     }
 
-    private fun parseGameList(arr: JSONArray?, fallbackLeague: FootballLeague): List<FootballGame> {
+    private fun parseGameList(
+        arr: JSONArray?,
+        fallbackLeague: FootballLeague,
+        feedUpdatedAt: String,
+        feedUpdatedAtEpoch: Long,
+        feedStale: Boolean,
+        fromCache: Boolean
+    ): List<FootballGame> {
         if (arr == null) return emptyList()
         val list = mutableListOf<FootballGame>()
         for (i in 0 until arr.length()) {
@@ -268,6 +342,10 @@ object FootballJsonParser {
                 if (timeShort.isBlank()) timeShort = derived.timeShort
             }
 
+            val itemUpdatedAt = optCleanString(g, "updatedAt").ifBlank { feedUpdatedAt }
+            val itemUpdatedEpoch = FeedStatusHelper.parseUpdatedAtEpochSeconds(itemUpdatedAt)
+                .takeIf { it > 0L } ?: feedUpdatedAtEpoch
+
             list.add(
                 FootballGame(
                     eventId = eventId,
@@ -277,7 +355,7 @@ object FootballJsonParser {
                     leagueLogoUrl = optCleanString(g, "league_logo_url").ifBlank { fallbackLeague.defaultLogoUrl },
                     home = parseTeam(g.optJSONObject("home")),
                     away = parseTeam(g.optJSONObject("away")),
-                    status = optCleanString(g, "status").ifBlank { "PRE" },
+                    status = FeedStatusHelper.normalizeStatus(optCleanString(g, "status")),
                     statusText = optCleanString(g, "statusText"),
                     matchClock = optCleanString(g, "matchClock"),
                     kickoffWib = optCleanString(g, "kickoffWib"),
@@ -292,7 +370,11 @@ object FootballJsonParser {
                     round = optCleanString(g, "round"),
                     detailFile = optCleanString(g, "detailFile").ifBlank { "football_games/$eventId.json" },
                     hasOdds = g.optBoolean("hasOdds", false),
-                    hasLineup = g.optBoolean("hasLineup", false)
+                    hasLineup = g.optBoolean("hasLineup", false),
+                    feedUpdatedAt = itemUpdatedAt,
+                    feedUpdatedAtEpoch = itemUpdatedEpoch,
+                    feedStale = feedStale || g.optBoolean("stale", false),
+                    fromCache = fromCache
                 )
             )
         }

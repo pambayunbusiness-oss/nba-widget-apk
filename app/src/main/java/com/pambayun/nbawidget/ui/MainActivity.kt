@@ -74,22 +74,19 @@ class MainActivity : AppCompatActivity() {
         handleNavigationIntent(intent)
 
         binding.btnSync.setOnClickListener {
-            refreshAll()
-            if (activeSport == SportSection.FOOTBALL) {
-                footballSectionFragment()?.refreshFromParent()
-            }
+            refreshAll(forceRefresh = true)
         }
 
         // Instant offline cache load
         NbaRepository.loadCachedSchedule(this)?.let {
             scheduleFeed = it
-            updateLastUpdatedText(it.updatedAt)
+            updateHeaderStatusForActiveSport()
         }
         NbaRepository.loadCachedSeasonResults(this)?.let {
             seasonResultsFeed = it
         }
 
-        refreshAll()
+        refreshAll(forceRefresh = false)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -162,30 +159,71 @@ class MainActivity : AppCompatActivity() {
         if (sport == SportSection.FOOTBALL) {
             footballSectionFragment()?.syncSharedStyleUi()
         }
+        updateHeaderStatusForActiveSport()
     }
 
-    fun refreshAll(onDone: (() -> Unit)? = null) {
+    fun refreshAll(forceRefresh: Boolean = true, onDone: (() -> Unit)? = null) {
         binding.progressMain.visibility = View.VISIBLE
+        binding.btnSync.isEnabled = false
+        if (forceRefresh) {
+            binding.tvLastUpdated.text = "Menyegarkan feed live..."
+            WidgetRenderer.updateAllWidgets(this, scheduleFeed, isSyncing = true, forceRefresh = true)
+            FootballWidgetRenderer.updateAllFootballWidgets(this, isSyncing = true, forceRefresh = true)
+        }
         lifecycleScope.launch {
-            val schedDeferred = async { NbaRepository.fetchSchedule(this@MainActivity) }
-            val histDeferred = async { NbaRepository.fetchSeasonResults(this@MainActivity) }
+            try {
+                val schedDeferred = async { NbaRepository.fetchSchedule(this@MainActivity, forceRefresh = forceRefresh) }
+                val histDeferred = async { NbaRepository.fetchSeasonResults(this@MainActivity, forceRefresh = forceRefresh) }
+                val footballJob = if (forceRefresh || activeSport == SportSection.FOOTBALL) {
+                    footballSectionFragment()?.refreshFromParent(
+                        forceRefresh = forceRefresh,
+                        refreshAllLeagues = forceRefresh
+                    )
+                } else null
 
-            val sched = schedDeferred.await()
-            val hist = histDeferred.await()
-            binding.progressMain.visibility = View.GONE
+                val sched = schedDeferred.await()
+                val hist = histDeferred.await()
 
-            if (sched != null) {
-                scheduleFeed = sched
-                updateLastUpdatedText(sched.updatedAt)
-                WidgetRenderer.updateAllWidgets(this@MainActivity, sched)
-                notifyListeners { it.onScheduleUpdated(sched) }
+                if (sched != null) {
+                    scheduleFeed = sched
+                    WidgetRenderer.updateAllWidgets(
+                        this@MainActivity,
+                        sched,
+                        isSyncing = false,
+                        forceRefresh = forceRefresh
+                    )
+                    if (forceRefresh) {
+                        WidgetRenderer.dispatchAppWidgetUpdate(this@MainActivity)
+                    }
+                    notifyListeners { it.onScheduleUpdated(sched) }
+                } else {
+                    WidgetRenderer.updateAllWidgets(this@MainActivity, scheduleFeed, isSyncing = false)
+                }
+
+                if (hist != null) {
+                    seasonResultsFeed = hist
+                    notifyListeners { it.onSeasonResultsUpdated(hist) }
+                }
+
+                footballJob?.join()
+                if (forceRefresh && footballJob == null) {
+                    FootballWidgetRenderer.updateAllFootballWidgets(
+                        this@MainActivity,
+                        isSyncing = false,
+                        forceRefresh = true
+                    )
+                    FootballWidgetRenderer.dispatchAllLeagueUpdates(this@MainActivity)
+                }
+                updateHeaderStatusForActiveSport()
+            } catch (_: Exception) {
+                WidgetRenderer.updateAllWidgets(this@MainActivity, scheduleFeed, isSyncing = false)
+                FootballWidgetRenderer.updateAllFootballWidgets(this@MainActivity, isSyncing = false)
+                binding.tvLastUpdated.text = "Koneksi lambat • menampilkan cache"
+            } finally {
+                binding.progressMain.visibility = View.GONE
+                binding.btnSync.isEnabled = true
+                onDone?.invoke()
             }
-            if (hist != null) {
-                seasonResultsFeed = hist
-                if (sched == null) updateLastUpdatedText(hist.updatedAt)
-                notifyListeners { it.onSeasonResultsUpdated(hist) }
-            }
-            onDone?.invoke()
         }
     }
 
@@ -200,11 +238,62 @@ class MainActivity : AppCompatActivity() {
         notifyListeners { it.onPreferencesChanged() }
     }
 
-    private fun updateLastUpdatedText(updatedAt: String) {
-        binding.tvLastUpdated.text = if (updatedAt.isNotBlank()) {
-            "Update: ${updatedAt.replace("T", " ").take(16)} WIB"
+    fun updateHeaderStatusFromFootball(
+        leagueName: String,
+        updatedAt: String,
+        updatedAtEpoch: Long,
+        fromCache: Boolean,
+        isStale: Boolean
+    ) {
+        if (activeSport != SportSection.FOOTBALL) return
+        binding.tvLastUpdated.text = com.pambayun.nbawidget.data.FeedStatusHelper.buildAppHeaderStatus(
+            prefix = "$leagueName • ",
+            rawUpdatedAt = updatedAt,
+            updatedAtEpoch = updatedAtEpoch,
+            fromCache = fromCache,
+            isStale = isStale
+        )
+    }
+
+    private fun updateHeaderStatusForActiveSport() {
+        if (activeSport == SportSection.FOOTBALL) {
+            val fb = footballSectionFragment()?.getActiveHeaderStatus()
+            if (fb != null) {
+                binding.tvLastUpdated.text = fb
+                return
+            }
+        }
+        val sched = scheduleFeed
+        if (sched != null) {
+            val hasLive = sched.games.any {
+                com.pambayun.nbawidget.data.FeedStatusHelper.normalizeStatus(it.status) ==
+                    com.pambayun.nbawidget.data.FeedStatusHelper.STATUS_LIVE
+            }
+            val stale = com.pambayun.nbawidget.data.FeedStatusHelper.isFeedStale(
+                sched.updatedAtEpoch,
+                sched.stale,
+                hasLive
+            )
+            binding.tvLastUpdated.text = com.pambayun.nbawidget.data.FeedStatusHelper.buildAppHeaderStatus(
+                prefix = "Update: ",
+                rawUpdatedAt = sched.updatedAt,
+                updatedAtEpoch = sched.updatedAtEpoch,
+                fromCache = sched.fromCache,
+                isStale = stale
+            )
         } else {
-            "WIB • Feed siap"
+            val hist = seasonResultsFeed
+            if (hist != null) {
+                binding.tvLastUpdated.text = com.pambayun.nbawidget.data.FeedStatusHelper.buildAppHeaderStatus(
+                    prefix = "Update: ",
+                    rawUpdatedAt = hist.updatedAt,
+                    updatedAtEpoch = hist.updatedAtEpoch,
+                    fromCache = hist.fromCache,
+                    isStale = hist.stale
+                )
+            } else {
+                binding.tvLastUpdated.text = "WIB • Menunggu sinkronisasi..."
+            }
         }
     }
 

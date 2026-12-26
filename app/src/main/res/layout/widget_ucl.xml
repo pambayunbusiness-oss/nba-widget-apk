@@ -72,23 +72,22 @@
                     android:textColor="@color/accent_favorite_green"
                     android:textSize="12sp" />
 
-                <TextClock
+                <TextView
                     android:id="@+id/widget_clock_wib"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="4dp"
                     android:layout_weight="1"
                     android:ellipsize="end"
-                    android:format12Hour="HH:mm 'WIB'"
-                    android:format24Hour="HH:mm 'WIB'"
+                    android:maxLines="1"
                     android:shadowColor="#D9000000"
                     android:shadowDx="0"
                     android:shadowDy="1"
                     android:shadowRadius="3"
                     android:singleLine="true"
+                    android:text="WIB • Sync..."
                     android:textColor="#E6F8F7FC"
-                    android:textSize="10sp"
-                    android:timeZone="Asia/Jakarta" />
+                    android:textSize="9.5sp" />
 
                 <TextView
                     android:id="@+id/widget_row_badge"

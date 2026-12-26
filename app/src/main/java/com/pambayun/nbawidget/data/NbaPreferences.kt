@@ -115,4 +115,22 @@ object NbaPreferences {
         prefs.edit().putInt(KEY_WIDGET_OPACITY, valid).apply()
         return valid
     }
+
+    /**
+     * Monotonic nonce appended to RemoteViewsService intent URIs on forced refreshes so
+     * aggressive launchers (e.g. Infinix XOS) always drop recycled adapter instances.
+     */
+    fun getWidgetRefreshNonce(context: Context): Int {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getInt(KEY_WIDGET_REFRESH_NONCE, 0)
+    }
+
+    fun bumpWidgetRefreshNonce(context: Context): Int {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val next = (prefs.getInt(KEY_WIDGET_REFRESH_NONCE, 0) + 1).coerceAtLeast(1)
+        prefs.edit().putInt(KEY_WIDGET_REFRESH_NONCE, next).commit()
+        return next
+    }
+
+    private const val KEY_WIDGET_REFRESH_NONCE = "widget_refresh_nonce"
 }

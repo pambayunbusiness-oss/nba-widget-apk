@@ -16,12 +16,28 @@ object NbaJsonParser {
     fun parseSchedule(jsonText: String, fromCache: Boolean): ScheduleFeed {
         val root = JSONObject(jsonText)
         val updatedAt = root.optString("updatedAt", "")
+        val updatedAtEpoch = FeedStatusHelper.parseUpdatedAtEpochSeconds(updatedAt)
+        val explicitStale = root.optBoolean("stale", false)
         val timezone = root.optString("timezone", "Asia/Jakarta")
         val season = root.optString("season", "2026-27")
         val favorites = parseStringList(root.optJSONArray("favorites"))
 
-        val games = sortChronological(parseScheduleList(root.optJSONArray("games")))
-        val explicitPlayoffs = parseScheduleList(root.optJSONArray("playoffs"))
+        val games = sortChronological(
+            parseScheduleList(
+                arr = root.optJSONArray("games"),
+                feedUpdatedAt = updatedAt,
+                feedUpdatedAtEpoch = updatedAtEpoch,
+                feedStale = explicitStale,
+                fromCache = fromCache
+            )
+        )
+        val explicitPlayoffs = parseScheduleList(
+            arr = root.optJSONArray("playoffs"),
+            feedUpdatedAt = updatedAt,
+            feedUpdatedAtEpoch = updatedAtEpoch,
+            feedStale = explicitStale,
+            fromCache = fromCache
+        )
         val playoffs = sortChronological(
             if (explicitPlayoffs.isNotEmpty()) {
                 explicitPlayoffs
@@ -29,6 +45,8 @@ object NbaJsonParser {
                 games.filter { it.seasonType == 3 || it.seasonType == 5 }
             }
         )
+        val hasLive = games.any { FeedStatusHelper.normalizeStatus(it.status) == FeedStatusHelper.STATUS_LIVE }
+        val isStale = FeedStatusHelper.isFeedStale(updatedAtEpoch, explicitStale, hasLive)
 
         return ScheduleFeed(
             updatedAt = updatedAt,
@@ -39,27 +57,62 @@ object NbaJsonParser {
             season = season,
             totalUpcoming = root.optInt("totalUpcoming", games.size),
             totalPlayoffs = root.optInt("totalPlayoffs", playoffs.size),
-            fromCache = fromCache
+            fromCache = fromCache,
+            stale = isStale,
+            updatedAtEpoch = updatedAtEpoch,
+            fetchedAtEpochMs = System.currentTimeMillis()
         )
     }
 
+    /**
+     * Strict feed status priority:
+     * 0 = LIVE / in-progress (fresh LIVE before stale LIVE, then earliest tipoff)
+     * 1 = FINAL / post (most recently finished first)
+     * 2 = PRE / upcoming schedule (nearest upcoming first)
+     */
     fun sortChronological(games: List<ScheduleGame>): List<ScheduleGame> {
-        return games.sortedWith(
-            compareBy<ScheduleGame>(
-                {
-                    when (it.status.uppercase(Locale.US)) {
-                        "LIVE" -> 0
-                        "PRE" -> 1
-                        else -> 2
-                    }
-                },
-                { if (it.tipoffEpoch > 0L) it.tipoffEpoch else Long.MAX_VALUE },
-                { it.eventId }
-            )
-        )
+        val nowEpoch = FeedStatusHelper.nowEpochSeconds()
+        return games.sortedWith { a, b ->
+            val pa = FeedStatusHelper.statusPriority(a.status)
+            val pb = FeedStatusHelper.statusPriority(b.status)
+            if (pa != pb) return@sortedWith pa.compareTo(pb)
+
+            when (pa) {
+                0 -> {
+                    val fa = FeedStatusHelper.evaluateMatchFreshness(
+                        a.status, a.tipoffEpoch, a.feedUpdatedAtEpoch, a.feedStale, a.fromCache,
+                        isBasketball = true, nowEpoch = nowEpoch
+                    )
+                    val fb = FeedStatusHelper.evaluateMatchFreshness(
+                        b.status, b.tipoffEpoch, b.feedUpdatedAtEpoch, b.feedStale, b.fromCache,
+                        isBasketball = true, nowEpoch = nowEpoch
+                    )
+                    if (fa.isStale != fb.isStale) return@sortedWith if (fa.isStale) 1 else -1
+                    val ea = if (a.tipoffEpoch > 0L) a.tipoffEpoch else Long.MAX_VALUE
+                    val eb = if (b.tipoffEpoch > 0L) b.tipoffEpoch else Long.MAX_VALUE
+                    ea.compareTo(eb).takeIf { it != 0 } ?: a.eventId.compareTo(b.eventId)
+                }
+                1 -> {
+                    val ea = if (a.tipoffEpoch > 0L) a.tipoffEpoch else Long.MIN_VALUE
+                    val eb = if (b.tipoffEpoch > 0L) b.tipoffEpoch else Long.MIN_VALUE
+                    eb.compareTo(ea).takeIf { it != 0 } ?: a.eventId.compareTo(b.eventId)
+                }
+                else -> {
+                    val ea = if (a.tipoffEpoch > 0L) a.tipoffEpoch else Long.MAX_VALUE
+                    val eb = if (b.tipoffEpoch > 0L) b.tipoffEpoch else Long.MAX_VALUE
+                    ea.compareTo(eb).takeIf { it != 0 } ?: a.eventId.compareTo(b.eventId)
+                }
+            }
+        }
     }
 
-    private fun parseScheduleList(arr: JSONArray?): List<ScheduleGame> {
+    private fun parseScheduleList(
+        arr: JSONArray?,
+        feedUpdatedAt: String,
+        feedUpdatedAtEpoch: Long,
+        feedStale: Boolean,
+        fromCache: Boolean
+    ): List<ScheduleGame> {
         if (arr == null) return emptyList()
         val games = mutableListOf<ScheduleGame>()
         for (i in 0 until arr.length()) {
@@ -98,13 +151,18 @@ object NbaJsonParser {
                     else -> "Regular Season"
                 }
             )
+            val rawStatus = g.optString("status", "PRE")
+            val status = FeedStatusHelper.normalizeStatus(rawStatus)
+            val itemUpdatedAt = g.optString("updatedAt", "").ifBlank { feedUpdatedAt }
+            val itemUpdatedEpoch = FeedStatusHelper.parseUpdatedAtEpochSeconds(itemUpdatedAt)
+                .takeIf { it > 0L } ?: feedUpdatedAtEpoch
 
             games.add(
                 ScheduleGame(
                     eventId = eventId,
                     away = parseTeam(g.optJSONObject("away")),
                     home = parseTeam(g.optJSONObject("home")),
-                    status = g.optString("status", "PRE"),
+                    status = status,
                     statusText = g.optString("statusText", ""),
                     tipoffWib = g.optString("tipoffWib", ""),
                     tipoffTimeWib = timeWib,
@@ -120,7 +178,11 @@ object NbaJsonParser {
                     seasonType = seasonType,
                     seasonTypeLabel = seasonTypeLabel,
                     seriesNote = g.optString("seriesNote", ""),
-                    hasOdds = g.optBoolean("hasOdds", false)
+                    hasOdds = g.optBoolean("hasOdds", false),
+                    feedUpdatedAt = itemUpdatedAt,
+                    feedUpdatedAtEpoch = itemUpdatedEpoch,
+                    feedStale = feedStale || g.optBoolean("stale", false),
+                    fromCache = fromCache
                 )
             )
         }
@@ -132,6 +194,8 @@ object NbaJsonParser {
         val season = root.optString("season", "2026-27")
         val seasonStart = root.optString("seasonStart", "2026-10-20")
         val updatedAt = root.optString("updatedAt", "")
+        val updatedAtEpoch = FeedStatusHelper.parseUpdatedAtEpochSeconds(updatedAt)
+        val explicitStale = root.optBoolean("stale", false)
         val months = parseStringList(root.optJSONArray("months"))
         val gamesArray = root.optJSONArray("games") ?: JSONArray()
         val games = mutableListOf<SeasonGameSummary>()
@@ -148,7 +212,7 @@ object NbaJsonParser {
                     tipoffEpoch = g.optLong("tipoffEpoch", 0L),
                     away = parseTeam(g.optJSONObject("away")),
                     home = parseTeam(g.optJSONObject("home")),
-                    status = g.optString("status", "FINAL"),
+                    status = FeedStatusHelper.normalizeStatus(g.optString("status", "FINAL")),
                     statusText = g.optString("statusText", "Final"),
                     venue = g.optString("venue", ""),
                     hasBoxScore = g.optBoolean("hasBoxScore", false),
@@ -164,7 +228,10 @@ object NbaJsonParser {
             totalGames = root.optInt("totalGames", games.size),
             months = months,
             games = games,
-            fromCache = fromCache
+            fromCache = fromCache,
+            stale = FeedStatusHelper.isFeedStale(updatedAtEpoch, explicitStale, hasLiveGames = false),
+            updatedAtEpoch = updatedAtEpoch,
+            fetchedAtEpochMs = System.currentTimeMillis()
         )
     }
 
@@ -173,10 +240,23 @@ object NbaJsonParser {
         val statsObj = root.optJSONObject("teamStats")
         val boxObj = root.optJSONObject("boxScore")
         val seasonType = root.optInt("seasonType", 2)
+        val updatedAt = root.optString("updatedAt", "")
+        val updatedAtEpoch = FeedStatusHelper.parseUpdatedAtEpochSeconds(updatedAt)
+        val explicitStale = root.optBoolean("stale", false)
+        val status = FeedStatusHelper.normalizeStatus(root.optString("status", "PRE"))
+        val tipoffEpoch = root.optLong("tipoffEpoch", 0L)
+        val freshness = FeedStatusHelper.evaluateMatchFreshness(
+            rawStatus = status,
+            startEpoch = tipoffEpoch,
+            feedUpdatedAtEpoch = updatedAtEpoch,
+            explicitFeedStale = explicitStale,
+            fromCache = fromCache,
+            isBasketball = true
+        )
         return GameDetail(
             eventId = root.optString("eventId", ""),
-            updatedAt = root.optString("updatedAt", ""),
-            status = root.optString("status", "PRE"),
+            updatedAt = updatedAt,
+            status = status,
             statusText = root.optString("statusText", ""),
             tipoffWib = root.optString("tipoffWib", ""),
             venue = root.optString("venue", ""),
@@ -191,8 +271,11 @@ object NbaJsonParser {
             seasonType = seasonType,
             seasonTypeLabel = root.optString("seasonTypeLabel", if (seasonType == 3) "Playoffs" else if (seasonType == 5) "Play-In" else "Regular Season"),
             seriesNote = root.optString("seriesNote", ""),
-            tipoffEpoch = root.optLong("tipoffEpoch", 0L),
-            fromCache = fromCache
+            tipoffEpoch = tipoffEpoch,
+            fromCache = fromCache,
+            stale = freshness.isStale,
+            updatedAtEpoch = updatedAtEpoch,
+            fetchedAtEpochMs = System.currentTimeMillis()
         )
     }
 

@@ -78,7 +78,11 @@ data class FootballGame(
     val round: String = "",
     val detailFile: String = "",
     val hasOdds: Boolean = false,
-    val hasLineup: Boolean = false
+    val hasLineup: Boolean = false,
+    val feedUpdatedAt: String = "",
+    val feedUpdatedAtEpoch: Long = 0L,
+    val feedStale: Boolean = false,
+    val fromCache: Boolean = false
 )
 
 data class FootballScheduleFeed(
@@ -94,7 +98,10 @@ data class FootballScheduleFeed(
     val totalRecent: Int = 0,
     val games: List<FootballGame> = emptyList(),
     val recentResults: List<FootballGame> = emptyList(),
-    val fromCache: Boolean = false
+    val fromCache: Boolean = false,
+    val stale: Boolean = false,
+    val updatedAtEpoch: Long = 0L,
+    val fetchedAtEpochMs: Long = 0L
 )
 
 data class FootballStandingEntry(
@@ -127,7 +134,10 @@ data class FootballStandingsFeed(
     val updatedAt: String,
     val season: String = "2026-27",
     val groups: List<FootballStandingGroup> = emptyList(),
-    val fromCache: Boolean = false
+    val fromCache: Boolean = false,
+    val stale: Boolean = false,
+    val updatedAtEpoch: Long = 0L,
+    val fetchedAtEpochMs: Long = 0L
 )
 
 data class FootballTeamStats(
@@ -313,7 +323,10 @@ data class FootballGameDetail(
     val odds: FootballOdds? = null,
     val h2h: FootballH2h? = null,
     val keyEvents: List<FootballKeyEvent> = emptyList(),
-    val fromCache: Boolean = false
+    val fromCache: Boolean = false,
+    val stale: Boolean = false,
+    val updatedAtEpoch: Long = 0L,
+    val fetchedAtEpochMs: Long = 0L
 ) {
     fun isKnockoutMatch(): Boolean {
         val k = knockoutStage.lowercase()
@@ -380,5 +393,8 @@ data class UclKnockoutFeed(
     val hasPlayoffs: Boolean = false,
     val message: String = "Masih League Phase. Bracket fase gugur aktif mulai babak 16 Besar (Round of 16).",
     val rounds: UclKnockoutRounds = UclKnockoutRounds(),
-    val fromCache: Boolean = false
+    val fromCache: Boolean = false,
+    val stale: Boolean = false,
+    val updatedAtEpoch: Long = 0L,
+    val fetchedAtEpochMs: Long = 0L
 )

@@ -95,10 +95,10 @@ class FootballSectionFragment : Fragment() {
         setupWidgetSettings()
 
         binding.swipeFootballSchedule.setOnRefreshListener {
-            refreshActiveLeague { _binding?.swipeFootballSchedule?.isRefreshing = false }
+            refreshActiveLeague(forceRefresh = true) { _binding?.swipeFootballSchedule?.isRefreshing = false }
         }
         binding.swipeFootballStandings.setOnRefreshListener {
-            refreshActiveLeague { _binding?.swipeFootballStandings?.isRefreshing = false }
+            refreshActiveLeague(forceRefresh = true) { _binding?.swipeFootballStandings?.isRefreshing = false }
         }
 
         // Load cached league logos for all capsules immediately
@@ -125,9 +125,76 @@ class FootballSectionFragment : Fragment() {
         selectCapsule(target)
     }
 
-    fun refreshFromParent() {
-        if (_binding == null) return
-        refreshActiveLeague()
+    fun refreshFromParent(forceRefresh: Boolean = true, refreshAllLeagues: Boolean = false): kotlinx.coroutines.Job? {
+        if (_binding == null) return null
+        if (refreshAllLeagues) {
+            val ctx = context ?: return null
+            return viewLifecycleOwner.lifecycleScope.launch {
+                val active = activeFootballLeague()
+                for (league in FootballLeague.values()) {
+                    try {
+                        val sched = FootballRepository.fetchSchedule(ctx, league, forceRefresh = forceRefresh)
+                        val stand = FootballRepository.fetchStandings(ctx, league, forceRefresh = forceRefresh)
+                        val ko = if (league == FootballLeague.UCL) {
+                            FootballRepository.fetchUclKnockout(ctx, forceRefresh = forceRefresh)
+                        } else null
+                        if (sched != null) {
+                            scheduleCache[league] = sched
+                            FootballWidgetRenderer.updateLeagueWidgets(
+                                ctx,
+                                league,
+                                feed = sched,
+                                isSyncing = false,
+                                forceRefresh = forceRefresh
+                            )
+                            if (forceRefresh) {
+                                FootballWidgetRenderer.dispatchLeagueWidgetUpdate(ctx, league)
+                            }
+                        } else {
+                            FootballWidgetRenderer.updateLeagueWidgets(ctx, league, isSyncing = false)
+                        }
+                        if (stand != null) standingsCache[league] = stand
+                        if (ko != null) uclKnockoutCache = ko
+                    } catch (_: Exception) {
+                        // Safe fallback: retain previous cached state for this league
+                        FootballWidgetRenderer.updateLeagueWidgets(ctx, league, isSyncing = false)
+                    }
+                }
+                if (_binding != null && active != null && activeFootballLeague() == active) {
+                    renderActiveLeague()
+                    loadAllCapsuleLogos()
+                }
+            }
+        } else {
+            return refreshActiveLeague(forceRefresh = forceRefresh)
+        }
+    }
+
+    fun getActiveHeaderStatus(): String? {
+        val league = activeFootballLeague() ?: return null
+        val sched = scheduleCache[league]
+        val stand = standingsCache[league]
+        val updated = sched?.updatedAt?.ifBlank { stand?.updatedAt.orEmpty() } ?: stand?.updatedAt.orEmpty()
+        val updatedEpoch = sched?.updatedAtEpoch?.takeIf { it > 0L } ?: stand?.updatedAtEpoch ?: 0L
+        val fromCache = (activeSubTab == SubTab.SCHEDULE && sched?.fromCache == true) ||
+            (activeSubTab == SubTab.STANDINGS && stand?.fromCache == true) ||
+            (activeSubTab == SubTab.KNOCKOUT && uclKnockoutCache?.fromCache == true)
+        val hasLive = sched?.games?.any {
+            com.pambayun.nbawidget.data.FeedStatusHelper.normalizeStatus(it.status) ==
+                com.pambayun.nbawidget.data.FeedStatusHelper.STATUS_LIVE
+        } == true
+        val stale = com.pambayun.nbawidget.data.FeedStatusHelper.isFeedStale(
+            updatedEpoch,
+            sched?.stale == true,
+            hasLive
+        )
+        return com.pambayun.nbawidget.data.FeedStatusHelper.buildAppHeaderStatus(
+            prefix = "${league.displayName} • ",
+            rawUpdatedAt = updated,
+            updatedAtEpoch = updatedEpoch,
+            fromCache = fromCache,
+            isStale = stale
+        )
     }
 
     fun syncSharedStyleUi() {
@@ -373,43 +440,62 @@ class FootballSectionFragment : Fragment() {
         binding.chipFbRecent.setTextColor(if (showRecentResults) activeColor else inactiveColor)
     }
 
-    private fun refreshActiveLeague(onDone: (() -> Unit)? = null) {
+    private fun refreshActiveLeague(forceRefresh: Boolean = false, onDone: (() -> Unit)? = null): kotlinx.coroutines.Job? {
         val league = activeFootballLeague() ?: run {
             onDone?.invoke()
-            return
+            return null
         }
         val ctx = context ?: run {
             onDone?.invoke()
-            return
+            return null
         }
-        viewLifecycleOwner.lifecycleScope.launch {
-            val schedDeferred = async { FootballRepository.fetchSchedule(ctx, league) }
-            val standDeferred = async { FootballRepository.fetchStandings(ctx, league) }
-            val koDeferred = if (league == FootballLeague.UCL) {
-                async { FootballRepository.fetchUclKnockout(ctx) }
-            } else null
+        return viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                if (forceRefresh) {
+                    FootballWidgetRenderer.updateLeagueWidgets(ctx, league, isSyncing = true, forceRefresh = true)
+                }
+                val schedDeferred = async { FootballRepository.fetchSchedule(ctx, league, forceRefresh = forceRefresh) }
+                val standDeferred = async { FootballRepository.fetchStandings(ctx, league, forceRefresh = forceRefresh) }
+                val koDeferred = if (league == FootballLeague.UCL) {
+                    async { FootballRepository.fetchUclKnockout(ctx, forceRefresh = forceRefresh) }
+                } else null
 
-            val sched = schedDeferred.await()
-            val stand = standDeferred.await()
-            val ko = koDeferred?.await()
+                val sched = schedDeferred.await()
+                val stand = standDeferred.await()
+                val ko = koDeferred?.await()
 
-            if (sched != null) {
-                scheduleCache[league] = sched
-                FootballWidgetRenderer.updateLeagueWidgets(ctx, league)
+                if (sched != null) {
+                    scheduleCache[league] = sched
+                    FootballWidgetRenderer.updateLeagueWidgets(
+                        ctx,
+                        league,
+                        feed = sched,
+                        isSyncing = false,
+                        forceRefresh = forceRefresh
+                    )
+                    if (forceRefresh) {
+                        FootballWidgetRenderer.dispatchLeagueWidgetUpdate(ctx, league)
+                    }
+                } else {
+                    FootballWidgetRenderer.updateLeagueWidgets(ctx, league, isSyncing = false)
+                }
+                if (stand != null) {
+                    standingsCache[league] = stand
+                }
+                if (ko != null) {
+                    uclKnockoutCache = ko
+                }
+                if (_binding != null && activeFootballLeague() == league) {
+                    renderActiveLeague()
+                    loadLeagueLogoInto(binding.ivFootballHeaderLogo, league)
+                    loadLeagueLogoInto(binding.ivFbPreviewLogo, league)
+                    loadAllCapsuleLogos()
+                }
+            } catch (_: Exception) {
+                FootballWidgetRenderer.updateLeagueWidgets(ctx, league, isSyncing = false)
+            } finally {
+                onDone?.invoke()
             }
-            if (stand != null) {
-                standingsCache[league] = stand
-            }
-            if (ko != null) {
-                uclKnockoutCache = ko
-            }
-            if (_binding != null && activeFootballLeague() == league) {
-                renderActiveLeague()
-                loadLeagueLogoInto(binding.ivFootballHeaderLogo, league)
-                loadLeagueLogoInto(binding.ivFbPreviewLogo, league)
-                loadAllCapsuleLogos()
-            }
-            onDone?.invoke()
         }
     }
 
@@ -424,17 +510,61 @@ class FootballSectionFragment : Fragment() {
         val sched = scheduleCache[league]
         val stand = standingsCache[league]
         val updated = sched?.updatedAt?.ifBlank { stand?.updatedAt.orEmpty() } ?: stand?.updatedAt.orEmpty()
+        val updatedEpoch = sched?.updatedAtEpoch?.takeIf { it > 0L } ?: stand?.updatedAtEpoch ?: 0L
         val season = sched?.season?.ifBlank { stand?.season.orEmpty() } ?: "2026-27"
-        binding.tvFootballLeagueMeta.text = if (updated.isNotBlank()) {
-            "Musim $season • Update ${updated.replace("T", " ").take(16)} WIB"
-        } else {
-            "Musim $season • WIB"
-        }
-
+        val hasLive = sched?.games?.any {
+            com.pambayun.nbawidget.data.FeedStatusHelper.normalizeStatus(it.status) ==
+                com.pambayun.nbawidget.data.FeedStatusHelper.STATUS_LIVE
+        } == true
+        val isStale = com.pambayun.nbawidget.data.FeedStatusHelper.isFeedStale(
+            updatedEpoch,
+            sched?.stale == true,
+            hasLive
+        )
         val isOffline = (activeSubTab == SubTab.SCHEDULE && sched?.fromCache == true) ||
             (activeSubTab == SubTab.STANDINGS && stand?.fromCache == true) ||
             (activeSubTab == SubTab.KNOCKOUT && uclKnockoutCache?.fromCache == true)
-        binding.tvFootballOfflineNotice.visibility = if (isOffline) View.VISIBLE else View.GONE
+
+        val formattedTs = com.pambayun.nbawidget.data.FeedStatusHelper.formatFeedTimestampWib(
+            rawUpdatedAt = updated,
+            updatedAtEpoch = updatedEpoch,
+            compact = false
+        )
+        val stateSuffix = when {
+            isOffline && isStale -> " • Cache (Stale)"
+            isOffline -> " • Cache"
+            isStale -> " • Stale"
+            else -> ""
+        }
+        binding.tvFootballLeagueMeta.text = if (formattedTs.isNotBlank()) {
+            "Musim $season • Update $formattedTs$stateSuffix"
+        } else {
+            "Musim $season • Menunggu sinkronisasi$stateSuffix"
+        }
+
+        (activity as? MainActivity)?.updateHeaderStatusFromFootball(
+            leagueName = league.displayName,
+            updatedAt = updated,
+            updatedAtEpoch = updatedEpoch,
+            fromCache = isOffline,
+            isStale = isStale
+        )
+
+        when {
+            isOffline && isStale -> {
+                binding.tvFootballOfflineNotice.visibility = View.VISIBLE
+                binding.tvFootballOfflineNotice.text = "Menampilkan data cache lama (belum ada update baru)"
+            }
+            isOffline -> {
+                binding.tvFootballOfflineNotice.visibility = View.VISIBLE
+                binding.tvFootballOfflineNotice.text = getString(R.string.offline_cache_notice)
+            }
+            isStale -> {
+                binding.tvFootballOfflineNotice.visibility = View.VISIBLE
+                binding.tvFootballOfflineNotice.text = "Data feed belum diperbarui (stale) • ketuk Segarkan"
+            }
+            else -> binding.tvFootballOfflineNotice.visibility = View.GONE
+        }
 
         renderSchedule()
         renderStandings()

@@ -29,7 +29,11 @@ data class ScheduleGame(
     val seasonType: Int = 2,
     val seasonTypeLabel: String = "Regular Season",
     val seriesNote: String = "",
-    val hasOdds: Boolean = false
+    val hasOdds: Boolean = false,
+    val feedUpdatedAt: String = "",
+    val feedUpdatedAtEpoch: Long = 0L,
+    val feedStale: Boolean = false,
+    val fromCache: Boolean = false
 )
 
 data class ScheduleFeed(
@@ -41,7 +45,10 @@ data class ScheduleFeed(
     val season: String = "2026-27",
     val totalUpcoming: Int = games.size,
     val totalPlayoffs: Int = playoffs.size,
-    val fromCache: Boolean = false
+    val fromCache: Boolean = false,
+    val stale: Boolean = false,
+    val updatedAtEpoch: Long = 0L,
+    val fetchedAtEpochMs: Long = 0L
 )
 
 data class SeasonGameSummary(
@@ -67,7 +74,10 @@ data class SeasonResultsFeed(
     val totalGames: Int,
     val months: List<String>,
     val games: List<SeasonGameSummary>,
-    val fromCache: Boolean = false
+    val fromCache: Boolean = false,
+    val stale: Boolean = false,
+    val updatedAtEpoch: Long = 0L,
+    val fetchedAtEpochMs: Long = 0L
 )
 
 data class TeamStats(
@@ -179,5 +189,8 @@ data class GameDetail(
     val seasonTypeLabel: String = "Regular Season",
     val seriesNote: String = "",
     val tipoffEpoch: Long = 0L,
-    val fromCache: Boolean = false
+    val fromCache: Boolean = false,
+    val stale: Boolean = false,
+    val updatedAtEpoch: Long = 0L,
+    val fetchedAtEpochMs: Long = 0L
 )
