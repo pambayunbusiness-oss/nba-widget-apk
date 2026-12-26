@@ -37,6 +37,7 @@ class MatchDetailActivity : AppCompatActivity() {
     private var launchKey: String = ""
     private var lastAppliedSignature: String = ""
     private var liveSyncCompleted: Boolean = false
+    private var momentStrip: MatchMomentStripBinder? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -53,6 +54,11 @@ class MatchDetailActivity : AppCompatActivity() {
         setContentView(binding.root)
         EdgeToEdgeHelper.applySafeArea(this, binding.detailRoot, binding.detailHeader)
 
+        momentStrip = MatchMomentStripBinder(
+            this,
+            binding.momentStrip.root,
+            binding.momentStrip.tvMomentStrip
+        )
         bindHeaderFromIntent()
 
         binding.btnBack.setOnClickListener { finish() }
@@ -120,6 +126,7 @@ class MatchDetailActivity : AppCompatActivity() {
         latestDetail = null
         lastAppliedSignature = ""
         liveSyncCompleted = false
+        momentStrip?.reset()
         bindHeaderFromIntent()
         openMatch(allowNetwork = true)
     }
@@ -173,6 +180,7 @@ class MatchDetailActivity : AppCompatActivity() {
         loadJob = null
         livePollJob?.cancel()
         livePollJob = null
+        momentStrip?.cancel()
     }
 
     private fun openMatch(allowNetwork: Boolean) {
@@ -223,6 +231,7 @@ class MatchDetailActivity : AppCompatActivity() {
         binding.tvDetailHomeName.text = homeName
         binding.tvDetailVenue.text = venue
         updateScoreAndStatus(status, statusText, awayScore, homeScore, isStale = false, fromCache = false)
+        momentStrip?.reset()
 
         lifecycleScope.launch {
             NbaRepository.loadOrFetchLogoBitmap(this@MatchDetailActivity, awayCode, awayLogo)
@@ -340,7 +349,10 @@ class MatchDetailActivity : AppCompatActivity() {
 
     private fun applyDetail(detail: GameDetail) {
         val signature = detailSignature(detail)
-        if (signature == lastAppliedSignature && latestDetail?.eventId == detail.eventId) return
+        if (signature == lastAppliedSignature && latestDetail?.eventId == detail.eventId) {
+            momentStrip?.bindNba(detail)
+            return
+        }
         lastAppliedSignature = signature
         latestDetail = detail
         binding.tvDetailAwayCode.text = detail.away.code
@@ -419,6 +431,8 @@ class MatchDetailActivity : AppCompatActivity() {
                 fragment.onGameDetailUpdated(detail)
             }
         }
+
+        momentStrip?.bindNba(detail)
     }
 
     private fun detailSignature(detail: GameDetail): String {
