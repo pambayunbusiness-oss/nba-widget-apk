@@ -69,7 +69,13 @@ class PlayoffTabFragment : Fragment(), MainDataListener {
             binding.tvPlayoffHeader.text = "${games.size} laga Playoff / Play-In (WIB)"
             binding.playoffEmptyContainer.visibility = View.GONE
             binding.rvPlayoff.visibility = View.VISIBLE
-            adapter.submit(games, NbaPreferences.getFavoriteTeams(ctx))
+            adapter.submit(
+                games,
+                NbaPreferences.getFavoriteTeams(ctx),
+                NbaPreferences.getFavoriteGames(ctx),
+                NbaPreferences.getPinnedGames(ctx),
+                NbaPreferences.getPinnedTeam(ctx)
+            )
         }
     }
 

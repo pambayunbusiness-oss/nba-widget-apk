@@ -39,6 +39,9 @@ private class FootballWidgetRemoteViewsFactory(
     private var games: List<FootballGame> = emptyList()
     private var standings: List<FootballStandingEntry> = emptyList()
     private var favorites: Set<String> = emptySet()
+    private var favoriteGames: Set<String> = emptySet()
+    private var pinnedGames: Set<String> = emptySet()
+    private var pinnedClub: String = ""
     private var opacityPct: Int = FootballPreferences.getWidgetOpacity(context)
     private var layoutPreset: String = FootballPreferences.getWidgetLayoutPreset(context)
     private var contrastSafe: Boolean = false
@@ -53,6 +56,9 @@ private class FootballWidgetRemoteViewsFactory(
 
     private fun loadData() {
         favorites = FootballPreferences.getFavoriteClubs(context)
+        favoriteGames = FootballPreferences.getFavoriteGames(context)
+        pinnedGames = FootballPreferences.getPinnedGames(context, league.key)
+        pinnedClub = FootballPreferences.getPinnedClub(context, league.key)
         opacityPct = FootballPreferences.getWidgetOpacity(context)
         layoutPreset = FootballPreferences.getWidgetLayoutPreset(context)
         contrastSafe = WidgetPresetHelper.usesContrastSafeChrome(context)
@@ -69,15 +75,46 @@ private class FootballWidgetRemoteViewsFactory(
         standings = emptyList()
         val cached = FootballRepository.loadCachedSchedule(context, league)
         val rawGames = cached?.games.orEmpty()
+        val upcoming = if (rawGames.isNotEmpty()) {
+            FootballJsonParser.sortUpcoming(rawGames)
+        } else {
+            emptyList()
+        }
+        val recent = FootballJsonParser.sortRecent(cached?.recentResults.orEmpty())
+        val upcomingIds = upcoming.map { it.eventId }.toSet()
+        val pinnedRecent = recent.filter { game ->
+            game.eventId !in upcomingIds && isPinnedFootballGame(game)
+        }
         val ordered = when {
             layoutPreset == WidgetPresetHelper.PRESET_LIVE_TICKER -> {
                 val pool = if (rawGames.isNotEmpty()) rawGames else cached?.recentResults.orEmpty()
-                WidgetPresetHelper.sortLiveTickerFootball(pool)
+                val tickerOrdered = WidgetPresetHelper.sortLiveTickerFootball(pool)
+                val tickerIds = tickerOrdered.map { it.eventId }.toSet()
+                tickerOrdered + recent.filter { game ->
+                    game.eventId !in tickerIds && isPinnedFootballGame(game)
+                }
             }
-            rawGames.isNotEmpty() -> FootballJsonParser.sortUpcoming(rawGames)
-            else -> FootballJsonParser.sortRecent(cached?.recentResults.orEmpty())
+            upcoming.isNotEmpty() -> upcoming + pinnedRecent
+            else -> recent
         }
-        games = ordered.take(rowLimit)
+        games = WidgetPinOrder.prioritize(
+            games = ordered,
+            rowLimit = rowLimit,
+            eventId = { it.eventId },
+            involvesTeam = { game, team ->
+                game.home.code.equals(team, ignoreCase = true) ||
+                    game.away.code.equals(team, ignoreCase = true)
+            },
+            pinnedGames = pinnedGames,
+            pinnedTeam = pinnedClub
+        )
+    }
+
+    private fun isPinnedFootballGame(game: FootballGame): Boolean {
+        if (pinnedGames.contains(game.eventId)) return true
+        if (pinnedClub.isBlank()) return false
+        return game.home.code.equals(pinnedClub, ignoreCase = true) ||
+            game.away.code.equals(pinnedClub, ignoreCase = true)
     }
 
     override fun onDestroy() {
@@ -137,9 +174,12 @@ private class FootballWidgetRemoteViewsFactory(
 
         val greenColor = ContextCompat.getColor(context, R.color.accent_favorite_green)
         val whiteColor = ContextCompat.getColor(context, R.color.widget_text_on_contrast)
-        val isHomeFav = favorites.contains(game.home.code.uppercase(Locale.US))
-        val isAwayFav = favorites.contains(game.away.code.uppercase(Locale.US))
-        val isFavRow = isHomeFav || isAwayFav
+        val homeUpper = game.home.code.uppercase(Locale.US)
+        val awayUpper = game.away.code.uppercase(Locale.US)
+        val isHomeFav = favorites.contains(homeUpper)
+        val isAwayFav = favorites.contains(awayUpper)
+        val isPinned = isPinnedFootballGame(game)
+        val isFavRow = isHomeFav || isAwayFav || favoriteGames.contains(game.eventId) || isPinned
         val compact = layoutPreset == WidgetPresetHelper.PRESET_COMPACT_SCORE
         val ticker = layoutPreset == WidgetPresetHelper.PRESET_LIVE_TICKER
 

@@ -26,6 +26,9 @@ private class NbaWidgetRemoteViewsFactory(
     private var games: List<ScheduleGame> = emptyList()
     private var standings: List<WidgetPresetHelper.NbaStandingPeek> = emptyList()
     private var favorites: Set<String> = emptySet()
+    private var favoriteGames: Set<String> = emptySet()
+    private var pinnedGames: Set<String> = emptySet()
+    private var pinnedTeam: String = ""
     private var opacityPct: Int = NbaPreferences.DEFAULT_WIDGET_OPACITY
     private var layoutPreset: String = NbaPreferences.DEFAULT_WIDGET_LAYOUT_PRESET
     private var contrastSafe: Boolean = false
@@ -40,6 +43,9 @@ private class NbaWidgetRemoteViewsFactory(
 
     private fun loadData() {
         favorites = NbaPreferences.getFavoriteTeams(context)
+        favoriteGames = NbaPreferences.getFavoriteGames(context)
+        pinnedGames = NbaPreferences.getPinnedGames(context)
+        pinnedTeam = NbaPreferences.getPinnedTeam(context)
         opacityPct = NbaPreferences.getWidgetOpacity(context)
         layoutPreset = NbaPreferences.getWidgetLayoutPreset(context)
         contrastSafe = WidgetPresetHelper.usesContrastSafeChrome(context)
@@ -82,7 +88,17 @@ private class NbaWidgetRemoteViewsFactory(
         } else {
             com.pambayun.nbawidget.data.NbaJsonParser.sortChronological(cached?.games.orEmpty())
         }
-        games = ordered.take(rowLimit)
+        games = WidgetPinOrder.prioritize(
+            games = ordered,
+            rowLimit = rowLimit,
+            eventId = { it.eventId },
+            involvesTeam = { game, team ->
+                game.away.code.equals(team, ignoreCase = true) ||
+                    game.home.code.equals(team, ignoreCase = true)
+            },
+            pinnedGames = pinnedGames,
+            pinnedTeam = pinnedTeam
+        )
     }
 
     override fun onDestroy() {
@@ -141,9 +157,13 @@ private class NbaWidgetRemoteViewsFactory(
 
         val greenColor = ContextCompat.getColor(context, R.color.accent_favorite_green)
         val whiteColor = ContextCompat.getColor(context, R.color.widget_text_on_contrast)
-        val isAwayFav = favorites.contains(game.away.code.uppercase())
-        val isHomeFav = favorites.contains(game.home.code.uppercase())
-        val isFavRow = isAwayFav || isHomeFav
+        val awayUpper = game.away.code.uppercase()
+        val homeUpper = game.home.code.uppercase()
+        val isAwayFav = favorites.contains(awayUpper)
+        val isHomeFav = favorites.contains(homeUpper)
+        val isPinned = pinnedGames.contains(game.eventId) ||
+            (pinnedTeam.isNotBlank() && (pinnedTeam == awayUpper || pinnedTeam == homeUpper))
+        val isFavRow = isAwayFav || isHomeFav || favoriteGames.contains(game.eventId) || isPinned
         val compact = layoutPreset == WidgetPresetHelper.PRESET_COMPACT_SCORE
         val ticker = layoutPreset == WidgetPresetHelper.PRESET_LIVE_TICKER
 
