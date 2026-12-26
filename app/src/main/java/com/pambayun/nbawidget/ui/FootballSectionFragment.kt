@@ -95,6 +95,7 @@ class FootballSectionFragment : Fragment() {
         setupSubTabs()
         setupScheduleToggle()
         setupWidgetSettings()
+        applyBottomNavClearance()
 
         binding.swipeFootballSchedule.setOnRefreshListener {
             refreshActiveLeague(forceRefresh = true) { _binding?.swipeFootballSchedule?.isRefreshing = false }
@@ -356,10 +357,11 @@ class FootballSectionFragment : Fragment() {
         items.forEach { (item, container, tv) ->
             val isActive = item == capsule
             container.setBackgroundResource(
-                if (isActive) R.drawable.sport_capsule_active else R.drawable.sport_capsule_inactive
+                if (isActive) R.drawable.sport_capsule_active else android.R.color.transparent
             )
             tv.setTextColor(if (isActive) activeColor else inactiveColor)
         }
+        applyBottomNavClearance()
 
         if (capsule == CapsuleLeague.UEL) {
             binding.footballUelPlaceholder.visibility = View.VISIBLE
@@ -1025,6 +1027,26 @@ class FootballSectionFragment : Fragment() {
         b.tvFbPreviewBadge.text = if (opacity == 0) "Transparan" else "$opacity%"
         b.ivFbPreviewBg.setImageBitmap(WidgetRenderer.createBackgroundBitmap(320, 72, colorHex, opacity))
         loadLeagueLogoInto(b.ivFbPreviewLogo, league)
+    }
+
+    private fun applyBottomNavClearance() {
+        val nav = _binding?.footballLeagueBottomNav ?: return
+        nav.post {
+            val bound = _binding ?: return@post
+            val clearance = bound.footballLeagueBottomNav.height + dp(18)
+            bound.rvFootballSchedule.setPadding(
+                bound.rvFootballSchedule.paddingLeft,
+                bound.rvFootballSchedule.paddingTop,
+                bound.rvFootballSchedule.paddingRight,
+                clearance
+            )
+            bound.rvFootballStandings.setPadding(
+                bound.rvFootballStandings.paddingLeft,
+                bound.rvFootballStandings.paddingTop,
+                bound.rvFootballStandings.paddingRight,
+                clearance
+            )
+        }
     }
 
     private fun dp(value: Int): Int {
