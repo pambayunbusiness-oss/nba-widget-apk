@@ -18,6 +18,7 @@ class TeamStatsFragment : Fragment(), MatchDetailListener {
 
     private var _binding: FragmentTeamStatsBinding? = null
     private val binding get() = _binding!!
+    private var boundSignature: String = ""
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -38,6 +39,15 @@ class TeamStatsFragment : Fragment(), MatchDetailListener {
     }
 
     private fun render(detail: GameDetail) {
+        val signature = listOf(
+            detail.eventId,
+            detail.away.code,
+            detail.home.code,
+            detail.awayStats.toString(),
+            detail.homeStats.toString()
+        ).joinToString("|")
+        if (signature == boundSignature && binding.containerTeamStats.childCount > 0) return
+        boundSignature = signature
         binding.tvStatsAwayHeader.text = detail.away.code
         binding.tvStatsHomeHeader.text = detail.home.code
 

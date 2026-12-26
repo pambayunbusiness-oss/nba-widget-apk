@@ -79,7 +79,7 @@ object LiveOverrideStore {
         scope: String,
         newEntries: List<LiveOverrideEntry>,
         fetchedAtEpoch: Long = FeedStatusHelper.nowEpochSeconds()
-    ): LiveOverrideSnapshot {
+    ): LiveOverrideSnapshot = synchronized(this) {
         val existing = loadSnapshot(context, scope)?.entries.orEmpty()
         val byKey = LinkedHashMap<String, LiveOverrideEntry>()
         val cutoff = fetchedAtEpoch - RETENTION_SECONDS
@@ -108,30 +108,30 @@ object LiveOverrideStore {
         runCatching {
             writeTextAtomic(snapshotFile(context, scope), serializeSnapshot(mergedSnapshot))
         }
-        return mergedSnapshot
+        mergedSnapshot
     }
 
     /**
      * Marks that the latest ESPN live fetch attempt failed without overwriting the last valid snapshot.
      */
-    fun markLastFetchFailed(context: Context, scope: String): LiveOverrideSnapshot? {
-        val current = loadSnapshot(context, scope) ?: return null
+    fun markLastFetchFailed(context: Context, scope: String): LiveOverrideSnapshot? = synchronized(this) {
+        val current = loadSnapshot(context, scope) ?: return@synchronized null
         val flagged = current.copy(lastFetchFailed = true)
         memoryCache[scope] = flagged
-        return flagged
+        flagged
     }
 
-    fun loadSnapshot(context: Context, scope: String): LiveOverrideSnapshot? {
-        memoryCache[scope]?.let { return it }
+    fun loadSnapshot(context: Context, scope: String): LiveOverrideSnapshot? = synchronized(this) {
+        memoryCache[scope]?.let { return@synchronized it }
         val file = snapshotFile(context, scope)
-        if (!file.exists()) return null
+        if (!file.exists()) return@synchronized null
         val parsed = runCatching {
             deserializeSnapshot(file.readText(Charsets.UTF_8))
         }.getOrNull()
         if (parsed != null) {
             memoryCache[scope] = parsed
         }
-        return parsed
+        parsed
     }
 
     /**

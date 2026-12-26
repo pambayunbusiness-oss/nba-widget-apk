@@ -77,6 +77,8 @@ class FootballSyncWorker(
                         )
                     }
                 }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                 runCatching {
                     FootballWidgetRenderer.updateLeagueWidgets(

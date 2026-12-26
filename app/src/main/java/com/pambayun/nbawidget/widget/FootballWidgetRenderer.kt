@@ -205,8 +205,12 @@ object FootballWidgetRenderer {
             manager.updateAppWidget(appWidgetId, views)
         }
 
-        @Suppress("DEPRECATION")
-        manager.notifyAppWidgetViewDataChanged(widgetIds, R.id.widget_list)
+        WidgetUpdateDebouncer.notifyViewDataChanged(
+            manager,
+            widgetIds,
+            R.id.widget_list,
+            "football-${league.key}"
+        )
     }
 
     fun dispatchAllLeagueUpdates(context: Context) {

@@ -4,6 +4,7 @@ import android.graphics.Color
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import com.pambayun.nbawidget.R
 import com.pambayun.nbawidget.data.NbaEspnBoxScoreParser
@@ -38,6 +39,10 @@ class NbaStandingsAdapter(
         awayHighlightCode: String = "",
         streakAvailable: Boolean = true
     ) {
+        val previousRows = rows
+        val previousHome = homeHighlight
+        val previousAway = awayHighlight
+        val previousStreak = showStreak
         homeHighlight = NbaEspnBoxScoreParser.canonicalNbaCode(homeHighlightCode)
         awayHighlight = NbaEspnBoxScoreParser.canonicalNbaCode(awayHighlightCode)
         showStreak = streakAvailable
@@ -54,8 +59,30 @@ class NbaStandingsAdapter(
                 built.add(Row.EntryRow(entry))
             }
         }
+        val marksUnchanged = previousHome == homeHighlight &&
+            previousAway == awayHighlight &&
+            previousStreak == showStreak
+        if (previousRows == built && marksUnchanged) return
         rows = built
-        notifyDataSetChanged()
+        DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+            override fun getOldListSize(): Int = previousRows.size
+            override fun getNewListSize(): Int = built.size
+            override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
+                val oldRow = previousRows[oldItemPosition]
+                val newRow = built[newItemPosition]
+                return when {
+                    oldRow is Row.GroupHeader && newRow is Row.GroupHeader -> oldRow.title == newRow.title
+                    oldRow is Row.ZoneHeader && newRow is Row.ZoneHeader -> oldRow.label == newRow.label
+                    oldRow is Row.EntryRow && newRow is Row.EntryRow ->
+                        oldRow.entry.team.code.equals(newRow.entry.team.code, ignoreCase = true)
+                    else -> false
+                }
+            }
+            override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
+                if (!marksUnchanged) return false
+                return previousRows[oldItemPosition] == built[newItemPosition]
+            }
+        }).dispatchUpdatesTo(this)
     }
 
     fun findTeamRowPosition(code: String): Int {

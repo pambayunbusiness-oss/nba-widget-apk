@@ -35,8 +35,14 @@ import com.pambayun.nbawidget.databinding.FragmentFootballSectionBinding
 import com.pambayun.nbawidget.widget.FootballWidgetRenderer
 import com.pambayun.nbawidget.widget.WidgetPresetHelper
 import com.pambayun.nbawidget.widget.WidgetRenderer
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class FootballSectionFragment : Fragment() {
 
@@ -61,6 +67,9 @@ class FootballSectionFragment : Fragment() {
 
     private lateinit var scheduleAdapter: FootballScheduleAdapter
     private lateinit var standingsAdapter: FootballStandingsAdapter
+    private var refreshJob: Job? = null
+    private var refreshGeneration: Int = 0
+    private val refreshDoneCallbacks = mutableListOf<() -> Unit>()
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -136,48 +145,12 @@ class FootballSectionFragment : Fragment() {
         selectCapsule(target)
     }
 
-    fun refreshFromParent(forceRefresh: Boolean = true, refreshAllLeagues: Boolean = false): kotlinx.coroutines.Job? {
+    fun refreshFromParent(forceRefresh: Boolean = true, refreshAllLeagues: Boolean = false): Job? {
         if (_binding == null) return null
-        if (refreshAllLeagues) {
-            val ctx = context ?: return null
-            return viewLifecycleOwner.lifecycleScope.launch {
-                val active = activeFootballLeague()
-                for (league in FootballLeague.values()) {
-                    try {
-                        val sched = FootballRepository.fetchSchedule(ctx, league, forceRefresh = forceRefresh)
-                        val stand = FootballRepository.fetchStandings(ctx, league, forceRefresh = forceRefresh)
-                        val ko = if (league == FootballLeague.UCL) {
-                            FootballRepository.fetchUclKnockout(ctx, forceRefresh = forceRefresh)
-                        } else null
-                        if (sched != null) {
-                            scheduleCache[league] = sched
-                            FootballWidgetRenderer.updateLeagueWidgets(
-                                ctx,
-                                league,
-                                feed = sched,
-                                isSyncing = false,
-                                forceRefresh = forceRefresh || sched.liveOverrideApplied
-                            )
-                            if (forceRefresh || sched.liveOverrideApplied) {
-                                FootballWidgetRenderer.dispatchLeagueWidgetUpdate(ctx, league)
-                            }
-                        } else {
-                            FootballWidgetRenderer.updateLeagueWidgets(ctx, league, isSyncing = false)
-                        }
-                        if (stand != null) standingsCache[league] = stand
-                        if (ko != null) uclKnockoutCache = ko
-                    } catch (_: Exception) {
-                        // Safe fallback: retain previous cached state for this league
-                        FootballWidgetRenderer.updateLeagueWidgets(ctx, league, isSyncing = false)
-                    }
-                }
-                if (_binding != null && active != null && activeFootballLeague() == active) {
-                    renderActiveLeague()
-                    loadAllCapsuleLogos()
-                }
-            }
+        return if (refreshAllLeagues) {
+            startLeagueRefresh(forceRefresh = forceRefresh, refreshAllLeagues = true, onDone = null)
         } else {
-            return refreshActiveLeague(forceRefresh = forceRefresh)
+            refreshActiveLeague(forceRefresh = forceRefresh)
         }
     }
 
@@ -446,18 +419,22 @@ class FootballSectionFragment : Fragment() {
         styleSubTabs()
         styleScheduleToggle()
 
-        // Immediate offline cache display
-        if (!scheduleCache.containsKey(league)) {
-            FootballRepository.loadCachedSchedule(ctx, league)?.let { scheduleCache[league] = it }
-        }
-        if (!standingsCache.containsKey(league)) {
-            FootballRepository.loadCachedStandings(ctx, league)?.let { standingsCache[league] = it }
-        }
-        if (isUcl && uclKnockoutCache == null) {
-            uclKnockoutCache = FootballRepository.loadCachedUclKnockout(ctx)
-        }
         renderActiveLeague()
-        refreshActiveLeague()
+        viewLifecycleOwner.lifecycleScope.launch {
+            if (!scheduleCache.containsKey(league)) {
+                FootballRepository.loadCachedScheduleAsync(ctx, league)?.let { scheduleCache[league] = it }
+            }
+            if (!standingsCache.containsKey(league)) {
+                FootballRepository.loadCachedStandingsAsync(ctx, league)?.let { standingsCache[league] = it }
+            }
+            if (isUcl && uclKnockoutCache == null) {
+                uclKnockoutCache = FootballRepository.loadCachedUclKnockoutAsync(ctx)
+            }
+            if (_binding != null && activeFootballLeague() == league) {
+                renderActiveLeague()
+                refreshActiveLeague()
+            }
+        }
     }
 
     private fun activeFootballLeague(): FootballLeague? = when (activeCapsule) {
@@ -514,63 +491,145 @@ class FootballSectionFragment : Fragment() {
         binding.chipFbFavorites.setTextColor(if (showFavoritesOnly) activeColor else inactiveColor)
     }
 
-    private fun refreshActiveLeague(forceRefresh: Boolean = false, onDone: (() -> Unit)? = null): kotlinx.coroutines.Job? {
-        val league = activeFootballLeague() ?: run {
-            onDone?.invoke()
-            return null
+    private fun refreshActiveLeague(forceRefresh: Boolean = false, onDone: (() -> Unit)? = null): Job? {
+        return startLeagueRefresh(forceRefresh = forceRefresh, refreshAllLeagues = false, onDone = onDone)
+    }
+
+    private fun startLeagueRefresh(
+        forceRefresh: Boolean,
+        refreshAllLeagues: Boolean,
+        onDone: (() -> Unit)?
+    ): Job? {
+        if (onDone != null) {
+            refreshDoneCallbacks.add(onDone)
         }
         val ctx = context ?: run {
-            onDone?.invoke()
+            flushRefreshCallbacks()
             return null
         }
-        return viewLifecycleOwner.lifecycleScope.launch {
+        if (!refreshAllLeagues && activeFootballLeague() == null) {
+            flushRefreshCallbacks()
+            return null
+        }
+
+        val generation = ++refreshGeneration
+        refreshJob?.cancel()
+        refreshJob = viewLifecycleOwner.lifecycleScope.launch {
             try {
-                if (forceRefresh) {
-                    FootballWidgetRenderer.updateLeagueWidgets(ctx, league, isSyncing = true, forceRefresh = true)
+                if (refreshAllLeagues) {
+                    coroutineScope {
+                        FootballLeague.values().map { league ->
+                            async { refreshOneLeague(ctx, league, forceRefresh, generation) }
+                        }.awaitAll()
+                    }
+                } else {
+                    val league = activeFootballLeague() ?: return@launch
+                    refreshOneLeague(ctx, league, forceRefresh, generation)
                 }
-                val schedDeferred = async { FootballRepository.fetchSchedule(ctx, league, forceRefresh = forceRefresh) }
-                val standDeferred = async { FootballRepository.fetchStandings(ctx, league, forceRefresh = forceRefresh) }
-                val koDeferred = if (league == FootballLeague.UCL) {
-                    async { FootballRepository.fetchUclKnockout(ctx, forceRefresh = forceRefresh) }
-                } else null
+                if (generation == refreshGeneration && _binding != null) {
+                    renderActiveLeague()
+                    loadAllCapsuleLogos()
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                val league = activeFootballLeague()
+                if (league != null) {
+                    withContext(Dispatchers.IO) {
+                        FootballWidgetRenderer.updateLeagueWidgets(ctx, league, isSyncing = false)
+                    }
+                }
+            } finally {
+                if (generation == refreshGeneration) {
+                    flushRefreshCallbacks()
+                }
+            }
+        }
+        return refreshJob
+    }
 
-                val sched = schedDeferred.await()
-                val stand = standDeferred.await()
-                val ko = koDeferred?.await()
+    private suspend fun refreshOneLeague(
+        ctx: android.content.Context,
+        league: FootballLeague,
+        forceRefresh: Boolean,
+        generation: Int
+    ) {
+        coroutineScope {
+            val schedDeferred = async {
+                FootballRepository.fetchSchedule(
+                    ctx,
+                    league,
+                    forceRefresh = forceRefresh,
+                    applyLiveFallback = false
+                )
+            }
+            val standDeferred = async {
+                FootballRepository.fetchStandings(ctx, league, forceRefresh = forceRefresh)
+            }
+            val koDeferred = if (league == FootballLeague.UCL) {
+                async { FootballRepository.fetchUclKnockout(ctx, forceRefresh = forceRefresh) }
+            } else {
+                null
+            }
 
-                if (sched != null) {
-                    scheduleCache[league] = sched
+            val sched = schedDeferred.await()
+            if (generation != refreshGeneration) return@coroutineScope
+            if (sched != null) {
+                scheduleCache[league] = sched
+                if (_binding != null && activeFootballLeague() == league) {
+                    renderSchedule()
+                    renderScheduleMeta(league)
+                }
+                val live = FootballRepository.applyFootballLiveFallback(
+                    ctx,
+                    league,
+                    sched,
+                    forceRefresh = forceRefresh
+                )
+                if (generation != refreshGeneration) return@coroutineScope
+                scheduleCache[league] = live
+                withContext(Dispatchers.IO) {
                     FootballWidgetRenderer.updateLeagueWidgets(
                         ctx,
                         league,
-                        feed = sched,
+                        feed = live,
                         isSyncing = false,
-                        forceRefresh = forceRefresh || sched.liveOverrideApplied
+                        forceRefresh = forceRefresh || live.liveOverrideApplied
                     )
-                    if (forceRefresh || sched.liveOverrideApplied) {
-                        FootballWidgetRenderer.dispatchLeagueWidgetUpdate(ctx, league)
-                    }
-                } else {
-                    FootballWidgetRenderer.updateLeagueWidgets(ctx, league, isSyncing = false)
-                }
-                if (stand != null) {
-                    standingsCache[league] = stand
-                }
-                if (ko != null) {
-                    uclKnockoutCache = ko
                 }
                 if (_binding != null && activeFootballLeague() == league) {
-                    renderActiveLeague()
-                    loadLeagueLogoInto(binding.ivFootballHeaderLogo, league)
-                    loadLeagueLogoInto(binding.ivFbPreviewLogo, league)
-                    loadAllCapsuleLogos()
+                    renderSchedule()
+                    renderScheduleMeta(league)
                 }
-            } catch (_: Exception) {
-                FootballWidgetRenderer.updateLeagueWidgets(ctx, league, isSyncing = false)
-            } finally {
-                onDone?.invoke()
+            } else {
+                withContext(Dispatchers.IO) {
+                    FootballWidgetRenderer.updateLeagueWidgets(ctx, league, isSyncing = false)
+                }
+            }
+
+            val stand = standDeferred.await()
+            if (generation != refreshGeneration) return@coroutineScope
+            if (stand != null) {
+                standingsCache[league] = stand
+                if (_binding != null && activeFootballLeague() == league) {
+                    renderStandings()
+                }
+            }
+            val ko = koDeferred?.await()
+            if (generation != refreshGeneration) return@coroutineScope
+            if (ko != null) {
+                uclKnockoutCache = ko
+                if (_binding != null && activeFootballLeague() == league && league == FootballLeague.UCL) {
+                    renderKnockout()
+                }
             }
         }
+    }
+
+    private fun flushRefreshCallbacks() {
+        val callbacks = refreshDoneCallbacks.toList()
+        refreshDoneCallbacks.clear()
+        callbacks.forEach { it.invoke() }
     }
 
     private fun renderActiveLeague() {
@@ -1216,6 +1275,10 @@ class FootballSectionFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        refreshGeneration += 1
+        refreshJob?.cancel()
+        refreshJob = null
+        flushRefreshCallbacks()
         super.onDestroyView()
         _binding = null
     }

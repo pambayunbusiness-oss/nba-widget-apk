@@ -13,10 +13,13 @@ import com.pambayun.nbawidget.data.FeedStatusHelper
 import com.pambayun.nbawidget.data.GameDetail
 import com.pambayun.nbawidget.data.NbaRepository
 import com.pambayun.nbawidget.databinding.ActivityMatchDetailBinding
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 interface MatchDetailListener {
     fun onGameDetailUpdated(detail: GameDetail)
@@ -63,6 +66,9 @@ class MatchDetailActivity : AppCompatActivity() {
         binding.btnBack.setOnClickListener { finish() }
         binding.btnDetailRefresh.setOnClickListener {
             HapticTick.light(it)
+            if (loadJob?.isActive == true && binding.btnDetailRefresh.isEnabled.not()) {
+                return@setOnClickListener
+            }
             cancelMatchJobs()
             fetchLatestDetail(forceRefresh = true, generation = loadGeneration, showProgress = true)
         }
@@ -264,17 +270,20 @@ class MatchDetailActivity : AppCompatActivity() {
                             .forEach { it.refreshFromHost(preferEspn = true) }
                     }
                     if (forceRefresh && detail.isLiveOverride) {
-                        com.pambayun.nbawidget.widget.WidgetRenderer.updateAllWidgets(
-                            this@MatchDetailActivity,
-                            forceRefresh = true
-                        )
-                        com.pambayun.nbawidget.widget.WidgetRenderer.dispatchAppWidgetUpdate(
-                            this@MatchDetailActivity
-                        )
+                        withContext(Dispatchers.IO) {
+                            com.pambayun.nbawidget.widget.WidgetRenderer.updateAllWidgets(
+                                this@MatchDetailActivity,
+                                forceRefresh = true
+                            )
+                        }
                     }
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Keep the last rendered snapshot if the refresh fails.
             } finally {
-                if (::binding.isInitialized && !isDestroyed) {
+                if (generation == loadGeneration && ::binding.isInitialized && !isDestroyed) {
                     binding.progressDetail.visibility = View.GONE
                     binding.btnDetailRefresh.isEnabled = true
                 }

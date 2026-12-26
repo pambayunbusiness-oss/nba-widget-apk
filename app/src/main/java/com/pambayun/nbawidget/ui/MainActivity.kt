@@ -24,8 +24,11 @@ import com.pambayun.nbawidget.data.SeasonResultsFeed
 import com.pambayun.nbawidget.databinding.ActivityMainBinding
 import com.pambayun.nbawidget.widget.FootballWidgetRenderer
 import com.pambayun.nbawidget.widget.WidgetRenderer
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -46,6 +49,10 @@ class MainActivity : AppCompatActivity() {
         private set
     var seasonResultsFeed: SeasonResultsFeed? = null
         private set
+
+    private var refreshJob: Job? = null
+    private var refreshGeneration: Int = 0
+    private val refreshDoneCallbacks = mutableListOf<() -> Unit>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -84,16 +91,20 @@ class MainActivity : AppCompatActivity() {
             refreshAll(forceRefresh = true)
         }
 
-        // Instant offline cache load
-        NbaRepository.loadCachedSchedule(this)?.let {
-            scheduleFeed = it
-            updateHeaderStatusForActiveSport()
+        lifecycleScope.launch {
+            val cachedSchedule = NbaRepository.loadCachedScheduleAsync(this@MainActivity)
+            val cachedHistory = NbaRepository.loadCachedSeasonResultsAsync(this@MainActivity)
+            if (cachedSchedule != null) {
+                scheduleFeed = cachedSchedule
+                notifyListeners { it.onScheduleUpdated(cachedSchedule) }
+                updateHeaderStatusForActiveSport()
+            }
+            if (cachedHistory != null) {
+                seasonResultsFeed = cachedHistory
+                notifyListeners { it.onSeasonResultsUpdated(cachedHistory) }
+            }
+            refreshAll(forceRefresh = false)
         }
-        NbaRepository.loadCachedSeasonResults(this)?.let {
-            seasonResultsFeed = it
-        }
-
-        refreshAll(forceRefresh = false)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -233,96 +244,161 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun refreshAll(forceRefresh: Boolean = true, onDone: (() -> Unit)? = null) {
+        if (onDone != null) {
+            refreshDoneCallbacks.add(onDone)
+        }
+        if (!forceRefresh && refreshJob?.isActive == true) {
+            return
+        }
+
+        val generation = ++refreshGeneration
+        refreshJob?.cancel()
+
         binding.progressMain.visibility = View.VISIBLE
         binding.btnSync.isEnabled = false
         if (forceRefresh) {
             binding.tvLastUpdated.text = "Menyegarkan feed & skor live ESPN..."
-            WidgetRenderer.updateAllWidgets(this, scheduleFeed, isSyncing = true, forceRefresh = true)
-            FootballWidgetRenderer.updateAllFootballWidgets(this, isSyncing = true, forceRefresh = true)
         }
-        lifecycleScope.launch {
+        refreshJob = lifecycleScope.launch {
             try {
-                val schedDeferred = async { NbaRepository.fetchSchedule(this@MainActivity, forceRefresh = forceRefresh) }
-                val histDeferred = async { NbaRepository.fetchSeasonResults(this@MainActivity, forceRefresh = forceRefresh) }
-                val footballJob = if (forceRefresh || activeSport == SportSection.FOOTBALL) {
-                    footballSectionFragment()?.refreshFromParent(
-                        forceRefresh = forceRefresh,
-                        refreshAllLeagues = forceRefresh
-                    )
-                } else null
+                coroutineScope {
+                    val schedDeferred = async {
+                        NbaRepository.fetchSchedule(
+                            this@MainActivity,
+                            forceRefresh = forceRefresh,
+                            applyLiveFallback = false
+                        )
+                    }
+                    val histDeferred = async {
+                        NbaRepository.fetchSeasonResults(this@MainActivity, forceRefresh = forceRefresh)
+                    }
+                    val footballJob = if (forceRefresh || activeSport == SportSection.FOOTBALL) {
+                        footballSectionFragment()?.refreshFromParent(
+                            forceRefresh = forceRefresh,
+                            refreshAllLeagues = forceRefresh
+                        )
+                    } else null
 
-                val fallbackFootballJob = if (forceRefresh && footballJob == null) {
-                    async {
-                        FootballLeague.values().forEach { league ->
-                            runCatching {
-                                val fbFeed = FootballRepository.fetchSchedule(
-                                    this@MainActivity,
-                                    league,
-                                    forceRefresh = true
-                                )
-                                FootballWidgetRenderer.updateLeagueWidgets(
-                                    this@MainActivity,
-                                    league,
-                                    feed = fbFeed,
-                                    isSyncing = false,
-                                    forceRefresh = true
-                                )
-                                FootballWidgetRenderer.dispatchLeagueWidgetUpdate(this@MainActivity, league)
-                            }
+                    val fallbackFootballJob = if (forceRefresh && footballJob == null) {
+                        async {
+                            FootballLeague.values().map { league ->
+                                async {
+                                    runCatching {
+                                        val fbFeed = FootballRepository.fetchSchedule(
+                                            this@MainActivity,
+                                            league,
+                                            forceRefresh = true,
+                                            applyLiveFallback = false
+                                        )
+                                        val liveFeed = if (fbFeed != null) {
+                                            FootballRepository.applyFootballLiveFallback(
+                                                this@MainActivity,
+                                                league,
+                                                fbFeed,
+                                                forceRefresh = true
+                                            )
+                                        } else {
+                                            fbFeed
+                                        }
+                                        withContext(Dispatchers.IO) {
+                                            FootballWidgetRenderer.updateLeagueWidgets(
+                                                this@MainActivity,
+                                                league,
+                                                feed = liveFeed,
+                                                isSyncing = false,
+                                                forceRefresh = true
+                                            )
+                                        }
+                                    }
+                                }
+                            }.forEach { it.await() }
+                        }
+                    } else null
+
+                    val schedBase = schedDeferred.await()
+                    if (generation != refreshGeneration || isDestroyed) return@coroutineScope
+                    if (schedBase != null) {
+                        applyNbaScheduleSnapshot(schedBase, forceRefresh)
+                    }
+
+                    val liveSched = if (schedBase != null) {
+                        NbaRepository.applyNbaLiveFallback(
+                            this@MainActivity,
+                            schedBase,
+                            forceRefresh = forceRefresh
+                        )
+                    } else {
+                        null
+                    }
+                    if (generation != refreshGeneration || isDestroyed) return@coroutineScope
+                    if (liveSched != null && nbaScheduleSnapshotChanged(scheduleFeed, liveSched)) {
+                        applyNbaScheduleSnapshot(liveSched, forceRefresh)
+                    } else if (schedBase == null) {
+                        withContext(Dispatchers.IO) {
+                            WidgetRenderer.updateAllWidgets(this@MainActivity, scheduleFeed, isSyncing = false)
                         }
                     }
-                } else null
 
-                val sched = schedDeferred.await()
-                val hist = histDeferred.await()
-
-                if (sched != null) {
-                    scheduleFeed = sched
-                    WidgetRenderer.updateAllWidgets(
-                        this@MainActivity,
-                        sched,
-                        isSyncing = false,
-                        forceRefresh = forceRefresh || sched.liveOverrideApplied
-                    )
-                    if (forceRefresh || sched.liveOverrideApplied) {
-                        WidgetRenderer.dispatchAppWidgetUpdate(this@MainActivity)
+                    val hist = histDeferred.await()
+                    if (generation != refreshGeneration || isDestroyed) return@coroutineScope
+                    if (hist != null) {
+                        seasonResultsFeed = hist
+                        notifyListeners { it.onSeasonResultsUpdated(hist) }
                     }
-                    notifyListeners { it.onScheduleUpdated(sched) }
-                } else {
-                    WidgetRenderer.updateAllWidgets(this@MainActivity, scheduleFeed, isSyncing = false)
-                }
 
-                if (hist != null) {
-                    seasonResultsFeed = hist
-                    notifyListeners { it.onSeasonResultsUpdated(hist) }
+                    footballJob?.join()
+                    fallbackFootballJob?.await()
+                    if (forceRefresh && footballJob == null && fallbackFootballJob == null) {
+                        withContext(Dispatchers.IO) {
+                            FootballWidgetRenderer.updateAllFootballWidgets(
+                                this@MainActivity,
+                                isSyncing = false,
+                                forceRefresh = true
+                            )
+                        }
+                    }
+                    updateHeaderStatusForActiveSport()
                 }
-
-                footballJob?.join()
-                fallbackFootballJob?.await()
-                if (forceRefresh && footballJob == null && fallbackFootballJob == null) {
-                    FootballWidgetRenderer.updateAllFootballWidgets(
-                        this@MainActivity,
-                        isSyncing = false,
-                        forceRefresh = true
-                    )
-                    FootballWidgetRenderer.dispatchAllLeagueUpdates(this@MainActivity)
-                }
-                updateHeaderStatusForActiveSport()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
-                WidgetRenderer.updateAllWidgets(this@MainActivity, scheduleFeed, isSyncing = false)
-                FootballWidgetRenderer.updateAllFootballWidgets(this@MainActivity, isSyncing = false)
-                binding.tvLastUpdated.text = "Koneksi lambat • menampilkan cache"
+                withContext(Dispatchers.IO) {
+                    WidgetRenderer.updateAllWidgets(this@MainActivity, scheduleFeed, isSyncing = false)
+                    FootballWidgetRenderer.updateAllFootballWidgets(this@MainActivity, isSyncing = false)
+                }
+                if (generation == refreshGeneration && !isDestroyed) {
+                    binding.tvLastUpdated.text = "Koneksi lambat • menampilkan cache"
+                }
             } finally {
-                binding.progressMain.visibility = View.GONE
-                binding.btnSync.isEnabled = true
-                onDone?.invoke()
+                if (generation == refreshGeneration && !isDestroyed) {
+                    binding.progressMain.visibility = View.GONE
+                    binding.btnSync.isEnabled = true
+                    val callbacks = refreshDoneCallbacks.toList()
+                    refreshDoneCallbacks.clear()
+                    callbacks.forEach { it.invoke() }
+                }
             }
         }
     }
 
+    private suspend fun applyNbaScheduleSnapshot(feed: ScheduleFeed, forceRefresh: Boolean) {
+        scheduleFeed = feed
+        notifyListeners { it.onScheduleUpdated(feed) }
+        withContext(Dispatchers.IO) {
+            WidgetRenderer.updateAllWidgets(
+                this@MainActivity,
+                feed,
+                isSyncing = false,
+                forceRefresh = forceRefresh || feed.liveOverrideApplied
+            )
+        }
+    }
+
     fun notifyPreferencesUpdated() {
-        WidgetRenderer.updateAllWidgets(this, scheduleFeed)
-        FootballWidgetRenderer.updateAllFootballWidgets(this)
+        lifecycleScope.launch(Dispatchers.IO) {
+            WidgetRenderer.updateAllWidgets(this@MainActivity, scheduleFeed)
+            FootballWidgetRenderer.updateAllFootballWidgets(this@MainActivity)
+        }
         footballSectionFragment()?.syncSharedStyleUi()
         notifyListeners { it.onPreferencesChanged() }
     }

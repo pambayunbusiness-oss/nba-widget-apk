@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.fragment.app.Fragment
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.pambayun.nbawidget.R
@@ -53,8 +54,21 @@ class PlayByPlayFragment : Fragment(), MatchDetailListener {
         private var items: List<PlayEvent> = emptyList()
 
         fun submit(newItems: List<PlayEvent>) {
+            val previous = items
+            if (previous == newItems) return
             items = newItems
-            notifyDataSetChanged()
+            DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+                override fun getOldListSize(): Int = previous.size
+                override fun getNewListSize(): Int = newItems.size
+                override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
+                    val oldItem = previous[oldItemPosition]
+                    val newItem = newItems[newItemPosition]
+                    return oldItem.sequence == newItem.sequence && oldItem.period == newItem.period
+                }
+                override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
+                    return previous[oldItemPosition] == newItems[newItemPosition]
+                }
+            }).dispatchUpdatesTo(this)
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {

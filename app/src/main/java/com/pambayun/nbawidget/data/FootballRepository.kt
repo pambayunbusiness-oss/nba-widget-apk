@@ -9,11 +9,15 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.RectF
-import android.net.http.HttpResponseCache
 import android.util.LruCache
 import com.pambayun.nbawidget.BuildConfig
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
@@ -27,6 +31,7 @@ object FootballRepository {
     private const val MINIFACE_TARGET_PX = 96
 
     private val requestNonce = AtomicInteger(0)
+    private val repoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     // Memory caches (team/league logos + player minifaces) to prevent flicker in lists & pitch view
     private val logoMemoryCache = object : LruCache<String, Bitmap>(96) {}
@@ -90,9 +95,8 @@ object FootballRepository {
         File(cacheDir(context), "ucl_knockout.json")
 
     private fun clearHttpResponseCache() {
-        runCatching {
-            HttpResponseCache.getInstalled()?.delete()
-        }
+        // Requests already send no-cache headers. Deleting the process HttpResponseCache
+        // while other refreshes are in flight can race and crash overlapping Segarkan calls.
     }
 
     private fun buildFreshUrl(relativePath: String, forceRefresh: Boolean): String {
@@ -129,6 +133,21 @@ object FootballRepository {
         val overrideSnap = LiveOverrideStore.loadSnapshot(context, league.key)
         return LiveOverrideStore.mergeFootballSchedule(repoFeed, overrideSnap)
     }
+
+    suspend fun loadCachedScheduleAsync(context: Context, league: FootballLeague): FootballScheduleFeed? =
+        withContext(Dispatchers.Default) {
+            loadCachedSchedule(context, league)
+        }
+
+    suspend fun loadCachedStandingsAsync(context: Context, league: FootballLeague): FootballStandingsFeed? =
+        withContext(Dispatchers.Default) {
+            loadCachedStandings(context, league)
+        }
+
+    suspend fun loadCachedUclKnockoutAsync(context: Context): UclKnockoutFeed? =
+        withContext(Dispatchers.Default) {
+            loadCachedUclKnockout(context)
+        }
 
     /**
      * Widget-safe disk hydrate: repository cache first, then the last durable widget snapshot.
@@ -233,33 +252,61 @@ object FootballRepository {
     suspend fun fetchSchedule(
         context: Context,
         league: FootballLeague,
-        forceRefresh: Boolean = false
-    ): FootballScheduleFeed? = withContext(Dispatchers.IO) {
-        if (forceRefresh) {
-            clearHttpResponseCache()
-        }
-        val url = buildFreshUrl(league.scheduleFileName, forceRefresh)
-        val body = httpGetText(url, forceNoCache = true)
-        var repoFeed: FootballScheduleFeed? = null
-        if (!body.isNullOrBlank()) {
-            val parsed = runCatching { FootballJsonParser.parseSchedule(body, fromCache = false) }.getOrNull()
-            if (parsed != null) {
-                writeTextAtomic(scheduleFile(context, league), body)
-                repoFeed = parsed
-                runCatching { downloadAndCacheLogo(context, "league_${league.key}", parsed.leagueLogoUrl) }
-                parsed.games.take(15).forEach { game ->
-                    runCatching { downloadAndCacheLogo(context, "${league.key}_${game.home.code}", game.home.logo) }
-                    runCatching { downloadAndCacheLogo(context, "${league.key}_${game.away.code}", game.away.logo) }
+        forceRefresh: Boolean = false,
+        applyLiveFallback: Boolean = true
+    ): FootballScheduleFeed? = RefreshCoordinator.withLock("fb-schedule-${league.key}") {
+        withContext(Dispatchers.IO) {
+            if (forceRefresh) {
+                clearHttpResponseCache()
+            }
+            val url = buildFreshUrl(league.scheduleFileName, forceRefresh)
+            val body = httpGetText(url, forceNoCache = true)
+            var repoFeed: FootballScheduleFeed? = null
+            if (!body.isNullOrBlank()) {
+                val parsed = withContext(Dispatchers.Default) {
+                    runCatching { FootballJsonParser.parseSchedule(body, fromCache = false) }.getOrNull()
+                }
+                if (parsed != null) {
+                    writeTextAtomic(scheduleFile(context, league), body)
+                    repoFeed = parsed
+                    prefetchScheduleLogos(context, league, parsed)
                 }
             }
+            val baseFeed = repoFeed ?: loadCachedRepoSchedule(context, league) ?: return@withContext null
+            val existingOverride = LiveOverrideStore.loadSnapshot(context, league.key)
+            val merged = LiveOverrideStore.mergeFootballSchedule(baseFeed, existingOverride)
+            persistScheduleForWidget(context, league, merged)
+            if (applyLiveFallback) {
+                applyFootballLiveFallbackLocked(context, league, merged, forceRefresh)
+            } else {
+                merged
+            }
         }
-        val baseFeed = repoFeed ?: loadCachedRepoSchedule(context, league) ?: return@withContext null
+    }
 
+    suspend fun applyFootballLiveFallback(
+        context: Context,
+        league: FootballLeague,
+        feed: FootballScheduleFeed,
+        forceRefresh: Boolean = false
+    ): FootballScheduleFeed = RefreshCoordinator.withLock("fb-live-${league.key}") {
+        withContext(Dispatchers.IO) {
+            applyFootballLiveFallbackLocked(context, league, feed, forceRefresh)
+        }
+    }
+
+    private suspend fun applyFootballLiveFallbackLocked(
+        context: Context,
+        league: FootballLeague,
+        baseFeed: FootballScheduleFeed,
+        forceRefresh: Boolean
+    ): FootballScheduleFeed {
         val shouldFetchLive = EspnLiveFallbackClient.shouldFetchFootballLive(
             feed = baseFeed,
             forceRefresh = forceRefresh
         )
         if (shouldFetchLive) {
+            coroutineContext.ensureActive()
             val liveResult = EspnLiveFallbackClient.fetchFootballScoreboardOverrides(league, baseFeed)
             if (liveResult.success && liveResult.entries.isNotEmpty()) {
                 val savedSnap = LiveOverrideStore.saveSnapshot(
@@ -275,7 +322,7 @@ object FootballRepository {
                     overrideFetchFailed = false
                 )
                 persistScheduleForWidget(context, league, mergedLive)
-                return@withContext mergedLive
+                return mergedLive
             } else if (!liveResult.success) {
                 val failedSnap = LiveOverrideStore.markLastFetchFailed(context, league.key)
                 val mergedFailed = LiveOverrideStore.mergeFootballSchedule(
@@ -284,60 +331,86 @@ object FootballRepository {
                     overrideFetchFailed = true
                 )
                 persistScheduleForWidget(context, league, mergedFailed)
-                return@withContext mergedFailed
+                return mergedFailed
             }
         }
 
         val existingOverride = LiveOverrideStore.loadSnapshot(context, league.key)
         val merged = LiveOverrideStore.mergeFootballSchedule(baseFeed, existingOverride)
         persistScheduleForWidget(context, league, merged)
-        merged
+        return merged
+    }
+
+    private fun prefetchScheduleLogos(
+        context: Context,
+        league: FootballLeague,
+        feed: FootballScheduleFeed
+    ) {
+        repoScope.launch {
+            runCatching { downloadAndCacheLogo(context, "league_${league.key}", feed.leagueLogoUrl) }
+            feed.games.take(15).forEach { game ->
+                runCatching { downloadAndCacheLogo(context, "${league.key}_${game.home.code}", game.home.logo) }
+                runCatching { downloadAndCacheLogo(context, "${league.key}_${game.away.code}", game.away.logo) }
+            }
+        }
     }
 
     suspend fun fetchStandings(
         context: Context,
         league: FootballLeague,
         forceRefresh: Boolean = false
-    ): FootballStandingsFeed? = withContext(Dispatchers.IO) {
-        if (forceRefresh) {
-            clearHttpResponseCache()
-        }
-        val url = buildFreshUrl(league.standingsFileName, forceRefresh)
-        val body = httpGetText(url, forceNoCache = true)
-        if (!body.isNullOrBlank()) {
-            val parsed = runCatching { FootballJsonParser.parseStandings(body, fromCache = false) }.getOrNull()
-            if (parsed != null) {
-                writeTextAtomic(standingsFile(context, league), body)
-                runCatching { downloadAndCacheLogo(context, "league_${league.key}", parsed.leagueLogoUrl) }
-                return@withContext parsed
+    ): FootballStandingsFeed? = RefreshCoordinator.withLock("fb-standings-${league.key}") {
+        withContext(Dispatchers.IO) {
+            if (forceRefresh) {
+                clearHttpResponseCache()
             }
+            val url = buildFreshUrl(league.standingsFileName, forceRefresh)
+            val body = httpGetText(url, forceNoCache = true)
+            if (!body.isNullOrBlank()) {
+                val parsed = withContext(Dispatchers.Default) {
+                    runCatching { FootballJsonParser.parseStandings(body, fromCache = false) }.getOrNull()
+                }
+                if (parsed != null) {
+                    writeTextAtomic(standingsFile(context, league), body)
+                    repoScope.launch {
+                        runCatching { downloadAndCacheLogo(context, "league_${league.key}", parsed.leagueLogoUrl) }
+                    }
+                    return@withContext parsed
+                }
+            }
+            loadCachedStandings(context, league)
         }
-        loadCachedStandings(context, league)
     }
 
     suspend fun fetchUclKnockout(
         context: Context,
         forceRefresh: Boolean = false
-    ): UclKnockoutFeed? = withContext(Dispatchers.IO) {
-        if (forceRefresh) {
-            clearHttpResponseCache()
-        }
-        val url = buildFreshUrl("ucl_knockout.json", forceRefresh)
-        val body = httpGetText(url, forceNoCache = true)
-        if (!body.isNullOrBlank()) {
-            val parsed = runCatching { FootballJsonParser.parseUclKnockout(body, fromCache = false) }.getOrNull()
-            if (parsed != null) {
-                writeTextAtomic(uclKnockoutFile(context), body)
-                val allTies = parsed.rounds.playoffs + parsed.rounds.roundOf16 +
-                    parsed.rounds.quarterFinals + parsed.rounds.semiFinals + parsed.rounds.finalTie
-                allTies.forEach { tie ->
-                    runCatching { downloadAndCacheLogo(context, "ucl_${tie.home.code}", tie.home.logo) }
-                    runCatching { downloadAndCacheLogo(context, "ucl_${tie.away.code}", tie.away.logo) }
-                }
-                return@withContext parsed
+    ): UclKnockoutFeed? = RefreshCoordinator.withLock("fb-ucl-knockout") {
+        withContext(Dispatchers.IO) {
+            if (forceRefresh) {
+                clearHttpResponseCache()
             }
+            val url = buildFreshUrl("ucl_knockout.json", forceRefresh)
+            val body = httpGetText(url, forceNoCache = true)
+            if (!body.isNullOrBlank()) {
+                val parsed = withContext(Dispatchers.Default) {
+                    runCatching { FootballJsonParser.parseUclKnockout(body, fromCache = false) }.getOrNull()
+                }
+                if (parsed != null) {
+                    writeTextAtomic(uclKnockoutFile(context), body)
+                    repoScope.launch {
+                        val allTies = parsed.rounds.playoffs + parsed.rounds.roundOf16 +
+                            parsed.rounds.quarterFinals + parsed.rounds.semiFinals + parsed.rounds.finalTie
+                        allTies.forEach { tie ->
+                            runCatching { downloadAndCacheLogo(context, "ucl_${tie.home.code}", tie.home.logo) }
+                            runCatching { downloadAndCacheLogo(context, "ucl_${tie.away.code}", tie.away.logo) }
+                        }
+                    }
+                    return@withContext parsed
+                }
+            }
+            loadCachedUclKnockout(context)
         }
-        loadCachedUclKnockout(context)
     }
 
     suspend fun fetchGameDetail(
@@ -352,7 +425,8 @@ object FootballRepository {
         eventId: String,
         forceRefresh: Boolean = false,
         leagueKeyHint: String? = null
-    ): PreparedFootballMatch? = withContext(Dispatchers.IO) {
+    ): PreparedFootballMatch? = RefreshCoordinator.withLock("fb-detail-$eventId") {
+        withContext(Dispatchers.IO) {
         if (forceRefresh) {
             clearHttpResponseCache()
         }
@@ -360,13 +434,17 @@ object FootballRepository {
         val body = httpGetText(url, forceNoCache = true)
         var repoDetail: FootballGameDetail? = null
         if (!body.isNullOrBlank()) {
-            val parsed = runCatching { FootballJsonParser.parseGameDetail(body, fromCache = false) }.getOrNull()
+            val parsed = withContext(Dispatchers.Default) {
+                runCatching { FootballJsonParser.parseGameDetail(body, fromCache = false) }.getOrNull()
+            }
             if (parsed != null) {
                 writeTextAtomic(gameDetailFile(context, eventId), body)
                 repoDetail = parsed
-                runCatching { downloadAndCacheLogo(context, "league_${parsed.leagueKey}", parsed.leagueLogoUrl) }
-                runCatching { downloadAndCacheLogo(context, "${parsed.leagueKey}_${parsed.home.code}", parsed.home.logo) }
-                runCatching { downloadAndCacheLogo(context, "${parsed.leagueKey}_${parsed.away.code}", parsed.away.logo) }
+                repoScope.launch {
+                    runCatching { downloadAndCacheLogo(context, "league_${parsed.leagueKey}", parsed.leagueLogoUrl) }
+                    runCatching { downloadAndCacheLogo(context, "${parsed.leagueKey}_${parsed.home.code}", parsed.home.logo) }
+                    runCatching { downloadAndCacheLogo(context, "${parsed.leagueKey}_${parsed.away.code}", parsed.away.logo) }
+                }
             }
         }
         val baseDetail = repoDetail ?: loadCachedRepoGameDetail(context, eventId) ?: return@withContext null
@@ -425,6 +503,7 @@ object FootballRepository {
             applyCachedEspnLineups(context, mergedDetail)
         }
         rememberPrepared(context, refreshed, leagueKeyHint)
+        }
     }
 
     fun getCachedLogoBitmap(context: Context, cacheKey: String): Bitmap? {
@@ -447,7 +526,7 @@ object FootballRepository {
         downloadAndCacheLogo(context, cacheKey, logoUrl)
     }
 
-    private fun downloadAndCacheLogo(context: Context, cacheKey: String, logoUrl: String): Bitmap? {
+    private suspend fun downloadAndCacheLogo(context: Context, cacheKey: String, logoUrl: String): Bitmap? {
         if (cacheKey.isBlank() || logoUrl.isBlank()) return null
         val safeKey = sanitizeCacheKey(cacheKey)
         logoMemoryCache.get(safeKey)?.let { if (!it.isRecycled) return it }
@@ -541,14 +620,15 @@ object FootballRepository {
         return raw.replace(Regex("[^a-zA-Z0-9_-]"), "_").take(64)
     }
 
-    private fun httpGetText(urlString: String, forceNoCache: Boolean = false): String? {
+    private suspend fun httpGetText(urlString: String, forceNoCache: Boolean = false): String? {
         val bytes = httpGetBytes(urlString, forceNoCache = forceNoCache) ?: return null
         return String(bytes, Charsets.UTF_8)
     }
 
-    private fun httpGetBytes(urlString: String, forceNoCache: Boolean = false): ByteArray? {
+    private suspend fun httpGetBytes(urlString: String, forceNoCache: Boolean = false): ByteArray? {
         var conn: HttpURLConnection? = null
         return try {
+            coroutineContext.ensureActive()
             conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = CONNECT_TIMEOUT_MS
@@ -562,11 +642,14 @@ object FootballRepository {
                     setRequestProperty("Expires", "0")
                 }
             }
+            coroutineContext.ensureActive()
             if (conn.responseCode == HttpURLConnection.HTTP_OK) {
                 conn.inputStream.use { it.readBytes() }
             } else {
                 null
             }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             null
         } finally {
