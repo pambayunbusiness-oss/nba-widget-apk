@@ -171,7 +171,7 @@ object FootballJsonParser {
             updatedAtEpoch = updatedAtEpoch,
             fetchedAtEpochMs = System.currentTimeMillis()
         )
-        return FootballMatchEvents.enrichFromFeed(parsed, root)
+        return FootballLineupSync.alignToMatch(FootballMatchEvents.enrichFromFeed(parsed, root))
     }
 
     fun parseUclKnockout(jsonText: String, fromCache: Boolean): UclKnockoutFeed {
