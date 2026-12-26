@@ -44,6 +44,9 @@ class FootballMatchDetailActivity : AppCompatActivity() {
     private var loadGeneration: Int = 0
     private var ownsLaunchGuard: Boolean = false
     private var launchKey: String = ""
+    private var lastAppliedSignature: String = ""
+    private var lastScorerSignature: String = ""
+    private var liveSyncCompleted: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -55,6 +58,7 @@ class FootballMatchDetailActivity : AppCompatActivity() {
             return
         }
         ownsLaunchGuard = true
+        overridePendingTransition(0, 0)
 
         binding = ActivityFootballMatchDetailBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -62,7 +66,7 @@ class FootballMatchDetailActivity : AppCompatActivity() {
 
         bindHeaderFromIntent()
 
-        binding.btnBack.setOnClickListener { finish() }
+        binding.btnBack.setOnClickListener { finishWithoutAnimation() }
         binding.btnDetailRefresh.setOnClickListener {
             cancelMatchJobs()
             fetchLatestDetail(forceRefresh = true, generation = loadGeneration)
@@ -102,6 +106,9 @@ class FootballMatchDetailActivity : AppCompatActivity() {
         }
         latestDetail = null
         latestPrepared = null
+        lastAppliedSignature = ""
+        lastScorerSignature = ""
+        liveSyncCompleted = false
         bindHeaderFromIntent()
         openMatch(allowNetwork = true)
     }
@@ -109,15 +116,20 @@ class FootballMatchDetailActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (!ownsLaunchGuard || eventId.isEmpty() || loadJob?.isActive == true) return
-        val live = FeedStatusHelper.normalizeStatus(latestPrepared?.detail?.status.orEmpty()) ==
+        val latestStatus = FeedStatusHelper.normalizeStatus(latestPrepared?.detail?.status.orEmpty())
+        val launchLive = FeedStatusHelper.normalizeStatus(intent.getStringExtra(EXTRA_STATUS).orEmpty()) ==
             FeedStatusHelper.STATUS_LIVE
-        if (latestPrepared == null || live) {
+        if (latestPrepared == null || latestStatus == FeedStatusHelper.STATUS_LIVE || (launchLive && !liveSyncCompleted)) {
             openMatch(allowNetwork = true)
         }
     }
 
     override fun onStop() {
         cancelMatchJobs()
+        if (::binding.isInitialized) {
+            binding.progressDetail.visibility = View.GONE
+            binding.btnDetailRefresh.isEnabled = true
+        }
         super.onStop()
     }
 
@@ -149,13 +161,15 @@ class FootballMatchDetailActivity : AppCompatActivity() {
             if (generation != loadGeneration || isFinishing || isDestroyed) return@launch
             if (cached != null) applyPrepared(cached)
 
-            val status = FeedStatusHelper.normalizeStatus(
-                cached?.detail?.status ?: intent.getStringExtra(EXTRA_STATUS).orEmpty()
-            )
-            val needsLiveFallback = status == FeedStatusHelper.STATUS_LIVE
+            val cachedStatus = FeedStatusHelper.normalizeStatus(cached?.detail?.status.orEmpty())
+            val launchStatus = FeedStatusHelper.normalizeStatus(intent.getStringExtra(EXTRA_STATUS).orEmpty())
+            val needsLiveFallback = cachedStatus == FeedStatusHelper.STATUS_LIVE ||
+                launchStatus == FeedStatusHelper.STATUS_LIVE
             val missingLocalArchive = cached == null
             if (allowNetwork && (needsLiveFallback || missingLocalArchive)) {
                 fetchLatestDetail(forceRefresh = false, generation = generation)
+            } else {
+                liveSyncCompleted = true
             }
         }
     }
@@ -252,6 +266,7 @@ class FootballMatchDetailActivity : AppCompatActivity() {
                 if (generation != loadGeneration || isFinishing || isDestroyed) return@launch
                 if (prepared != null) {
                     applyPrepared(prepared)
+                    liveSyncCompleted = true
                     if (forceRefresh && prepared.detail.isLiveOverride) {
                         val league = FootballLeague.fromKey(prepared.detail.leagueKey)
                         FootballWidgetRenderer.updateLeagueWidgets(this@FootballMatchDetailActivity, league, forceRefresh = true)
@@ -272,7 +287,19 @@ class FootballMatchDetailActivity : AppCompatActivity() {
         applyDetail(prepared.detail)
     }
 
+    override fun finish() {
+        super.finish()
+        overridePendingTransition(0, 0)
+    }
+
+    private fun finishWithoutAnimation() {
+        finish()
+    }
+
     private fun applyDetail(detail: FootballGameDetail) {
+        val signature = detailSignature(detail)
+        if (signature == lastAppliedSignature && latestDetail?.eventId == detail.eventId) return
+        lastAppliedSignature = signature
         latestDetail = detail
         val league = FootballLeague.fromKey(detail.leagueKey)
         binding.tvDetailLeagueName.text = detail.leagueName.ifBlank { league.displayName }
@@ -360,8 +387,31 @@ class FootballMatchDetailActivity : AppCompatActivity() {
         val prepared = latestPrepared?.takeIf { detail != null && it.detail.eventId == detail.eventId }
         val homeLines = prepared?.homeScorerLines.orEmpty()
         val awayLines = prepared?.awayScorerLines.orEmpty()
+        val signature = (homeLines + awayLines).joinToString("|") { it.displayText }
+        if (signature == lastScorerSignature && detail != null) return
+        lastScorerSignature = signature
         renderScorerColumn(binding.llDetailHomeScorers, homeLines)
         renderScorerColumn(binding.llDetailAwayScorers, awayLines)
+    }
+
+    private fun detailSignature(detail: FootballGameDetail): String {
+        return listOf(
+            detail.eventId,
+            detail.status,
+            detail.statusText,
+            detail.matchClock,
+            detail.home.score,
+            detail.away.score,
+            detail.updatedAtEpoch.toString(),
+            detail.liveOverrideEpoch.toString(),
+            detail.lineups.home?.formation.orEmpty(),
+            detail.lineups.away?.formation.orEmpty(),
+            detail.goalScorers.joinToString(",") { "${it.team}:${it.playerName}:${it.minute}:${it.ownGoal}:${it.penalty}" },
+            detail.lineups.home?.starters.orEmpty().joinToString(",") { it.athleteId.orEmpty() + it.jersey },
+            detail.lineups.away?.starters.orEmpty().joinToString(",") { it.athleteId.orEmpty() + it.jersey },
+            detail.lineups.home?.substitutes.orEmpty().joinToString(",") { it.athleteId.orEmpty() + it.subbedIn },
+            detail.lineups.away?.substitutes.orEmpty().joinToString(",") { it.athleteId.orEmpty() + it.subbedIn }
+        ).joinToString("|")
     }
 
     private fun renderScorerColumn(

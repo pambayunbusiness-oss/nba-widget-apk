@@ -583,13 +583,34 @@ class FootballSectionFragment : Fragment() {
         val league = activeFootballLeague() ?: return
         val mergedDisk = FootballRepository.loadCachedSchedule(ctx, league) ?: return
         val current = scheduleCache[league]
-        if (current == null ||
-            mergedDisk.updatedAtEpoch > current.updatedAtEpoch ||
-            (mergedDisk.liveOverrideApplied && mergedDisk.liveOverrideEpoch > current.liveOverrideEpoch)
-        ) {
+        if (scheduleSnapshotChanged(current, mergedDisk)) {
             scheduleCache[league] = mergedDisk
             if (_binding != null) renderActiveLeague()
+            (activity as? MainActivity)?.refreshHeaderStatus()
         }
+    }
+
+    private fun scheduleSnapshotChanged(
+        current: FootballScheduleFeed?,
+        merged: FootballScheduleFeed
+    ): Boolean {
+        if (current == null) return true
+        if (merged.updatedAtEpoch > current.updatedAtEpoch) return true
+        if (merged.liveOverrideEpoch > current.liveOverrideEpoch) return true
+        fun snapshot(feed: FootballScheduleFeed): Map<String, String> {
+            return (feed.games + feed.recentResults).associate { game ->
+                game.eventId to listOf(
+                    game.status,
+                    game.statusText,
+                    game.matchClock,
+                    game.home.score,
+                    game.away.score,
+                    game.liveOverrideEpoch.toString(),
+                    game.feedUpdatedAtEpoch.toString()
+                ).joinToString("|")
+            }
+        }
+        return snapshot(current) != snapshot(merged)
     }
 
     private fun renderKnockout() {

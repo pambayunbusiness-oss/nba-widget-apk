@@ -532,9 +532,9 @@ object LiveOverrideStore {
             return false
         }
 
-        // If override is FINAL and repo still says LIVE or PRE -> always apply unless repo is somehow newer
+        // Finished ESPN result wins over a repo snapshot that is still LIVE/PRE, even if the feed file is newer.
         if (overrideStatus == FeedStatusHelper.STATUS_FINAL && repoStatus != FeedStatusHelper.STATUS_FINAL) {
-            return override.fetchedAtEpoch >= repoUpdatedEpoch || repoStale
+            return true
         }
 
         // If override is newer than or equal to repo feed -> apply

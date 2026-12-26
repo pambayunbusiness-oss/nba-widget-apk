@@ -35,6 +35,7 @@ class FootballPitchView @JvmOverloads constructor(
     private val placedNodes = mutableListOf<PlacedNode>()
     private var awayWatermark: String = ""
     private var homeWatermark: String = ""
+    private var boundSignature: String = ""
 
     private val turfBasePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
@@ -76,6 +77,9 @@ class FootballPitchView @JvmOverloads constructor(
         awayCoords: List<Pair<Float, Float>>? = null,
         homeCoords: List<Pair<Float, Float>>? = null
     ) {
+        val signature = pitchSignature(away, home, awayCoords, homeCoords)
+        if (signature == boundSignature && childCount > 0) return
+        boundSignature = signature
         removeAllViews()
         placedNodes.clear()
 
@@ -150,6 +154,23 @@ class FootballPitchView @JvmOverloads constructor(
             addView(node)
             placedNodes.add(PlacedNode(node, nx, ny))
         }
+    }
+
+    private fun pitchSignature(
+        away: FootballTeamLineup?,
+        home: FootballTeamLineup?,
+        awayCoords: List<Pair<Float, Float>>?,
+        homeCoords: List<Pair<Float, Float>>?
+    ): String {
+        fun teamPart(team: FootballTeamLineup?, coords: List<Pair<Float, Float>>?): String {
+            if (team == null) return "-"
+            val players = team.starters.take(11).joinToString(",") { player ->
+                "${player.athleteId.orEmpty()}:${player.jersey}:${player.shortName}:${player.formationPlace}"
+            }
+            val slots = coords.orEmpty().joinToString(",") { "${it.first},${it.second}" }
+            return "${team.teamCode}|${team.formation}|$players|$slots"
+        }
+        return teamPart(away, awayCoords) + "#" + teamPart(home, homeCoords)
     }
 
     private fun formatCompactName(raw: String): String {

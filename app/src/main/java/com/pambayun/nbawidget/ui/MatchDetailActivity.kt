@@ -30,6 +30,8 @@ class MatchDetailActivity : AppCompatActivity() {
     private var loadGeneration: Int = 0
     private var ownsLaunchGuard: Boolean = false
     private var launchKey: String = ""
+    private var lastAppliedSignature: String = ""
+    private var liveSyncCompleted: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -40,6 +42,7 @@ class MatchDetailActivity : AppCompatActivity() {
             return
         }
         ownsLaunchGuard = true
+        overridePendingTransition(0, 0)
 
         binding = ActivityMatchDetailBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -91,6 +94,8 @@ class MatchDetailActivity : AppCompatActivity() {
             return
         }
         latestDetail = null
+        lastAppliedSignature = ""
+        liveSyncCompleted = false
         bindHeaderFromIntent()
         openMatch(allowNetwork = true)
     }
@@ -98,14 +103,20 @@ class MatchDetailActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (!ownsLaunchGuard || eventId.isEmpty() || loadJob?.isActive == true) return
-        val live = FeedStatusHelper.normalizeStatus(latestDetail?.status.orEmpty()) == FeedStatusHelper.STATUS_LIVE
-        if (latestDetail == null || live) {
+        val latestStatus = FeedStatusHelper.normalizeStatus(latestDetail?.status.orEmpty())
+        val launchLive = FeedStatusHelper.normalizeStatus(intent.getStringExtra(EXTRA_STATUS).orEmpty()) ==
+            FeedStatusHelper.STATUS_LIVE
+        if (latestDetail == null || latestStatus == FeedStatusHelper.STATUS_LIVE || (launchLive && !liveSyncCompleted)) {
             openMatch(allowNetwork = true)
         }
     }
 
     override fun onStop() {
         cancelMatchJobs()
+        if (::binding.isInitialized) {
+            binding.progressDetail.visibility = View.GONE
+            binding.btnDetailRefresh.isEnabled = true
+        }
         super.onStop()
     }
 
@@ -133,12 +144,14 @@ class MatchDetailActivity : AppCompatActivity() {
             if (generation != loadGeneration || isFinishing || isDestroyed) return@launch
             if (cached != null) applyDetail(cached)
 
-            val status = FeedStatusHelper.normalizeStatus(
-                cached?.status ?: intent.getStringExtra(EXTRA_STATUS).orEmpty()
-            )
-            val needsLiveFallback = status == FeedStatusHelper.STATUS_LIVE
+            val cachedStatus = FeedStatusHelper.normalizeStatus(cached?.status.orEmpty())
+            val launchStatus = FeedStatusHelper.normalizeStatus(intent.getStringExtra(EXTRA_STATUS).orEmpty())
+            val needsLiveFallback = cachedStatus == FeedStatusHelper.STATUS_LIVE ||
+                launchStatus == FeedStatusHelper.STATUS_LIVE
             if (allowNetwork && (needsLiveFallback || cached == null)) {
                 fetchLatestDetail(forceRefresh = false, generation = generation)
+            } else {
+                liveSyncCompleted = true
             }
         }
     }
@@ -185,6 +198,7 @@ class MatchDetailActivity : AppCompatActivity() {
                 if (generation != loadGeneration || isFinishing || isDestroyed) return@launch
                 if (detail != null) {
                     applyDetail(detail)
+                    liveSyncCompleted = true
                     if (forceRefresh && detail.isLiveOverride) {
                         com.pambayun.nbawidget.widget.WidgetRenderer.updateAllWidgets(
                             this@MatchDetailActivity,
@@ -204,7 +218,15 @@ class MatchDetailActivity : AppCompatActivity() {
         }
     }
 
+    override fun finish() {
+        super.finish()
+        overridePendingTransition(0, 0)
+    }
+
     private fun applyDetail(detail: GameDetail) {
+        val signature = detailSignature(detail)
+        if (signature == lastAppliedSignature && latestDetail?.eventId == detail.eventId) return
+        lastAppliedSignature = signature
         latestDetail = detail
         binding.tvDetailAwayCode.text = detail.away.code
         binding.tvDetailHomeCode.text = detail.home.code
@@ -282,6 +304,21 @@ class MatchDetailActivity : AppCompatActivity() {
                 fragment.onGameDetailUpdated(detail)
             }
         }
+    }
+
+    private fun detailSignature(detail: GameDetail): String {
+        return listOf(
+            detail.eventId,
+            detail.status,
+            detail.statusText,
+            detail.home.score,
+            detail.away.score,
+            detail.updatedAtEpoch.toString(),
+            detail.liveOverrideEpoch.toString(),
+            detail.homeBoxScore.size.toString(),
+            detail.awayBoxScore.size.toString(),
+            detail.playByPlay.size.toString()
+        ).joinToString("|")
     }
 
     private fun updateScoreAndStatus(

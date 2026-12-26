@@ -24,6 +24,7 @@ class FootballLineupsFragment : Fragment(), FootballMatchDetailListener {
 
     private var _binding: FragmentFootballLineupsBinding? = null
     private val binding get() = _binding!!
+    private var boundSignature: String = ""
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -44,6 +45,26 @@ class FootballLineupsFragment : Fragment(), FootballMatchDetailListener {
         if (_binding != null) render(detail)
     }
 
+    private fun lineupSignature(detail: FootballGameDetail): String {
+        fun players(list: List<FootballLineupPlayer>): String = list.joinToString(",") { player ->
+            "${player.athleteId.orEmpty()}:${player.jersey}:${player.shortName}:${player.subbedIn}:${player.subMinute}:${player.subOutShortName}"
+        }
+        val home = detail.lineups.home
+        val away = detail.lineups.away
+        return listOf(
+            detail.eventId,
+            detail.status,
+            home?.formation.orEmpty(),
+            away?.formation.orEmpty(),
+            home?.manager.orEmpty(),
+            away?.manager.orEmpty(),
+            players(home?.starters.orEmpty()),
+            players(away?.starters.orEmpty()),
+            players(home?.substitutes.orEmpty()),
+            players(away?.substitutes.orEmpty())
+        ).joinToString("|")
+    }
+
     private fun showEmpty() {
         binding.lineupsContentContainer.visibility = View.GONE
         binding.lineupsEmptyContainer.visibility = View.VISIBLE
@@ -55,9 +76,13 @@ class FootballLineupsFragment : Fragment(), FootballMatchDetailListener {
         val homeStarters = lu.home?.starters.orEmpty()
         val awayStarters = lu.away?.starters.orEmpty()
         if (!lu.available || (homeStarters.isEmpty() && awayStarters.isEmpty())) {
+            boundSignature = ""
             showEmpty()
             return
         }
+        val signature = lineupSignature(detail)
+        if (signature == boundSignature && binding.lineupsContentContainer.visibility == View.VISIBLE) return
+        boundSignature = signature
 
         binding.lineupsEmptyContainer.visibility = View.GONE
         binding.lineupsContentContainer.visibility = View.VISIBLE
@@ -292,6 +317,7 @@ class FootballLineupsFragment : Fragment(), FootballMatchDetailListener {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        boundSignature = ""
         _binding = null
     }
 

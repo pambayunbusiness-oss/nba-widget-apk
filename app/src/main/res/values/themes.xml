@@ -13,4 +13,19 @@
         <item name="android:windowLightStatusBar" tools:targetApi="m">false</item>
         <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="p">shortEdges</item>
     </style>
+
+    <style name="Animation.NbaWidget.MatchDetail.None" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/no_activity_anim</item>
+        <item name="android:activityOpenExitAnimation">@anim/no_activity_anim</item>
+        <item name="android:activityCloseEnterAnimation">@anim/no_activity_anim</item>
+        <item name="android:activityCloseExitAnimation">@anim/no_activity_anim</item>
+        <item name="android:taskOpenEnterAnimation">@anim/no_activity_anim</item>
+        <item name="android:taskOpenExitAnimation">@anim/no_activity_anim</item>
+        <item name="android:taskCloseEnterAnimation">@anim/no_activity_anim</item>
+        <item name="android:taskCloseExitAnimation">@anim/no_activity_anim</item>
+    </style>
+
+    <style name="Theme.NbaWidget.MatchDetail" parent="Theme.NbaWidget">
+        <item name="android:windowAnimationStyle">@style/Animation.NbaWidget.MatchDetail.None</item>
+    </style>
 </resources>

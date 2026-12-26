@@ -168,11 +168,34 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         val cached = NbaRepository.loadCachedSchedule(this)
         val current = scheduleFeed
-        if (cached != null && (current == null || cached.updatedAtEpoch > current.updatedAtEpoch || (cached.liveOverrideApplied && cached.liveOverrideEpoch > current.liveOverrideEpoch))) {
+        if (cached != null && nbaScheduleSnapshotChanged(current, cached)) {
             scheduleFeed = cached
             notifyListeners { it.onScheduleUpdated(cached) }
         }
         updateHeaderStatusForActiveSport()
+    }
+
+    fun refreshHeaderStatus() {
+        updateHeaderStatusForActiveSport()
+    }
+
+    private fun nbaScheduleSnapshotChanged(current: ScheduleFeed?, merged: ScheduleFeed): Boolean {
+        if (current == null) return true
+        if (merged.updatedAtEpoch > current.updatedAtEpoch) return true
+        if (merged.liveOverrideEpoch > current.liveOverrideEpoch) return true
+        fun snapshot(feed: ScheduleFeed): Map<String, String> {
+            return (feed.games + feed.playoffs).associate { game ->
+                game.eventId to listOf(
+                    game.status,
+                    game.statusText,
+                    game.home.score,
+                    game.away.score,
+                    game.liveOverrideEpoch.toString(),
+                    game.feedUpdatedAtEpoch.toString()
+                ).joinToString("|")
+            }
+        }
+        return snapshot(current) != snapshot(merged)
     }
 
     fun refreshAll(forceRefresh: Boolean = true, onDone: (() -> Unit)? = null) {

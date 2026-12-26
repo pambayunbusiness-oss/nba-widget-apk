@@ -9,6 +9,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
+import com.pambayun.nbawidget.R
 
 object EdgeToEdgeHelper {
     /**
@@ -19,6 +20,8 @@ object EdgeToEdgeHelper {
      * gradient background extends cleanly behind the status bar/notch while text stays safe.
      */
     fun applySafeArea(activity: Activity, rootView: View, headerView: View? = null) {
+        if (rootView.getTag(R.id.tag_safe_area_applied) == true) return
+        rootView.setTag(R.id.tag_safe_area_applied, true)
         WindowCompat.setDecorFitsSystemWindows(activity.window, false)
         activity.window.statusBarColor = Color.TRANSPARENT
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
