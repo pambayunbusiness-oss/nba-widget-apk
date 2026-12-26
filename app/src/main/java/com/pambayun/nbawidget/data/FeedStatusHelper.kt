@@ -27,6 +27,30 @@ object FeedStatusHelper {
         "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
         "Jul", "Agu", "Sep", "Okt", "Nov", "Des"
     )
+    private val WHITESPACE_RE = Regex("""\s+""")
+    private val QUARTER_RE = Regex("""\bQ[1-4]\b""")
+    private val OVERTIME_RE = Regex("""^\d+OT$""")
+    private val FOOTBALL_CLOCK_RE = Regex("""^\d+'(\+\d+')?$""")
+    private val ISO_FRACTION_RE = Regex("""\.\d+(?=(Z|[+-]\d{2}:?\d{2})$)""")
+    private val WIB_SUFFIX_RE = Regex("""\s*WIB\s*$""", RegexOption.IGNORE_CASE)
+    private val OFFSET_SUFFIX_RE = Regex("""\+\d{2}:\d{2}$""")
+    private val dayFmt = threadLocalFormat("yyyy-MM-dd", WIB_TZ)
+    private val timeFmt = threadLocalFormat("HH:mm", WIB_TZ)
+    private val dayMonthFmt = threadLocalFormat("dd/MM", WIB_TZ)
+    private val dayNumFmt = threadLocalFormat("d", WIB_TZ)
+    private val monthNumFmt = threadLocalFormat("M", WIB_TZ)
+    private val isoUtcFmt = threadLocalFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", TimeZone.getTimeZone("UTC"))
+
+    private fun threadLocalFormat(pattern: String, zone: TimeZone): ThreadLocal<SimpleDateFormat> {
+        return object : ThreadLocal<SimpleDateFormat>() {
+            override fun initialValue(): SimpleDateFormat {
+                return SimpleDateFormat(pattern, Locale.US).apply {
+                    isLenient = false
+                    timeZone = zone
+                }
+            }
+        }
+    }
 
     enum class MatchState {
         LIVE_FRESH,
@@ -53,7 +77,7 @@ object FeedStatusHelper {
             .trim()
             .uppercase(Locale.US)
             .replace('-', '_')
-            .replace(Regex("""\s+"""), "_")
+            .replace(WHITESPACE_RE, "_")
             .removePrefix("STATUS_")
         if (cleaned.isEmpty()) return STATUS_PRE
 
@@ -107,9 +131,9 @@ object FeedStatusHelper {
             cleaned.contains("END_PERIOD") ||
             cleaned.contains("SHOOTOUT") ||
             cleaned.contains("HALF") ||
-            Regex("""\bQ[1-4]\b""").containsMatchIn(cleaned) ||
-            Regex("""^\d+OT$""").matches(cleaned) ||
-            Regex("""^\d+'(\+\d+')?$""").matches(cleaned)
+            QUARTER_RE.containsMatchIn(cleaned) ||
+            OVERTIME_RE.matches(cleaned) ||
+            FOOTBALL_CLOCK_RE.matches(cleaned)
         ) {
             return STATUS_LIVE
         }
@@ -253,10 +277,7 @@ object FeedStatusHelper {
     }
 
     fun formatIsoUtc(epochSeconds: Long): String {
-        val sdf = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
-            timeZone = TimeZone.getTimeZone("UTC")
-        }
-        return sdf.format(Date(epochSeconds * 1000L))
+        return isoUtcFmt.get()!!.format(Date(epochSeconds * 1000L))
     }
 
     /**
@@ -283,7 +304,7 @@ object FeedStatusHelper {
 
         // Normalize ISO-8601 fractional seconds and trailing Z for SimpleDateFormat compatibility.
         val normalizedIso = text
-            .replace(Regex("""\.\d+(?=(Z|[+-]\d{2}:?\d{2})$)"""), "")
+            .replace(ISO_FRACTION_RE, "")
             .let { if (it.endsWith("Z")) it.dropLast(1) + "+00:00" else it }
 
         val isoPatterns = listOf(
@@ -303,7 +324,7 @@ object FeedStatusHelper {
         }
 
         // Handle "2026-12-26 09:18 WIB" / "2026-12-26 09:18:30 WIB" / "2026-12-26 09:18"
-        val cleanedWib = text.replace(Regex("""\s*WIB\s*$""", RegexOption.IGNORE_CASE), "").trim()
+        val cleanedWib = text.replace(WIB_SUFFIX_RE, "").trim()
         val wibPatterns = listOf(
             "yyyy-MM-dd HH:mm:ss",
             "yyyy-MM-dd HH:mm",
@@ -404,28 +425,27 @@ object FeedStatusHelper {
     ): String {
         val epoch = if (updatedAtEpoch > 0L) updatedAtEpoch else parseUpdatedAtEpochSeconds(rawUpdatedAt)
         if (epoch <= 0L) {
-            return rawUpdatedAt.replace("T", " ").replace(Regex("""\+\d{2}:\d{2}$"""), "").trim().take(16)
+            return rawUpdatedAt.replace("T", " ").replace(OFFSET_SUFFIX_RE, "").trim().take(16)
                 .let { if (it.isBlank()) "" else if (it.contains("WIB", true)) it else "$it WIB" }
         }
         val feedDate = Date(epoch * 1000L)
         val nowDate = Date(nowEpoch * 1000L)
-        val dayFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = WIB_TZ }
-        val sameDay = dayFmt.format(feedDate) == dayFmt.format(nowDate)
-        val timeStr = SimpleDateFormat("HH:mm", Locale.US).apply { timeZone = WIB_TZ }.format(feedDate)
+        val sameDay = dayFmt.get()!!.format(feedDate) == dayFmt.get()!!.format(nowDate)
+        val timeStr = timeFmt.get()!!.format(feedDate)
 
         return if (compact) {
             if (sameDay) {
                 "$timeStr WIB"
             } else {
-                val dm = SimpleDateFormat("dd/MM", Locale.US).apply { timeZone = WIB_TZ }.format(feedDate)
+                val dm = dayMonthFmt.get()!!.format(feedDate)
                 "$dm $timeStr"
             }
         } else {
             if (sameDay) {
                 "Hari ini $timeStr WIB"
             } else {
-                val dayNum = SimpleDateFormat("d", Locale.US).apply { timeZone = WIB_TZ }.format(feedDate)
-                val monthIdx = (SimpleDateFormat("M", Locale.US).apply { timeZone = WIB_TZ }.format(feedDate).toIntOrNull() ?: 1)
+                val dayNum = dayNumFmt.get()!!.format(feedDate)
+                val monthIdx = (monthNumFmt.get()!!.format(feedDate).toIntOrNull() ?: 1)
                     .coerceIn(1, 12) - 1
                 "$dayNum ${MONTHS_ID[monthIdx]} $timeStr WIB"
             }

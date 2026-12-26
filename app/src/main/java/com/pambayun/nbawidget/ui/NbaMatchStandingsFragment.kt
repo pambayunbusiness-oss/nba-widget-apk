@@ -43,6 +43,7 @@ class NbaMatchStandingsFragment : Fragment(), MatchDetailListener {
         adapter = NbaStandingsAdapter(viewLifecycleOwner.lifecycleScope)
         binding.rvNbaStandings.layoutManager = LinearLayoutManager(ctx)
         binding.rvNbaStandings.adapter = adapter
+        RecyclerTune.apply(binding.rvNbaStandings, cacheSize = 16)
         binding.rvNbaStandings.itemAnimator = null
 
         binding.swipeNbaStandings.setOnRefreshListener {

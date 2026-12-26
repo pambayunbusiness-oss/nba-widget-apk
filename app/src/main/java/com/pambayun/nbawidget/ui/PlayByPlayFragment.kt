@@ -42,8 +42,8 @@ class PlayByPlayFragment : Fragment(), MatchDetailListener {
         super.onViewCreated(view, savedInstanceState)
         binding.rvPlayByPlay.layoutManager = LinearLayoutManager(requireContext())
         binding.rvPlayByPlay.adapter = adapter
+        RecyclerTune.apply(binding.rvPlayByPlay, cacheSize = 16)
         binding.rvPlayByPlay.itemAnimator = null
-        binding.rvPlayByPlay.setHasFixedSize(true)
         (activity as? MatchDetailActivity)?.latestDetail?.let { onGameDetailUpdated(it) }
     }
 
@@ -118,6 +118,10 @@ class PlayByPlayFragment : Fragment(), MatchDetailListener {
     }
 
     private class PlayAdapter : RecyclerView.Adapter<PlayAdapter.VH>() {
+        init {
+            setHasStableIds(true)
+        }
+
         private var items: List<PlayEvent> = emptyList()
 
         fun snapshot(): List<PlayEvent> = items
@@ -139,6 +143,12 @@ class PlayByPlayFragment : Fragment(), MatchDetailListener {
         }
 
         override fun getItemCount(): Int = items.size
+
+        override fun getItemId(position: Int): Long {
+            if (position < 0 || position >= items.size) return RecyclerView.NO_ID
+            val play = items[position]
+            return RecyclerTune.stableId("${play.sequence}|${play.clock}|${play.text}")
+        }
 
         class VH(itemView: View) : RecyclerView.ViewHolder(itemView) {
             private val root: LinearLayout = itemView.findViewById(R.id.play_root)

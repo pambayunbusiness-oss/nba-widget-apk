@@ -15,6 +15,7 @@ import com.pambayun.nbawidget.data.FootballRepository
 import com.pambayun.nbawidget.databinding.ItemFootballCardBinding
 import com.pambayun.nbawidget.databinding.ItemScheduleDayHeaderBinding
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -22,6 +23,10 @@ class FootballScheduleAdapter(
     private val scope: CoroutineScope,
     private val onFavoritesChanged: () -> Unit
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+
+    init {
+        setHasStableIds(true)
+    }
 
     sealed class Row {
         data class DayHeader(val label: String, val count: Int) : Row()
@@ -121,6 +126,19 @@ class FootballScheduleAdapter(
 
     override fun getItemCount(): Int = rows.size
 
+    override fun getItemId(position: Int): Long {
+        if (position < 0 || position >= rows.size) return RecyclerView.NO_ID
+        return when (val row = rows[position]) {
+            is Row.DayHeader -> RecyclerTune.stableId("h:${row.label}")
+            is Row.MatchRow -> RecyclerTune.stableId("g:${row.game.eventId}")
+        }
+    }
+
+    override fun onViewRecycled(holder: RecyclerView.ViewHolder) {
+        if (holder is MatchVH) holder.recycle()
+        super.onViewRecycled(holder)
+    }
+
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val row = rows[position]) {
             is Row.DayHeader -> (holder as HeaderVH).bind(row)
@@ -142,6 +160,15 @@ class FootballScheduleAdapter(
     }
 
     private inner class MatchVH(private val b: ItemFootballCardBinding) : RecyclerView.ViewHolder(b.root) {
+        private var logoJob: Job? = null
+
+        fun recycle() {
+            logoJob?.cancel()
+            logoJob = null
+            b.ivHomeLogo.tag = null
+            b.ivAwayLogo.tag = null
+        }
+
         fun bind(game: FootballGame) {
             val ctx = b.root.context
             val green = ContextCompat.getColor(ctx, R.color.accent_favorite_green)
@@ -259,26 +286,29 @@ class FootballScheduleAdapter(
             b.ivHomeLogo.tag = homeKey
             b.ivAwayLogo.tag = awayKey
 
-            val homeCached = FootballRepository.getCachedLogoBitmap(ctx, homeKey)
+            logoJob?.cancel()
+            logoJob = null
+            val homeCached = FootballRepository.peekCachedLogoBitmap(homeKey)
             if (homeCached != null) b.ivHomeLogo.setImageBitmap(homeCached)
-            else {
-                b.ivHomeLogo.setImageResource(R.drawable.ic_football_team_fallback)
-                scope.launch {
-                    val bmp = FootballRepository.loadOrFetchLogoBitmap(ctx, homeKey, game.home.logo)
-                    if (bmp != null && b.ivHomeLogo.tag == homeKey) {
-                        b.ivHomeLogo.setImageBitmap(bmp)
-                    }
-                }
-            }
+            else b.ivHomeLogo.setImageResource(R.drawable.ic_football_team_fallback)
 
-            val awayCached = FootballRepository.getCachedLogoBitmap(ctx, awayKey)
+            val awayCached = FootballRepository.peekCachedLogoBitmap(awayKey)
             if (awayCached != null) b.ivAwayLogo.setImageBitmap(awayCached)
-            else {
-                b.ivAwayLogo.setImageResource(R.drawable.ic_football_team_fallback)
-                scope.launch {
-                    val bmp = FootballRepository.loadOrFetchLogoBitmap(ctx, awayKey, game.away.logo)
-                    if (bmp != null && b.ivAwayLogo.tag == awayKey) {
-                        b.ivAwayLogo.setImageBitmap(bmp)
+            else b.ivAwayLogo.setImageResource(R.drawable.ic_football_team_fallback)
+
+            if (homeCached == null || awayCached == null) {
+                logoJob = scope.launch {
+                    if (homeCached == null) {
+                        val bmp = FootballRepository.loadOrFetchLogoBitmap(ctx, homeKey, game.home.logo)
+                        if (bmp != null && b.ivHomeLogo.tag == homeKey) {
+                            b.ivHomeLogo.setImageBitmap(bmp)
+                        }
+                    }
+                    if (awayCached == null) {
+                        val bmp = FootballRepository.loadOrFetchLogoBitmap(ctx, awayKey, game.away.logo)
+                        if (bmp != null && b.ivAwayLogo.tag == awayKey) {
+                            b.ivAwayLogo.setImageBitmap(bmp)
+                        }
                     }
                 }
             }

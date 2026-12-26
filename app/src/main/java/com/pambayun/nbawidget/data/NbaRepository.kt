@@ -2,7 +2,6 @@ package com.pambayun.nbawidget.data
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.PorterDuff
@@ -59,9 +58,13 @@ object NbaRepository {
 
     private val detailMemory = LruCache<String, CachedNbaDetail>(32)
 
-    // Memory caches prevent flicker while scrolling RecyclerViews
-    private val logoMemoryCache = object : LruCache<String, Bitmap>(64) {}
-    private val headshotMemoryCache = object : LruCache<String, Bitmap>(120) {}
+    // Byte-sized memory caches prevent flicker while scrolling without unbounded heap growth.
+    private val logoMemoryCache = object : LruCache<String, Bitmap>(2 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = BitmapSampler.cacheSizeKb(value)
+    }
+    private val headshotMemoryCache = object : LruCache<String, Bitmap>(4 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = BitmapSampler.cacheSizeKb(value)
+    }
 
     private fun cacheDir(context: Context): File =
         File(context.filesDir, "nba_cache").apply { mkdirs() }
@@ -309,9 +312,30 @@ object NbaRepository {
 
     private fun prefetchScheduleLogos(context: Context, feed: ScheduleFeed) {
         repoScope.launch {
-            feed.games.take(15).forEach { game ->
-                runCatching { downloadAndCacheLogo(context, game.away.code, game.away.logo) }
-                runCatching { downloadAndCacheLogo(context, game.home.code, game.home.logo) }
+            warmScheduleLogos(context, feed)
+        }
+    }
+
+    suspend fun warmScheduleLogos(context: Context, feed: ScheduleFeed) = withContext(Dispatchers.IO) {
+        val seen = HashSet<String>()
+        (feed.games + feed.playoffs).forEach { game ->
+            listOf(game.away, game.home).forEach { team ->
+                val code = team.code.trim()
+                if (code.isNotBlank() && seen.add(code.uppercase())) {
+                    runCatching { loadOrFetchLogoBitmap(context, code, team.logo) }
+                }
+            }
+        }
+    }
+
+    suspend fun warmHistoryLogos(context: Context, feed: SeasonResultsFeed) = withContext(Dispatchers.IO) {
+        val seen = HashSet<String>()
+        feed.games.forEach { game ->
+            listOf(game.away, game.home).forEach { team ->
+                val code = team.code.trim()
+                if (code.isNotBlank() && seen.add(code.uppercase())) {
+                    runCatching { loadOrFetchLogoBitmap(context, code, team.logo) }
+                }
             }
         }
     }
@@ -794,13 +818,7 @@ object NbaRepository {
         val bytes = httpGetBytes(logoUrl) ?: return null
         return runCatching {
             val decoded = decodeSampledBytes(bytes, LOGO_TARGET_PX) ?: return@runCatching null
-            val scaled = if (decoded.width > LOGO_TARGET_PX || decoded.height > LOGO_TARGET_PX) {
-                Bitmap.createScaledBitmap(decoded, LOGO_TARGET_PX, LOGO_TARGET_PX, true).also {
-                    if (it !== decoded) decoded.recycle()
-                }
-            } else {
-                decoded
-            }
+            val scaled = BitmapSampler.scaleDownIfNeeded(decoded, LOGO_TARGET_PX)
             FileOutputStream(target).use { out ->
                 scaled.compress(Bitmap.CompressFormat.PNG, 90, out)
             }
@@ -872,35 +890,11 @@ object NbaRepository {
     }
 
     private fun decodeSampledBytes(bytes: ByteArray, targetPx: Int): Bitmap? {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        val opts = BitmapFactory.Options().apply {
-            inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, targetPx, targetPx)
-            inPreferredConfig = Bitmap.Config.ARGB_8888
-        }
-        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+        return BitmapSampler.decodeBytes(bytes, targetPx)
     }
 
     private fun decodeSampledFile(file: File, targetPx: Int): Bitmap? {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.absolutePath, bounds)
-        val opts = BitmapFactory.Options().apply {
-            inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, targetPx, targetPx)
-            inPreferredConfig = Bitmap.Config.ARGB_8888
-        }
-        return BitmapFactory.decodeFile(file.absolutePath, opts)
-    }
-
-    private fun calculateInSampleSize(width: Int, height: Int, reqWidth: Int, reqHeight: Int): Int {
-        var inSampleSize = 1
-        if (height > reqHeight || width > reqWidth) {
-            var halfHeight = height / 2
-            var halfWidth = width / 2
-            while (halfHeight / inSampleSize >= reqHeight && halfWidth / inSampleSize >= reqWidth) {
-                inSampleSize *= 2
-            }
-        }
-        return inSampleSize.coerceAtLeast(1)
+        return BitmapSampler.decodeFile(file, targetPx)
     }
 
     private suspend fun httpGetText(urlString: String, forceNoCache: Boolean = false): String? {

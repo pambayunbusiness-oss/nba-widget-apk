@@ -2,13 +2,13 @@ package com.pambayun.nbawidget.data
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.RectF
+import android.os.Looper
 import android.util.LruCache
 import com.pambayun.nbawidget.BuildConfig
 import kotlinx.coroutines.CoroutineScope
@@ -33,9 +33,14 @@ object FootballRepository {
     private val requestNonce = AtomicInteger(0)
     private val repoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    // Memory caches (team/league logos + player minifaces) to prevent flicker in lists & pitch view
-    private val logoMemoryCache = object : LruCache<String, Bitmap>(96) {}
-    private val minifaceMemoryCache = object : LruCache<String, Bitmap>(160) {}
+    // Byte-sized memory caches (team/league logos + player minifaces) to prevent flicker
+    // without letting full-resolution downloads accumulate in the heap.
+    private val logoMemoryCache = object : LruCache<String, Bitmap>(3 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = BitmapSampler.cacheSizeKb(value)
+    }
+    private val minifaceMemoryCache = object : LruCache<String, Bitmap>(4 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = BitmapSampler.cacheSizeKb(value)
+    }
 
     private fun cacheDir(context: Context): File =
         File(context.filesDir, "football_cache").apply { mkdirs() }
@@ -347,10 +352,24 @@ object FootballRepository {
         feed: FootballScheduleFeed
     ) {
         repoScope.launch {
-            runCatching { downloadAndCacheLogo(context, "league_${league.key}", feed.leagueLogoUrl) }
-            feed.games.take(15).forEach { game ->
-                runCatching { downloadAndCacheLogo(context, "${league.key}_${game.home.code}", game.home.logo) }
-                runCatching { downloadAndCacheLogo(context, "${league.key}_${game.away.code}", game.away.logo) }
+            warmScheduleLogos(context, league, feed)
+        }
+    }
+
+    suspend fun warmScheduleLogos(
+        context: Context,
+        league: FootballLeague,
+        feed: FootballScheduleFeed
+    ) = withContext(Dispatchers.IO) {
+        runCatching { downloadAndCacheLogo(context, "league_${league.key}", feed.leagueLogoUrl) }
+        val seen = HashSet<String>()
+        (feed.games + feed.recentResults).forEach { game ->
+            listOf(game.home, game.away).forEach { team ->
+                val code = team.code.trim()
+                val key = "${league.key}_$code"
+                if (code.isNotBlank() && seen.add(key)) {
+                    runCatching { loadOrFetchLogoBitmap(context, key, team.logo) }
+                }
             }
         }
     }
@@ -506,14 +525,20 @@ object FootballRepository {
         }
     }
 
-    fun getCachedLogoBitmap(context: Context, cacheKey: String): Bitmap? {
+    fun peekCachedLogoBitmap(cacheKey: String): Bitmap? {
         if (cacheKey.isBlank()) return null
         val safeKey = sanitizeCacheKey(cacheKey)
-        logoMemoryCache.get(safeKey)?.let { if (!it.isRecycled) return it }
+        return logoMemoryCache.get(safeKey)?.takeIf { !it.isRecycled }
+    }
+
+    fun getCachedLogoBitmap(context: Context, cacheKey: String): Bitmap? {
+        peekCachedLogoBitmap(cacheKey)?.let { return it }
+        if (cacheKey.isBlank()) return null
+        val safeKey = sanitizeCacheKey(cacheKey)
         val file = File(logosCacheDir(context), "$safeKey.png")
         if (!file.exists() || file.length() == 0L) return null
         return runCatching {
-            BitmapFactory.decodeFile(file.absolutePath)?.also { logoMemoryCache.put(safeKey, it) }
+            BitmapSampler.decodeFile(file, LOGO_TARGET_PX)?.also { logoMemoryCache.put(safeKey, it) }
         }.getOrNull()
     }
 
@@ -533,19 +558,12 @@ object FootballRepository {
         val target = File(logosCacheDir(context), "$safeKey.png")
         if (target.exists() && target.length() > 0L) {
             return runCatching {
-                BitmapFactory.decodeFile(target.absolutePath)?.also { logoMemoryCache.put(safeKey, it) }
+                BitmapSampler.decodeFile(target, LOGO_TARGET_PX)?.also { logoMemoryCache.put(safeKey, it) }
             }.getOrNull()
         }
         val bytes = httpGetBytes(logoUrl) ?: return null
         return runCatching {
-            val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@runCatching null
-            val scaled = if (decoded.width > LOGO_TARGET_PX || decoded.height > LOGO_TARGET_PX) {
-                Bitmap.createScaledBitmap(decoded, LOGO_TARGET_PX, LOGO_TARGET_PX, true).also {
-                    if (it !== decoded) decoded.recycle()
-                }
-            } else {
-                decoded
-            }
+            val scaled = BitmapSampler.decodeBytes(bytes, LOGO_TARGET_PX) ?: return@runCatching null
             FileOutputStream(target).use { out ->
                 scaled.compress(Bitmap.CompressFormat.PNG, 90, out)
             }
@@ -554,14 +572,21 @@ object FootballRepository {
         }.getOrNull()
     }
 
-    fun getCachedMinifaceBitmap(context: Context, cacheKey: String): Bitmap? {
+    fun peekCachedMinifaceBitmap(cacheKey: String): Bitmap? {
         if (cacheKey.isBlank()) return null
         val safeKey = sanitizeCacheKey(cacheKey)
-        minifaceMemoryCache.get(safeKey)?.let { if (!it.isRecycled) return it }
+        return minifaceMemoryCache.get(safeKey)?.takeIf { !it.isRecycled }
+    }
+
+    fun getCachedMinifaceBitmap(context: Context, cacheKey: String): Bitmap? {
+        peekCachedMinifaceBitmap(cacheKey)?.let { return it }
+        if (Looper.myLooper() == Looper.getMainLooper()) return null
+        if (cacheKey.isBlank()) return null
+        val safeKey = sanitizeCacheKey(cacheKey)
         val file = File(minifacesCacheDir(context), "$safeKey.png")
         if (!file.exists() || file.length() == 0L) return null
         return runCatching {
-            BitmapFactory.decodeFile(file.absolutePath)?.also { minifaceMemoryCache.put(safeKey, it) }
+            BitmapSampler.decodeFile(file, MINIFACE_TARGET_PX)?.also { minifaceMemoryCache.put(safeKey, it) }
         }.getOrNull()
     }
 
@@ -576,7 +601,7 @@ object FootballRepository {
         val target = File(minifacesCacheDir(context), "$safeKey.png")
         val bytes = httpGetBytes(imageUrl) ?: return@withContext null
         runCatching {
-            val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@runCatching null
+            val decoded = BitmapSampler.decodeBytes(bytes, MINIFACE_TARGET_PX * 2) ?: return@runCatching null
             val circular = cropCircle(decoded, MINIFACE_TARGET_PX)
             if (circular !== decoded) decoded.recycle()
             FileOutputStream(target).use { out ->

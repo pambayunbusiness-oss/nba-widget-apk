@@ -18,6 +18,7 @@ import com.pambayun.nbawidget.data.NbaPreferences
 import com.pambayun.nbawidget.data.NbaRepository
 import com.pambayun.nbawidget.data.ScheduleGame
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -25,6 +26,10 @@ class ScheduleGroupedAdapter(
     private val scope: CoroutineScope,
     private val onFavoritesChanged: () -> Unit
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+
+    init {
+        setHasStableIds(true)
+    }
 
     sealed class Row {
         data class DayHeader(val label: String, val count: Int) : Row()
@@ -146,6 +151,19 @@ class ScheduleGroupedAdapter(
 
     override fun getItemCount(): Int = rows.size
 
+    override fun getItemId(position: Int): Long {
+        if (position < 0 || position >= rows.size) return RecyclerView.NO_ID
+        return when (val row = rows[position]) {
+            is Row.DayHeader -> RecyclerTune.stableId("h:${row.label}")
+            is Row.GameRow -> RecyclerTune.stableId("g:${row.game.eventId}")
+        }
+    }
+
+    override fun onViewRecycled(holder: RecyclerView.ViewHolder) {
+        if (holder is GameVH) holder.recycle()
+        super.onViewRecycled(holder)
+    }
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val inflater = LayoutInflater.from(parent.context)
         return if (viewType == TYPE_HEADER) {
@@ -205,6 +223,13 @@ class ScheduleGroupedAdapter(
         private val meta: TextView = itemView.findViewById(R.id.tv_game_meta)
         private val starBtn: ImageButton = itemView.findViewById(R.id.btn_fav_star)
         private val pinBtn: ImageButton = itemView.findViewById(R.id.btn_quick_pin)
+        private var logoJob: Job? = null
+
+        fun recycle() {
+            logoJob?.cancel()
+            logoJob = null
+            itemView.tag = null
+        }
 
         fun bind(
             game: ScheduleGame,
@@ -330,19 +355,20 @@ class ScheduleGroupedAdapter(
                 meta.visibility = View.GONE
             }
 
-            // Logos with flicker-free recycling tag
-            awayLogo.setImageResource(R.drawable.ic_nba_logo_fallback)
-            homeLogo.setImageResource(R.drawable.ic_nba_logo_fallback)
             val boundId = game.eventId
             itemView.tag = boundId
+            logoJob?.cancel()
+            logoJob = null
 
-            val cachedAway = NbaRepository.getCachedLogoBitmap(ctx, game.away.code)
-            val cachedHome = NbaRepository.getCachedLogoBitmap(ctx, game.home.code)
+            val cachedAway = NbaRepository.peekCachedLogoBitmap(game.away.code)
+            val cachedHome = NbaRepository.peekCachedLogoBitmap(game.home.code)
             if (cachedAway != null) awayLogo.setImageBitmap(cachedAway)
+            else awayLogo.setImageResource(R.drawable.ic_nba_logo_fallback)
             if (cachedHome != null) homeLogo.setImageBitmap(cachedHome)
+            else homeLogo.setImageResource(R.drawable.ic_nba_logo_fallback)
 
             if (cachedAway == null || cachedHome == null) {
-                scope.launch {
+                logoJob = scope.launch {
                     val aBmp = cachedAway ?: NbaRepository.loadOrFetchLogoBitmap(ctx, game.away.code, game.away.logo)
                     val hBmp = cachedHome ?: NbaRepository.loadOrFetchLogoBitmap(ctx, game.home.code, game.home.logo)
                     if (itemView.tag == boundId) {
