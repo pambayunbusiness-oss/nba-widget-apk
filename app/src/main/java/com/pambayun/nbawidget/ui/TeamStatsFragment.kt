@@ -6,10 +6,13 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import com.pambayun.nbawidget.R
 import com.pambayun.nbawidget.data.GameDetail
 import com.pambayun.nbawidget.databinding.FragmentTeamStatsBinding
+import kotlin.math.abs
+import kotlin.math.max
 
 class TeamStatsFragment : Fragment(), MatchDetailListener {
 
@@ -51,25 +54,40 @@ class TeamStatsFragment : Fragment(), MatchDetailListener {
         binding.tvStatsEmpty.visibility = View.GONE
 
         val rows = listOf(
-            Triple("Rebounds", away.rebounds, home.rebounds),
-            Triple("Assists", away.assists, home.assists),
-            Triple("Steals", away.steals, home.steals),
-            Triple("Blocks", away.blocks, home.blocks),
-            Triple("Turnovers", away.turnovers, home.turnovers),
-            Triple("FG%", away.fgPct, home.fgPct),
-            Triple("3P%", away.threePct, home.threePct),
-            Triple("FT%", away.ftPct, home.ftPct)
+            StatRow("Rebounds", away.rebounds, home.rebounds, lowerIsBetter = false),
+            StatRow("Assists", away.assists, home.assists, lowerIsBetter = false),
+            StatRow("Steals", away.steals, home.steals, lowerIsBetter = false),
+            StatRow("Blocks", away.blocks, home.blocks, lowerIsBetter = false),
+            StatRow("Turnovers", away.turnovers, home.turnovers, lowerIsBetter = true),
+            StatRow("FG%", away.fgPct, home.fgPct, lowerIsBetter = false),
+            StatRow("3P%", away.threePct, home.threePct, lowerIsBetter = false),
+            StatRow("FT%", away.ftPct, home.ftPct, lowerIsBetter = false)
         )
 
+        val highlightIndexes = mostProminentDiffIndexes(rows)
         val inflater = LayoutInflater.from(requireContext())
-        rows.forEach { (label, awayVal, homeVal) ->
-            val item = inflater.inflate(R.layout.item_team_stat, container, false)
-            item.findViewById<TextView>(R.id.tv_stat_label).text = label
-            item.findViewById<TextView>(R.id.tv_stat_away).text = awayVal
-            item.findViewById<TextView>(R.id.tv_stat_home).text = homeVal
+        val primary = ContextCompat.getColor(requireContext(), R.color.text_primary)
+        val awayAccent = ContextCompat.getColor(requireContext(), R.color.accent_purple)
+        val homeAccent = ContextCompat.getColor(requireContext(), R.color.accent_favorite_green)
+        val muted = ContextCompat.getColor(requireContext(), R.color.text_secondary)
 
-            val aNum = parseNumeric(awayVal)
-            val hNum = parseNumeric(homeVal)
+        rows.forEachIndexed { index, row ->
+            val item = inflater.inflate(R.layout.item_team_stat, container, false)
+            val highlighted = highlightIndexes.contains(index)
+            item.setBackgroundResource(
+                if (highlighted) R.drawable.bg_team_stat_highlight else R.drawable.widget_pill_normal
+            )
+
+            val labelView = item.findViewById<TextView>(R.id.tv_stat_label)
+            val awayView = item.findViewById<TextView>(R.id.tv_stat_away)
+            val homeView = item.findViewById<TextView>(R.id.tv_stat_home)
+            labelView.text = row.label
+            awayView.text = row.awayVal
+            homeView.text = row.homeVal
+            labelView.setTextColor(if (highlighted) primary else muted)
+
+            val aNum = parseNumeric(row.awayVal)
+            val hNum = parseNumeric(row.homeVal)
             val barAway = item.findViewById<View>(R.id.bar_away)
             val barHome = item.findViewById<View>(R.id.bar_home)
 
@@ -82,13 +100,61 @@ class TeamStatsFragment : Fragment(), MatchDetailListener {
             barAway.requestLayout()
             barHome.requestLayout()
 
+            if (highlighted && hasComparableNumbers(row.awayVal, row.homeVal) && aNum != hNum) {
+                val awayBetter = if (row.lowerIsBetter) aNum < hNum else aNum > hNum
+                awayView.setTextColor(if (awayBetter) awayAccent else primary)
+                homeView.setTextColor(if (awayBetter) primary else homeAccent)
+            } else {
+                awayView.setTextColor(primary)
+                homeView.setTextColor(primary)
+            }
+
             container.addView(item)
         }
+    }
+
+    private fun mostProminentDiffIndexes(rows: List<StatRow>): Set<Int> {
+        var best = 0f
+        val scores = rows.map { row ->
+            val score = prominenceScore(row)
+            if (score > best) best = score
+            score
+        }
+        if (best <= 0f) return emptySet()
+        return scores.mapIndexedNotNull { index, score ->
+            if (score >= best - 0.0001f && score > 0f) index else null
+        }.toSet()
+    }
+
+    private fun prominenceScore(row: StatRow): Float {
+        if (!hasComparableNumbers(row.awayVal, row.homeVal)) return 0f
+        val away = parseNumeric(row.awayVal)
+        val home = parseNumeric(row.homeVal)
+        val diff = abs(away - home)
+        if (diff <= 0f) return 0f
+        val scale = max(max(away, home), 1f)
+        return diff / scale
+    }
+
+    private fun hasComparableNumbers(awayVal: String, homeVal: String): Boolean {
+        return isNumericStat(awayVal) && isNumericStat(homeVal)
+    }
+
+    private fun isNumericStat(raw: String): Boolean {
+        val cleaned = raw.replace("%", "").trim()
+        return cleaned.isNotBlank() && cleaned != "-" && cleaned.toFloatOrNull() != null
     }
 
     private fun parseNumeric(raw: String): Float {
         return raw.replace("%", "").trim().toFloatOrNull() ?: 0f
     }
+
+    private data class StatRow(
+        val label: String,
+        val awayVal: String,
+        val homeVal: String,
+        val lowerIsBetter: Boolean
+    )
 
     override fun onDestroyView() {
         super.onDestroyView()

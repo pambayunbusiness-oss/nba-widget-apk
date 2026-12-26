@@ -1,11 +1,15 @@
 package com.pambayun.nbawidget.ui
 
+import android.content.Context
 import android.graphics.Color
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.pambayun.nbawidget.R
+import com.pambayun.nbawidget.data.FeedStatusHelper
+import com.pambayun.nbawidget.data.FootballGame
 import com.pambayun.nbawidget.data.FootballLeague
 import com.pambayun.nbawidget.data.FootballRepository
 import com.pambayun.nbawidget.data.FootballStandingEntry
@@ -31,6 +35,8 @@ class FootballStandingsAdapter(
     private var leagueKey: String = FootballLeague.EPL.key
     private var homeHighlight: String = ""
     private var awayHighlight: String = ""
+    private var formByTeam: Map<String, String> = emptyMap()
+    private var formLoadAttempted: Boolean = false
 
     fun submit(
         groups: List<FootballStandingGroup>,
@@ -39,6 +45,10 @@ class FootballStandingsAdapter(
         homeHighlightCode: String = "",
         awayHighlightCode: String = ""
     ) {
+        if (leagueKey != key) {
+            formByTeam = emptyMap()
+            formLoadAttempted = false
+        }
         leagueKey = key
         favorites = favs
         homeHighlight = homeHighlightCode.trim().uppercase(Locale.US)
@@ -52,6 +62,7 @@ class FootballStandingsAdapter(
             group.entries.forEach { built.add(Row.EntryRow(it)) }
         }
         rows = built
+        formLoadAttempted = false
         notifyDataSetChanged()
     }
 
@@ -139,6 +150,8 @@ class FootballStandingsAdapter(
             b.tvGd.text = entry.goalDiff
             b.tvPts.text = entry.points.toString()
 
+            bindFormStrip(ctx, entry, code)
+
             val logoKey = "${leagueKey}_${entry.team.code}"
             b.ivClubLogo.tag = logoKey
             val cached = FootballRepository.getCachedLogoBitmap(ctx, logoKey)
@@ -158,10 +171,141 @@ class FootballStandingsAdapter(
                 if (code.isNotBlank()) onClubTapped(code)
             }
         }
+
+        private fun bindFormStrip(ctx: Context, entry: FootballStandingEntry, code: String) {
+            ensureFormMap(ctx)
+            val drawsEnabled = leagueAllowsDraws(leagueKey)
+            val rawForm = entry.team.form.ifBlank { formByTeam[code].orEmpty() }
+            val results = lastFiveResults(rawForm, drawsEnabled)
+            val chips = listOf(b.tvForm1, b.tvForm2, b.tvForm3, b.tvForm4, b.tvForm5)
+
+            if (results.isEmpty()) {
+                b.layoutFormStrip.visibility = View.GONE
+                chips.forEach { chip ->
+                    chip.visibility = View.GONE
+                    chip.text = ""
+                    chip.background = null
+                }
+                b.layoutFormStrip.contentDescription = null
+                return
+            }
+
+            b.layoutFormStrip.visibility = View.VISIBLE
+            val summary = results.joinToString("")
+            b.layoutFormStrip.contentDescription = if (drawsEnabled) {
+                "Form 5 Laga W-D-L $summary"
+            } else {
+                "Form 5 Laga W-L $summary"
+            }
+            chips.forEachIndexed { index, chip ->
+                val result = results.getOrNull(index)
+                if (result == null) {
+                    chip.visibility = View.GONE
+                    chip.text = ""
+                    chip.background = null
+                } else {
+                    chip.visibility = View.VISIBLE
+                    chip.text = result.toString()
+                    chip.setBackgroundResource(formChipBackground(result))
+                }
+            }
+        }
+    }
+
+    private fun ensureFormMap(ctx: Context) {
+        if (formLoadAttempted) return
+        formLoadAttempted = true
+        formByTeam = runCatching { loadFormMap(ctx, leagueKey) }.getOrDefault(emptyMap())
+    }
+
+    private fun loadFormMap(ctx: Context, key: String): Map<String, String> {
+        val league = FootballLeague.fromKey(key)
+        val feed = FootballRepository.loadCachedSchedule(ctx, league) ?: return emptyMap()
+        val drawsEnabled = leagueAllowsDraws(key)
+        val map = mutableMapOf<String, String>()
+
+        fun remember(code: String, form: String) {
+            val normalizedCode = code.trim().uppercase(Locale.US)
+            val cleaned = lastFiveResults(form, drawsEnabled).joinToString("")
+            if (normalizedCode.isNotBlank() && cleaned.isNotBlank() && !map.containsKey(normalizedCode)) {
+                map[normalizedCode] = cleaned
+            }
+        }
+
+        (feed.games + feed.recentResults).forEach { game ->
+            remember(game.home.code, game.home.form)
+            remember(game.away.code, game.away.form)
+        }
+
+        val codes = (feed.games + feed.recentResults)
+            .flatMap { listOf(it.home.code, it.away.code) }
+            .map { it.trim().uppercase(Locale.US) }
+            .filter { it.isNotBlank() }
+            .toSet()
+        codes.forEach { code ->
+            if (!map.containsKey(code)) {
+                val computed = computeFormFromResults(code, feed.recentResults, drawsEnabled)
+                if (computed.isNotBlank()) map[code] = computed
+            }
+        }
+        return map
     }
 
     companion object {
         private const val TYPE_HEADER = 0
         private const val TYPE_ENTRY = 1
+
+        internal fun leagueAllowsDraws(leagueKey: String): Boolean {
+            // Football standings in this app (EPL, Serie A, UCL) are draw-enabled.
+            // Keep a W-L path for any future no-draw table keyed outside FootballLeague.
+            return FootballLeague.values().any { it.key == leagueKey || it.slug == leagueKey }
+        }
+
+        internal fun lastFiveResults(raw: String, drawsEnabled: Boolean): List<Char> {
+            if (raw.isBlank()) return emptyList()
+            val letters = raw.uppercase(Locale.US).mapNotNull { ch ->
+                when (ch) {
+                    'W' -> 'W'
+                    'L' -> 'L'
+                    'D', 'T' -> if (drawsEnabled) 'D' else null
+                    else -> null
+                }
+            }
+            return letters.takeLast(5)
+        }
+
+        internal fun computeFormFromResults(
+            code: String,
+            games: List<FootballGame>,
+            drawsEnabled: Boolean
+        ): String {
+            val finished = games.filter { game ->
+                FeedStatusHelper.normalizeStatus(game.status) == FeedStatusHelper.STATUS_FINAL &&
+                    (game.home.code.equals(code, ignoreCase = true) ||
+                        game.away.code.equals(code, ignoreCase = true))
+            }.sortedBy { it.kickoffEpoch }
+
+            return finished.takeLast(5).mapNotNull { game ->
+                val homeScore = game.home.score.toIntOrNull() ?: return@mapNotNull null
+                val awayScore = game.away.score.toIntOrNull() ?: return@mapNotNull null
+                val isHome = game.home.code.equals(code, ignoreCase = true)
+                val goalsFor = if (isHome) homeScore else awayScore
+                val goalsAgainst = if (isHome) awayScore else homeScore
+                when {
+                    goalsFor > goalsAgainst -> 'W'
+                    goalsFor < goalsAgainst -> 'L'
+                    drawsEnabled -> 'D'
+                    else -> null
+                }
+            }.joinToString("")
+        }
+
+        private fun formChipBackground(result: Char): Int {
+            return when (result) {
+                'W' -> R.drawable.bg_form_w
+                'D' -> R.drawable.bg_form_d
+                else -> R.drawable.bg_form_l
+            }
+        }
     }
 }
