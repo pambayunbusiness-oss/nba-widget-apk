@@ -56,6 +56,21 @@ class NbaMatchStandingsFragment : Fragment(), MatchDetailListener {
         (activity as? MatchDetailActivity)?.latestDetail?.let { onGameDetailUpdated(it) }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (standingsFeed == null && _binding != null) {
+            loadStandings(forceFetch = true, preferEspn = false)
+        }
+        (activity as? MatchDetailActivity)?.latestDetail?.let { onGameDetailUpdated(it) }
+    }
+
+    override fun onPause() {
+        loadGeneration += 1
+        loadJob?.cancel()
+        loadJob = null
+        super.onPause()
+    }
+
     fun refreshFromHost(preferEspn: Boolean) {
         if (_binding == null) return
         loadStandings(forceFetch = true, preferEspn = preferEspn)

@@ -84,16 +84,20 @@ class MainActivity : AppCompatActivity() {
             refreshAll(forceRefresh = true)
         }
 
-        // Instant offline cache load
-        NbaRepository.loadCachedSchedule(this)?.let {
-            scheduleFeed = it
-            updateHeaderStatusForActiveSport()
+        lifecycleScope.launch {
+            val cachedSchedule = withContext(Dispatchers.Default) {
+                NbaRepository.loadCachedSchedule(this@MainActivity)
+            }
+            val cachedResults = withContext(Dispatchers.Default) {
+                NbaRepository.loadCachedSeasonResults(this@MainActivity)
+            }
+            cachedSchedule?.let {
+                scheduleFeed = it
+                updateHeaderStatusForActiveSport()
+            }
+            cachedResults?.let { seasonResultsFeed = it }
+            refreshAll(forceRefresh = false)
         }
-        NbaRepository.loadCachedSeasonResults(this)?.let {
-            seasonResultsFeed = it
-        }
-
-        refreshAll(forceRefresh = false)
     }
 
     override fun onNewIntent(intent: Intent) {
