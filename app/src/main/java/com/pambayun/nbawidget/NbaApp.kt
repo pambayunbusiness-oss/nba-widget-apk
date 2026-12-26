@@ -7,7 +7,8 @@ import com.pambayun.nbawidget.widget.NbaSyncWorker
 class NbaApp : Application() {
     override fun onCreate() {
         super.onCreate()
-        com.pambayun.nbawidget.data.DataSaverMode.applyBackgroundWorkPolicy(this)
+        NbaSyncWorker.schedulePeriodic(this)
+        FootballSyncWorker.schedulePeriodic(this)
         com.pambayun.nbawidget.widget.WidgetCacheHydrator.hydrateAndRefreshWidgets(this)
     }
 }

@@ -9,7 +9,6 @@ import androidx.viewpager2.adapter.FragmentStateAdapter
 import com.google.android.material.tabs.TabLayoutMediator
 import com.pambayun.nbawidget.R
 import com.google.android.material.tabs.TabLayout
-import com.pambayun.nbawidget.data.DataSaverMode
 import com.pambayun.nbawidget.data.FeedStatusHelper
 import com.pambayun.nbawidget.data.GameDetail
 import com.pambayun.nbawidget.data.NbaRepository
@@ -134,10 +133,6 @@ class MatchDetailActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (!ownsLaunchGuard || eventId.isEmpty() || loadJob?.isActive == true) return
-        if (DataSaverMode.isEnabled(this) && latestDetail != null) {
-            maybeStartLivePolling()
-            return
-        }
         val latestStatus = FeedStatusHelper.normalizeStatus(latestDetail?.status.orEmpty())
         val launchLive = FeedStatusHelper.normalizeStatus(intent.getStringExtra(EXTRA_STATUS).orEmpty()) ==
             FeedStatusHelper.STATUS_LIVE
@@ -202,8 +197,7 @@ class MatchDetailActivity : AppCompatActivity() {
             val inActiveWindow = tipoff > 0L &&
                 nowEpoch >= tipoff - 5L * 60L &&
                 nowEpoch <= tipoff + 18L * 3600L
-            val dataSaverBlocksAuto = DataSaverMode.isEnabled(this@MatchDetailActivity) && cached != null
-            if (allowNetwork && !dataSaverBlocksAuto && (needsLiveFallback || cached == null || inActiveWindow || (emptyBox && needsLiveFallback))) {
+            if (allowNetwork && (needsLiveFallback || cached == null || inActiveWindow || (emptyBox && needsLiveFallback))) {
                 fetchLatestDetail(forceRefresh = false, generation = generation, showProgress = cached == null)
             } else {
                 liveSyncCompleted = true
@@ -284,11 +278,6 @@ class MatchDetailActivity : AppCompatActivity() {
 
     private fun maybeStartLivePolling() {
         if (eventId.isEmpty() || isFinishing || isDestroyed) return
-        if (DataSaverMode.isEnabled(this)) {
-            livePollJob?.cancel()
-            livePollJob = null
-            return
-        }
         val status = FeedStatusHelper.normalizeStatus(
             latestDetail?.status ?: intent.getStringExtra(EXTRA_STATUS).orEmpty()
         )
@@ -308,7 +297,6 @@ class MatchDetailActivity : AppCompatActivity() {
             while (isActive) {
                 delay(LIVE_POLL_INTERVAL_MS)
                 if (isFinishing || isDestroyed) break
-                if (DataSaverMode.isEnabled(this@MatchDetailActivity)) break
                 val currentStatus = FeedStatusHelper.normalizeStatus(latestDetail?.status.orEmpty())
                 if (currentStatus == FeedStatusHelper.STATUS_FINAL) break
                 if (loadJob?.isActive == true) continue

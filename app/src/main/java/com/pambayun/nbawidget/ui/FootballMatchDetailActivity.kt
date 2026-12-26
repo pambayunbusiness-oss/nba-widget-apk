@@ -15,7 +15,6 @@ import androidx.viewpager2.adapter.FragmentStateAdapter
 import com.google.android.material.tabs.TabLayout
 import com.google.android.material.tabs.TabLayoutMediator
 import com.pambayun.nbawidget.R
-import com.pambayun.nbawidget.data.DataSaverMode
 import com.pambayun.nbawidget.data.FeedStatusHelper
 import com.pambayun.nbawidget.data.FootballGameDetail
 import com.pambayun.nbawidget.data.FootballLeague
@@ -146,7 +145,6 @@ class FootballMatchDetailActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (!ownsLaunchGuard || eventId.isEmpty() || loadJob?.isActive == true) return
-        if (DataSaverMode.isEnabled(this) && latestPrepared != null) return
         val latestStatus = FeedStatusHelper.normalizeStatus(latestPrepared?.detail?.status.orEmpty())
         val launchLive = FeedStatusHelper.normalizeStatus(intent.getStringExtra(EXTRA_STATUS).orEmpty()) ==
             FeedStatusHelper.STATUS_LIVE
@@ -201,8 +199,7 @@ class FootballMatchDetailActivity : AppCompatActivity() {
             val needsLiveFallback = cachedStatus == FeedStatusHelper.STATUS_LIVE ||
                 launchStatus == FeedStatusHelper.STATUS_LIVE
             val missingLocalArchive = cached == null
-            val dataSaverBlocksAuto = DataSaverMode.isEnabled(this@FootballMatchDetailActivity) && cached != null
-            if (allowNetwork && !dataSaverBlocksAuto && (needsLiveFallback || missingLocalArchive)) {
+            if (allowNetwork && (needsLiveFallback || missingLocalArchive)) {
                 fetchLatestDetail(forceRefresh = false, generation = generation)
             } else {
                 liveSyncCompleted = true

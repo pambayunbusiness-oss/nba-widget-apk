@@ -79,8 +79,8 @@ private class FootballWidgetRemoteViewsFactory(
                 return
             }
             standings = emptyList()
-            // Always hydrate from the persisted disk snapshot. Favorit / Quick Pin only restyle
-            // or reorder rows; they must not empty the widget when a network fetch is skipped.
+            // Always hydrate from the persisted disk snapshot when in-memory rows are empty.
+            // Favorit / Quick Pin only restyle or reorder rows; they must not empty the widget.
             val cached = FootballRepository.loadScheduleForWidget(context, league)
             val rawGames = cached?.games.orEmpty()
             val upcoming = if (rawGames.isNotEmpty()) {
