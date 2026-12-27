@@ -16,15 +16,20 @@ import android.text.TextPaint
 import androidx.core.content.FileProvider
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import com.pambayun.nbawidget.data.DeterministicMatchNarrativeBuilder
 import com.pambayun.nbawidget.data.FootballGameDetail
 import com.pambayun.nbawidget.data.GameDetail
 import com.pambayun.nbawidget.data.MatchMomentSummary
+import com.pambayun.nbawidget.data.MatchNarrative
+import com.pambayun.nbawidget.data.MatchNarrativeRequest
+import com.pambayun.nbawidget.data.MatchNarrativeResolver
 import com.pambayun.nbawidget.data.NbaJsonParser
 import com.pambayun.nbawidget.data.PlayerBoxScore
 import com.pambayun.nbawidget.data.PreparedFootballMatch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
 import java.io.File
 import java.io.FileOutputStream
 
@@ -33,6 +38,7 @@ object MatchCardShare {
     private const val FALLBACK_MOMENTS = "Momen kunci belum tersedia"
     private const val CARD_WIDTH = 720
     private const val CARD_PADDING = 36
+    private val footballShareInFlight = AtomicBoolean(false)
 
     fun shareNba(context: Context, detail: GameDetail?, fallback: NbaShareFallback) {
         val text = buildNbaCard(detail, fallback)
@@ -43,10 +49,64 @@ object MatchCardShare {
         context: Context,
         prepared: PreparedFootballMatch?,
         detail: FootballGameDetail?,
-        fallback: FootballShareFallback
+        fallback: FootballShareFallback,
+        eventId: String = detail?.eventId ?: prepared?.detail?.eventId.orEmpty(),
+        leagueKey: String = detail?.leagueKey ?: prepared?.detail?.leagueKey.orEmpty()
     ) {
-        val text = buildFootballCard(prepared, detail, fallback)
-        shareCard(context, text, "football")
+        val owner = context as? LifecycleOwner
+        if (owner == null) {
+            val narrative = DeterministicMatchNarrativeBuilder().build(
+                narrativeRequest(context, prepared, detail, fallback, eventId, leagueKey)
+            )
+            shareCard(context, buildFootballCard(prepared, detail, fallback, narrative), "football")
+            return
+        }
+        if (!footballShareInFlight.compareAndSet(false, true)) return
+        owner.lifecycleScope.launch {
+            try {
+                val request = narrativeRequest(context, prepared, detail, fallback, eventId, leagueKey)
+                val narrative = withContext(Dispatchers.IO) {
+                    runCatching { MatchNarrativeResolver.resolve(request) }.getOrElse {
+                        DeterministicMatchNarrativeBuilder().build(request)
+                    }
+                }
+                val text = withContext(Dispatchers.Default) {
+                    buildFootballCard(prepared, detail, fallback, narrative)
+                }
+                val activity = context as? Activity
+                if (activity != null && (activity.isFinishing || activity.isDestroyed)) return@launch
+                shareCard(context, text, "football")
+            } finally {
+                footballShareInFlight.set(false)
+            }
+        }
+    }
+
+    private fun narrativeRequest(
+        context: Context,
+        prepared: PreparedFootballMatch?,
+        detail: FootballGameDetail?,
+        fallback: FootballShareFallback,
+        eventId: String,
+        leagueKey: String
+    ): MatchNarrativeRequest {
+        val resolved = detail ?: prepared?.detail
+        return MatchNarrativeRequest(
+            context = context.applicationContext,
+            eventId = eventId.ifBlank { resolved?.eventId.orEmpty() },
+            leagueKey = leagueKey.ifBlank { resolved?.leagueKey.orEmpty() },
+            detail = resolved,
+            prepared = prepared,
+            homeName = resolved?.home?.name?.ifBlank { fallback.homeName } ?: fallback.homeName,
+            awayName = resolved?.away?.name?.ifBlank { fallback.awayName } ?: fallback.awayName,
+            homeCode = resolved?.home?.code?.ifBlank { fallback.homeCode } ?: fallback.homeCode,
+            awayCode = resolved?.away?.code?.ifBlank { fallback.awayCode } ?: fallback.awayCode,
+            homeScore = resolved?.home?.score?.ifBlank { fallback.homeScore } ?: fallback.homeScore,
+            awayScore = resolved?.away?.score?.ifBlank { fallback.awayScore } ?: fallback.awayScore,
+            status = resolved?.status ?: fallback.status,
+            statusText = resolved?.statusText?.ifBlank { fallback.statusText } ?: fallback.statusText,
+            venue = resolved?.venue?.ifBlank { fallback.venue } ?: fallback.venue
+        )
     }
 
     private fun shareCard(context: Context, text: String, kind: String) {
@@ -148,7 +208,8 @@ object MatchCardShare {
     private fun buildFootballCard(
         prepared: PreparedFootballMatch?,
         detail: FootballGameDetail?,
-        fallback: FootballShareFallback
+        fallback: FootballShareFallback,
+        narrative: MatchNarrative?
     ): String {
         val resolved = detail ?: prepared?.detail
         val league = resolved?.leagueName?.ifBlank { fallback.leagueName } ?: fallback.leagueName
@@ -164,7 +225,7 @@ object MatchCardShare {
 
         val homeScorers = prepared?.homeScorerLines.orEmpty().map { it.displayText }.filter { it.isNotBlank() }
         val awayScorers = prepared?.awayScorerLines.orEmpty().map { it.displayText }.filter { it.isNotBlank() }
-        val moments = MatchMomentSummary.footballShareLines(resolved)
+        val moments = narrative?.shareLines().orEmpty()
 
         return buildString {
             appendLine("⚽ Kartu Pertandingan${if (league.isNotBlank()) " • $league" else ""}")
@@ -189,7 +250,7 @@ object MatchCardShare {
             if (lines.isEmpty()) {
                 append("• $FALLBACK_MOMENTS")
             } else {
-                lines.take(3).forEachIndexed { index, line ->
+                lines.take(4).forEachIndexed { index, line ->
                     if (index > 0) appendLine()
                     append("• $line")
                 }

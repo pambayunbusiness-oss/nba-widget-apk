@@ -101,7 +101,9 @@ class FootballMatchDetailActivity : AppCompatActivity() {
                     status = intent.getStringExtra(EXTRA_STATUS).orEmpty(),
                     statusText = intent.getStringExtra(EXTRA_STATUS_TEXT).orEmpty(),
                     venue = intent.getStringExtra(EXTRA_VENUE).orEmpty()
-                )
+                ),
+                eventId = eventId,
+                leagueKey = leagueKey
             )
         }
 
