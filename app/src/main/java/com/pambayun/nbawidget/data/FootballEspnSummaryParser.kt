@@ -20,13 +20,90 @@ object FootballEspnSummaryParser {
             else -> espnEvents
         }
         val mergedLineups = mergeRosters(detail, root, teamIdToCode)
+        val espnStats = parseEspnTeamStats(root)
         val enriched = FootballMatchEvents.enrich(
             detail.copy(
                 keyEvents = mergedEvents,
-                lineups = mergedLineups
+                lineups = mergedLineups,
+                homeStats = mergeTeamStats(detail.homeStats, espnStats.first),
+                awayStats = mergeTeamStats(detail.awayStats, espnStats.second)
             )
         )
         return enriched
+    }
+
+    private fun parseEspnTeamStats(root: JSONObject): Pair<FootballTeamStats, FootballTeamStats> {
+        val teams = root.optJSONObject("boxscore")?.optJSONArray("teams") ?: return FootballTeamStats() to FootballTeamStats()
+        var home = FootballTeamStats()
+        var away = FootballTeamStats()
+        for (i in 0 until teams.length()) {
+            val team = teams.optJSONObject(i) ?: continue
+            val parsed = parseEspnSideStats(team.optJSONArray("statistics"))
+            when (team.optString("homeAway", "").trim().lowercase(Locale.US)) {
+                "home" -> home = parsed
+                "away" -> away = parsed
+            }
+        }
+        return home to away
+    }
+
+    private fun parseEspnSideStats(arr: JSONArray?): FootballTeamStats {
+        if (arr == null) return FootballTeamStats()
+        val map = mutableMapOf<String, String>()
+        for (i in 0 until arr.length()) {
+            val st = arr.optJSONObject(i) ?: continue
+            val name = st.optString("name", "").trim()
+            if (name.isBlank()) continue
+            val display = st.optString("displayValue", "").trim()
+            val value = when {
+                display.isNotBlank() && !display.equals("null", ignoreCase = true) -> display
+                st.has("value") && !st.isNull("value") -> st.opt("value")?.toString()?.trim().orEmpty()
+                else -> ""
+            }
+            if (value.isNotBlank()) map[name] = value
+        }
+        fun pick(vararg keys: String): String {
+            keys.forEach { key ->
+                val raw = map[key]?.trim().orEmpty()
+                if (raw.isNotBlank() && raw != "-") return raw
+            }
+            return "-"
+        }
+        return FootballTeamStats(
+            possession = pick("possessionPct", "possession"),
+            shots = pick("totalShots", "shots"),
+            shotsOnTarget = pick("shotsOnTarget"),
+            corners = pick("wonCorners", "corners"),
+            fouls = pick("foulsCommitted", "fouls"),
+            yellowCards = pick("yellowCards"),
+            redCards = pick("redCards"),
+            offsides = pick("offsides"),
+            saves = pick("saves"),
+            passes = pick("totalPasses", "passes"),
+            passAccuracy = pick("passPct", "passAccuracy"),
+            accuratePasses = pick("accuratePasses")
+        )
+    }
+
+    private fun mergeTeamStats(existing: FootballTeamStats, incoming: FootballTeamStats): FootballTeamStats {
+        if (!incoming.hasAnyData()) return existing
+        if (!existing.hasAnyData()) return incoming
+        fun prefer(next: String, prev: String): String =
+            next.takeIf { it.isNotBlank() && it != "-" } ?: prev
+        return existing.copy(
+            possession = prefer(incoming.possession, existing.possession),
+            shots = prefer(incoming.shots, existing.shots),
+            shotsOnTarget = prefer(incoming.shotsOnTarget, existing.shotsOnTarget),
+            corners = prefer(incoming.corners, existing.corners),
+            fouls = prefer(incoming.fouls, existing.fouls),
+            yellowCards = prefer(incoming.yellowCards, existing.yellowCards),
+            redCards = prefer(incoming.redCards, existing.redCards),
+            offsides = prefer(incoming.offsides, existing.offsides),
+            saves = prefer(incoming.saves, existing.saves),
+            passes = prefer(incoming.passes, existing.passes),
+            passAccuracy = prefer(incoming.passAccuracy, existing.passAccuracy),
+            accuratePasses = prefer(incoming.accuratePasses, existing.accuratePasses)
+        )
     }
 
     private fun parseEspnKeyEvents(

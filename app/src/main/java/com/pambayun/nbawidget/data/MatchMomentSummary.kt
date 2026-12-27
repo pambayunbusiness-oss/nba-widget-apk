@@ -68,6 +68,67 @@ object MatchMomentSummary {
         return "Momen • ${parts.joinToString(" • ")}"
     }
 
+    fun footballShareLines(detail: FootballGameDetail?): List<String> {
+        if (detail == null) return emptyList()
+        val moments = mutableListOf<Pair<Int, String>>()
+        detail.goalScorers.forEach { scorer ->
+            val name = scorer.shortName.ifBlank { FootballMatchEvents.toShortName(scorer.playerName) }
+            val minute = FootballMatchEvents.formatMinute(scorer.minute).ifBlank { scorer.minute }
+            val marks = buildList {
+                if (scorer.penalty) add("P")
+                if (scorer.ownGoal) add("OG")
+            }
+            val suffix = if (marks.isEmpty()) "" else " (${marks.joinToString(",")})"
+            val line = listOf("Gol", scorer.team, name, minute).filter { it.isNotBlank() }.joinToString(" ") + suffix
+            moments.add(FootballMatchEvents.minuteSortKey(scorer.minute) to line)
+        }
+        if (moments.isEmpty()) {
+            detail.keyEvents.filter { isGoalEvent(it) }.forEach { event ->
+                val name = extractGoalName(event) ?: event.team
+                val minute = FootballMatchEvents.formatMinute(event.clock).ifBlank { event.clock }
+                val marks = buildList {
+                    if (isPenaltyEvent(event)) add("P")
+                    if (isOwnGoalEvent(event)) add("OG")
+                }
+                val suffix = if (marks.isEmpty()) "" else " (${marks.joinToString(",")})"
+                val line = listOf("Gol", event.team, name, minute).filter { it.isNotBlank() }.joinToString(" ") + suffix
+                moments.add(event.sequence to line)
+            }
+        }
+        detail.keyEvents.filter { isRedCardEvent(it) }.forEach { event ->
+            val name = extractCardName(event.text).ifBlank { event.team }
+            val short = FootballMatchEvents.toShortName(name)
+            val minute = FootballMatchEvents.formatMinute(event.clock).ifBlank { event.clock }
+            val line = listOf("Merah", event.team, short, minute).filter { it.isNotBlank() }.joinToString(" ")
+            moments.add((FootballMatchEvents.minuteSortKey(event.clock).takeIf { it > 0 } ?: event.sequence) to line)
+        }
+        val ordered = moments
+            .distinctBy { it.second }
+            .sortedBy { it.first }
+            .map { it.second }
+            .filter { it.isNotBlank() }
+        if (ordered.isEmpty()) return emptyList()
+        return if (ordered.size <= 3) ordered else ordered.takeLast(3)
+    }
+
+    fun nbaShareLines(detail: GameDetail?): List<String> {
+        if (detail == null) return emptyList()
+        val plays = chronologicalPlays(detail.playByPlay).filter { it.scoringPlay }
+        if (plays.isNotEmpty()) {
+            val picked = if (plays.size <= 3) plays else plays.takeLast(3)
+            return picked.map { play ->
+                val clock = play.clock.ifBlank { play.periodLabel.ifBlank { "Q${play.period}" } }
+                val team = play.team.ifBlank { "" }
+                val text = play.text.trim().replace(Regex("\\s+"), " ").take(72)
+                listOf(clock, team, text.ifBlank { "${play.awayScore}-${play.homeScore}" })
+                    .filter { it.isNotBlank() }
+                    .joinToString(" • ")
+            }
+        }
+        val summary = nbaLine(detail).removePrefix("Momentum • ").trim()
+        return if (summary.isBlank()) emptyList() else listOf(summary)
+    }
+
     fun nbaSignature(detail: GameDetail): String {
         val last = detail.playByPlay.maxByOrNull { it.sequence }
         return listOf(

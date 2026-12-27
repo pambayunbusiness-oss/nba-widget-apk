@@ -53,17 +53,17 @@ class TeamStatsFragment : Fragment(), MatchDetailListener {
             detail.awayStats.steals,
             detail.awayStats.blocks,
             detail.awayStats.turnovers,
-            detail.awayStats.fgPct,
-            detail.awayStats.threePct,
-            detail.awayStats.ftPct,
+            detail.awayStats.fgMadeAtt,
+            detail.awayStats.threeMadeAtt,
+            detail.awayStats.ftMadeAtt,
             detail.homeStats.rebounds,
             detail.homeStats.assists,
             detail.homeStats.steals,
             detail.homeStats.blocks,
             detail.homeStats.turnovers,
-            detail.homeStats.fgPct,
-            detail.homeStats.threePct,
-            detail.homeStats.ftPct
+            detail.homeStats.fgMadeAtt,
+            detail.homeStats.threeMadeAtt,
+            detail.homeStats.ftMadeAtt
         ).joinToString("|")
         if (signature == lastStatsSignature && binding.containerTeamStats.childCount > 0) {
             return
@@ -90,9 +90,9 @@ class TeamStatsFragment : Fragment(), MatchDetailListener {
             StatRow("Steals", away.steals, home.steals, lowerIsBetter = false),
             StatRow("Blocks", away.blocks, home.blocks, lowerIsBetter = false),
             StatRow("Turnovers", away.turnovers, home.turnovers, lowerIsBetter = true),
-            StatRow("FG%", away.fgPct, home.fgPct, lowerIsBetter = false),
-            StatRow("3P%", away.threePct, home.threePct, lowerIsBetter = false),
-            StatRow("FT%", away.ftPct, home.ftPct, lowerIsBetter = false)
+            StatRow("FG", rawMadeAtt(away.fgMadeAtt), rawMadeAtt(home.fgMadeAtt), lowerIsBetter = false),
+            StatRow("3P", rawMadeAtt(away.threeMadeAtt), rawMadeAtt(home.threeMadeAtt), lowerIsBetter = false),
+            StatRow("FT", rawMadeAtt(away.ftMadeAtt), rawMadeAtt(home.ftMadeAtt), lowerIsBetter = false)
         )
 
         val highlightIndexes = mostProminentDiffIndexes(rows)
@@ -171,13 +171,27 @@ class TeamStatsFragment : Fragment(), MatchDetailListener {
         return isNumericStat(awayVal) && isNumericStat(homeVal)
     }
 
+    private fun rawMadeAtt(raw: String): String {
+        val cleaned = raw.trim()
+        return if (cleaned.isBlank() || cleaned == "-") "-" else cleaned
+    }
+
     private fun isNumericStat(raw: String): Boolean {
         val cleaned = raw.replace("%", "").trim()
-        return cleaned.isNotBlank() && cleaned != "-" && cleaned.toFloatOrNull() != null
+        if (cleaned.isBlank() || cleaned == "-") return false
+        if (cleaned.contains("-")) {
+            val made = cleaned.substringBefore("-").trim()
+            return made.toFloatOrNull() != null
+        }
+        return cleaned.toFloatOrNull() != null
     }
 
     private fun parseNumeric(raw: String): Float {
-        return raw.replace("%", "").trim().toFloatOrNull() ?: 0f
+        val cleaned = raw.replace("%", "").trim()
+        if (cleaned.contains("-")) {
+            return cleaned.substringBefore("-").trim().toFloatOrNull() ?: 0f
+        }
+        return cleaned.toFloatOrNull() ?: 0f
     }
 
     private data class StatRow(

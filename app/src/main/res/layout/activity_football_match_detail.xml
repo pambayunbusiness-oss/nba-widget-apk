@@ -290,7 +290,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
 
-    <!-- Tabs: Lineups | Odds | H2H -->
+    <!-- Tabs: Lineups | Stats | Odds | H2H | Standings -->
     <com.google.android.material.tabs.TabLayout
         android:id="@+id/tab_layout"
         android:layout_width="match_parent"
@@ -298,7 +298,7 @@
         android:background="@color/bg_dark_purple"
         app:tabIndicatorColor="@color/accent_favorite_green"
         app:tabIndicatorHeight="3dp"
-        app:tabMode="fixed"
+        app:tabMode="scrollable"
         app:tabSelectedTextColor="@color/accent_favorite_green"
         app:tabTextColor="@color/text_secondary" />
 

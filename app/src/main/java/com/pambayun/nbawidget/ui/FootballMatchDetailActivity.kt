@@ -106,13 +106,14 @@ class FootballMatchDetailActivity : AppCompatActivity() {
         }
 
         binding.viewPager.adapter = FootballDetailPagerAdapter(this)
-        binding.viewPager.offscreenPageLimit = 3
+        binding.viewPager.offscreenPageLimit = 4
 
         TabLayoutMediator(binding.tabLayout, binding.viewPager) { tab, position ->
             tab.text = when (position) {
                 0 -> getString(R.string.tab_lineups)
-                1 -> getString(R.string.tab_odds)
-                2 -> getString(R.string.tab_h2h)
+                1 -> getString(R.string.tab_stats)
+                2 -> getString(R.string.tab_odds)
+                3 -> getString(R.string.tab_h2h)
                 else -> getString(R.string.tab_standings)
             }
         }.attach()
@@ -490,7 +491,23 @@ class FootballMatchDetailActivity : AppCompatActivity() {
             detail.lineups.home?.starters.orEmpty().joinToString(",") { it.athleteId.orEmpty() + it.jersey },
             detail.lineups.away?.starters.orEmpty().joinToString(",") { it.athleteId.orEmpty() + it.jersey },
             detail.lineups.home?.substitutes.orEmpty().joinToString(",") { it.athleteId.orEmpty() + it.subbedIn },
-            detail.lineups.away?.substitutes.orEmpty().joinToString(",") { it.athleteId.orEmpty() + it.subbedIn }
+            detail.lineups.away?.substitutes.orEmpty().joinToString(",") { it.athleteId.orEmpty() + it.subbedIn },
+            detail.homeStats.possession,
+            detail.homeStats.shots,
+            detail.homeStats.shotsOnTarget,
+            detail.homeStats.corners,
+            detail.homeStats.fouls,
+            detail.homeStats.yellowCards,
+            detail.homeStats.redCards,
+            detail.homeStats.saves,
+            detail.awayStats.possession,
+            detail.awayStats.shots,
+            detail.awayStats.shotsOnTarget,
+            detail.awayStats.corners,
+            detail.awayStats.fouls,
+            detail.awayStats.yellowCards,
+            detail.awayStats.redCards,
+            detail.awayStats.saves
         ).joinToString("|")
     }
 
@@ -583,11 +600,12 @@ class FootballMatchDetailActivity : AppCompatActivity() {
     }
 
     private class FootballDetailPagerAdapter(activity: AppCompatActivity) : FragmentStateAdapter(activity) {
-        override fun getItemCount(): Int = 4
+        override fun getItemCount(): Int = 5
         override fun createFragment(position: Int): Fragment = when (position) {
             0 -> FootballLineupsFragment()
-            1 -> FootballOddsFragment()
-            2 -> FootballH2hFragment()
+            1 -> FootballStatsFragment()
+            2 -> FootballOddsFragment()
+            3 -> FootballH2hFragment()
             else -> FootballMatchStandingsFragment()
         }
     }

@@ -49,8 +49,11 @@
     <string name="tab_standings">Standings</string>
     <string name="tab_knockout">Knockout</string>
     <string name="tab_lineups">Lineups</string>
+    <string name="tab_stats">Stats</string>
     <string name="tab_h2h">H2H</string>
     <string name="lineup_unavailable">Lineup belum diumumkan</string>
+    <string name="football_stats_unavailable">Statistik pertandingan belum tersedia</string>
+    <string name="football_stats_unavailable_hint">Perbandingan penguasaan, tembakan, dan statistik lain akan muncul saat feed ESPN atau cache laga sudah terisi.</string>
     <string name="h2h_unavailable">Data Head-to-Head belum tersedia</string>
     <string name="football_standings_empty">Data klasemen belum tersedia saat ini</string>
 </resources>
