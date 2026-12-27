@@ -13,11 +13,11 @@ import java.nio.file.StandardCopyOption
  */
 internal object AtomicFiles {
 
-    fun writeText(target: File, content: String) {
-        val parent = target.parentFile ?: return
+    fun writeText(target: File, content: String): Boolean {
+        val parent = target.parentFile ?: return false
         if (!parent.exists()) parent.mkdirs()
         val tmp = File(parent, "${target.name}.${System.nanoTime()}.tmp")
-        try {
+        return try {
             FileOutputStream(tmp).use { out ->
                 out.write(content.toByteArray(Charsets.UTF_8))
                 out.fd.sync()
@@ -36,8 +36,10 @@ internal object AtomicFiles {
                     StandardCopyOption.REPLACE_EXISTING
                 )
             }
+            true
         } catch (_: Exception) {
             runCatching { tmp.delete() }
+            false
         } finally {
             if (tmp.exists()) runCatching { tmp.delete() }
         }

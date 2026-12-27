@@ -45,7 +45,7 @@ class FootballSyncWorker(
                     anyFreshSuccess = true
                 }
                 if (WidgetPresence.hasFootballWidgets(applicationContext, league)) {
-                    FootballWidgetRenderer.updateLeagueWidgets(
+                    FootballWidgetRenderer.updateLeagueWidgetsNow(
                         context = applicationContext,
                         league = league,
                         feed = feed,
@@ -82,7 +82,7 @@ class FootballSyncWorker(
                 throw cancelled
             } catch (_: Exception) {
                 runCatching {
-                    FootballWidgetRenderer.updateLeagueWidgets(
+                    FootballWidgetRenderer.updateLeagueWidgetsNow(
                         context = applicationContext,
                         league = league,
                         isSyncing = false,
@@ -132,7 +132,7 @@ class FootballSyncWorker(
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(
                 IMMEDIATE_WORK_NAME,
-                ExistingWorkPolicy.REPLACE,
+                if (forceRefresh) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
                 request
             )
         }

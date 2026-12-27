@@ -62,7 +62,7 @@ object FootballWidgetRenderer {
                 forceRefresh = forceRefresh || previous?.forceRefresh == true
             )
         }
-        WidgetUpdateDebouncer.scheduleRender(key) {
+        WidgetUpdateDebouncer.scheduleRender(key, immediate = forceRefresh) {
             val request = synchronized(this) { pendingLeague.remove(key) } ?: return@scheduleRender
             renderLeagueWidgetsNow(
                 context = request.context,
@@ -83,8 +83,15 @@ object FootballWidgetRenderer {
         forceRefresh: Boolean = false
     ) {
         val appContext = context.applicationContext
+        val key = "football-${league.key}"
+        WidgetUpdateDebouncer.cancelRender(key)
+        synchronized(this) { pendingLeague.remove(key) }
         if (WidgetUpdateDebouncer.isWidgetThread()) {
             renderLeagueWidgetsNow(appContext, league, feed, isSyncing, forceRefresh, null)
+        } else if (forceRefresh) {
+            WidgetUpdateDebouncer.postAtFront {
+                renderLeagueWidgetsNow(appContext, league, feed, isSyncing, forceRefresh, null)
+            }
         } else {
             WidgetUpdateDebouncer.postSerialized {
                 renderLeagueWidgetsNow(appContext, league, feed, isSyncing, forceRefresh, null)
@@ -152,7 +159,13 @@ object FootballWidgetRenderer {
         )
         val signatureKey = "football-${league.key}"
         if (WidgetUpdateDebouncer.shouldSkip(signatureKey, signature, forceRefresh)) {
-            WidgetUpdateDebouncer.notifyViewDataChanged(manager, widgetIds, R.id.widget_list, signatureKey)
+            WidgetUpdateDebouncer.notifyViewDataChanged(
+                manager,
+                widgetIds,
+                R.id.widget_list,
+                signatureKey,
+                immediate = forceRefresh
+            )
             return
         }
 
@@ -280,7 +293,8 @@ object FootballWidgetRenderer {
             manager,
             widgetIds,
             R.id.widget_list,
-            signatureKey
+            signatureKey,
+            immediate = forceRefresh
         )
     }
 

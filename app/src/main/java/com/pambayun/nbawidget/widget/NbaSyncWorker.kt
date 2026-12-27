@@ -25,7 +25,7 @@ class NbaSyncWorker(
         return try {
             val feed = NbaRepository.fetchSchedule(applicationContext, forceRefresh = forceRefresh)
             if (WidgetPresence.hasNbaWidgets(applicationContext)) {
-                WidgetRenderer.updateAllWidgets(
+                WidgetRenderer.updateAllWidgetsNow(
                     context = applicationContext,
                     feed = feed,
                     isSyncing = false,
@@ -47,7 +47,7 @@ class NbaSyncWorker(
             throw cancelled
         } catch (_: Exception) {
             runCatching {
-                WidgetRenderer.updateAllWidgets(
+                WidgetRenderer.updateAllWidgetsNow(
                     context = applicationContext,
                     isSyncing = false,
                     forceRefresh = false
@@ -85,7 +85,7 @@ class NbaSyncWorker(
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(
                 IMMEDIATE_WORK_NAME,
-                ExistingWorkPolicy.REPLACE,
+                if (forceRefresh) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
                 request
             )
         }

@@ -22,7 +22,7 @@ class SerieAWidgetProvider : AppWidgetProvider() {
     ) {
         super.onUpdate(context, appWidgetManager, appWidgetIds)
         if (appWidgetIds.isEmpty()) return
-        WidgetCacheHydrator.hydrateFromDisk(context)
+        WidgetCacheHydrator.hydrateFootballFromDisk(context, FootballLeague.SERIE_A)
         FootballWidgetRenderer.updateLeagueWidgetsNow(context, FootballLeague.SERIE_A, forceRefresh = false)
     }
 
@@ -52,7 +52,7 @@ class SerieAWidgetProvider : AppWidgetProvider() {
             },
             onUpdate = { appContext, ids, _ ->
                 if (ids.isNotEmpty()) {
-                    WidgetCacheHydrator.hydrateFromDisk(appContext)
+                    WidgetCacheHydrator.hydrateFootballFromDisk(appContext, FootballLeague.SERIE_A)
                     FootballWidgetRenderer.updateLeagueWidgetsNow(
                         appContext,
                         FootballLeague.SERIE_A,
@@ -64,15 +64,16 @@ class SerieAWidgetProvider : AppWidgetProvider() {
                 FootballWidgetRenderer.updateLeagueWidgetsNow(appContext, FootballLeague.SERIE_A)
             },
             onRefresh = { appContext ->
+                FootballSyncWorker.enqueueImmediate(
+                    appContext,
+                    priorityLeague = FootballLeague.SERIE_A,
+                    forceRefresh = true
+                )
+                WidgetCacheHydrator.hydrateFootballFromDisk(appContext, FootballLeague.SERIE_A)
                 FootballWidgetRenderer.updateLeagueWidgetsNow(
                     appContext,
                     FootballLeague.SERIE_A,
                     isSyncing = true,
-                    forceRefresh = true
-                )
-                FootballSyncWorker.enqueueImmediate(
-                    appContext,
-                    priorityLeague = FootballLeague.SERIE_A,
                     forceRefresh = true
                 )
             }

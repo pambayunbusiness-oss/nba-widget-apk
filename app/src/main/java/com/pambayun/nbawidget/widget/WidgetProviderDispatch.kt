@@ -4,12 +4,19 @@ import android.appwidget.AppWidgetManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Runs AppWidgetProvider broadcasts off the main thread with goAsync(), so disk
  * hydrate and RemoteViews work cannot stall the UI or launcher callback.
+ *
+ * The PendingResult is always finished within [GO_ASYNC_TIMEOUT_MS] so a busy
+ * widget thread cannot hold the broadcast past Android's ~10s ANR window.
+ * User refresh is posted to the front of the widget queue and is never dropped
+ * behind coalesced onUpdate work.
  */
 object WidgetProviderDispatch {
+    private const val GO_ASYNC_TIMEOUT_MS = 8_000L
 
     fun onReceive(
         receiver: BroadcastReceiver,
@@ -22,6 +29,13 @@ object WidgetProviderDispatch {
         onRefresh: (Context) -> Unit
     ) {
         val pending = receiver.goAsync()
+        val finished = AtomicBoolean(false)
+        fun finishOnce() {
+            if (finished.compareAndSet(false, true)) {
+                runCatching { pending.finish() }
+            }
+        }
+
         val appContext = context.applicationContext
         val action = intent.action
         val skipSync = intent.getBooleanExtra(NbaWidgetProvider.EXTRA_SKIP_SYNC, false)
@@ -30,7 +44,11 @@ object WidgetProviderDispatch {
             AppWidgetManager.EXTRA_APPWIDGET_ID,
             AppWidgetManager.INVALID_APPWIDGET_ID
         )
-        WidgetUpdateDebouncer.postSerialized {
+        val isRefresh = action == refreshAction
+
+        WidgetUpdateDebouncer.handler().postDelayed({ finishOnce() }, GO_ASYNC_TIMEOUT_MS)
+
+        val work = {
             try {
                 when (action) {
                     AppWidgetManager.ACTION_APPWIDGET_ENABLED -> onEnabled(appContext)
@@ -47,8 +65,14 @@ object WidgetProviderDispatch {
                     refreshAction -> onRefresh(appContext)
                 }
             } finally {
-                pending.finish()
+                finishOnce()
             }
+        }
+
+        if (isRefresh) {
+            WidgetUpdateDebouncer.postAtFront(work)
+        } else {
+            WidgetUpdateDebouncer.postSerialized(work)
         }
     }
 }

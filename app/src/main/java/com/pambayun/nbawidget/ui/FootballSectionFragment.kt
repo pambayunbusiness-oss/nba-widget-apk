@@ -38,11 +38,13 @@ import com.pambayun.nbawidget.widget.WidgetRenderer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 
 class FootballSectionFragment : Fragment() {
 
@@ -423,7 +425,8 @@ class FootballSectionFragment : Fragment() {
         renderActiveLeague()
         viewLifecycleOwner.lifecycleScope.launch {
             if (!scheduleCache.containsKey(league)) {
-                FootballRepository.loadCachedScheduleAsync(ctx, league)?.let { feed ->
+                (FootballRepository.loadScheduleForWidgetAsync(ctx, league)
+                    ?: FootballRepository.loadCachedScheduleAsync(ctx, league))?.let { feed ->
                     scheduleCache[league] = feed
                     FootballRepository.warmScheduleLogos(ctx, league, feed)
                 }
@@ -520,19 +523,41 @@ class FootballSectionFragment : Fragment() {
         refreshJob?.cancel()
         refreshJob = viewLifecycleOwner.lifecycleScope.launch {
             try {
-                if (refreshAllLeagues) {
-                    coroutineScope {
-                        FootballLeague.values().map { league ->
-                            async { refreshOneLeague(ctx, league, forceRefresh, generation) }
-                        }.awaitAll()
-                    }
+                val leaguesToPrime = if (refreshAllLeagues) {
+                    FootballLeague.values().toList()
                 } else {
-                    val league = activeFootballLeague() ?: return@launch
-                    refreshOneLeague(ctx, league, forceRefresh, generation)
+                    listOfNotNull(activeFootballLeague())
+                }
+                leaguesToPrime.forEach { league ->
+                    if (!scheduleCache.containsKey(league)) {
+                        FootballRepository.loadScheduleForWidgetAsync(ctx, league)?.let { feed ->
+                            scheduleCache[league] = feed
+                        }
+                    }
+                }
+                if (generation == refreshGeneration && _binding != null) {
+                    renderActiveLeague()
+                }
+
+                withTimeout(28_000L) {
+                    if (refreshAllLeagues) {
+                        coroutineScope {
+                            FootballLeague.values().map { league ->
+                                async { refreshOneLeague(ctx, league, forceRefresh, generation) }
+                            }.awaitAll()
+                        }
+                    } else {
+                        val league = activeFootballLeague() ?: return@withTimeout
+                        refreshOneLeague(ctx, league, forceRefresh, generation)
+                    }
                 }
                 if (generation == refreshGeneration && _binding != null) {
                     renderActiveLeague()
                     loadAllCapsuleLogos()
+                }
+            } catch (_: TimeoutCancellationException) {
+                if (generation == refreshGeneration && _binding != null) {
+                    renderActiveLeague()
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -720,7 +745,8 @@ class FootballSectionFragment : Fragment() {
         val league = activeFootballLeague() ?: return
         viewLifecycleOwner.lifecycleScope.launch {
             val mergedDisk = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                FootballRepository.loadCachedSchedule(ctx, league)
+                FootballRepository.loadScheduleForWidget(ctx, league)
+                    ?: FootballRepository.loadCachedSchedule(ctx, league)
             } ?: return@launch
             if (_binding == null || activeFootballLeague() != league) return@launch
             val current = scheduleCache[league]

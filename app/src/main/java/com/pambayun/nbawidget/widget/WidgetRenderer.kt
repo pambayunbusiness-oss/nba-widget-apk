@@ -51,7 +51,7 @@ object WidgetRenderer {
                 forceRefresh = forceRefresh || previous?.forceRefresh == true
             )
         }
-        WidgetUpdateDebouncer.scheduleRender("nba") {
+        WidgetUpdateDebouncer.scheduleRender("nba", immediate = forceRefresh) {
             val request = synchronized(this) {
                 val current = pendingNba
                 pendingNba = null
@@ -73,8 +73,14 @@ object WidgetRenderer {
         forceRefresh: Boolean = false
     ) {
         val appContext = context.applicationContext
+        WidgetUpdateDebouncer.cancelRender("nba")
+        synchronized(this) { pendingNba = null }
         if (WidgetUpdateDebouncer.isWidgetThread()) {
             renderAllWidgetsNow(appContext, feed, isSyncing, forceRefresh)
+        } else if (forceRefresh) {
+            WidgetUpdateDebouncer.postAtFront {
+                renderAllWidgetsNow(appContext, feed, isSyncing, forceRefresh)
+            }
         } else {
             WidgetUpdateDebouncer.postSerialized {
                 renderAllWidgetsNow(appContext, feed, isSyncing, forceRefresh)
@@ -136,7 +142,13 @@ object WidgetRenderer {
             context = context
         )
         if (WidgetUpdateDebouncer.shouldSkip("nba", signature, forceRefresh)) {
-            WidgetUpdateDebouncer.notifyViewDataChanged(manager, widgetIds, R.id.widget_list, "nba")
+            WidgetUpdateDebouncer.notifyViewDataChanged(
+                manager,
+                widgetIds,
+                R.id.widget_list,
+                "nba",
+                immediate = forceRefresh
+            )
             return
         }
 
@@ -236,7 +248,13 @@ object WidgetRenderer {
 
         WidgetUpdateDebouncer.rememberSignature("nba", signature)
         // Notify ListView factory to reload latest cached schedule, favorites, opacity, and row count
-        WidgetUpdateDebouncer.notifyViewDataChanged(manager, widgetIds, R.id.widget_list, "nba")
+        WidgetUpdateDebouncer.notifyViewDataChanged(
+            manager,
+            widgetIds,
+            R.id.widget_list,
+            "nba",
+            immediate = forceRefresh
+        )
     }
 
     /**
