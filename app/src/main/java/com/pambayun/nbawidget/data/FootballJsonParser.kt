@@ -375,7 +375,11 @@ object FootballJsonParser {
                     feedUpdatedAt = itemUpdatedAt,
                     feedUpdatedAtEpoch = itemUpdatedEpoch,
                     feedStale = feedStale || g.optBoolean("stale", false),
-                    fromCache = fromCache
+                    fromCache = fromCache,
+                    penHome = optNullableInt(g, "penHome"),
+                    penAway = optNullableInt(g, "penAway"),
+                    displayScore = optCleanString(g, "displayScore"),
+                    note = optCleanString(g, "note")
                 )
             )
         }

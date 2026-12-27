@@ -2,6 +2,8 @@ package com.pambayun.nbawidget.widget
 
 import android.content.Context
 import android.os.SystemClock
+import com.pambayun.nbawidget.data.FavoriteTeamCompetition
+import com.pambayun.nbawidget.data.FavoriteTeamScheduleStore
 import com.pambayun.nbawidget.data.FootballLeague
 import com.pambayun.nbawidget.data.FootballRepository
 import com.pambayun.nbawidget.data.NbaRepository
@@ -32,11 +34,23 @@ object WidgetCacheHydrator {
         runCatching { FootballRepository.loadCachedStandings(context, league) }
     }
 
+    fun hydrateFavoriteTeamFromDisk(context: Context) {
+        if (!WidgetPresence.hasFavoriteTeamWidgets(context)) return
+        if (!shouldHydrate("favorite-team")) return
+        FootballLeague.values().forEach { league ->
+            runCatching { FootballRepository.loadScheduleForWidget(context, league) }
+        }
+        FavoriteTeamCompetition.EXTRA.forEach { competition ->
+            runCatching { FavoriteTeamScheduleStore.loadFeed(context, competition) }
+        }
+    }
+
     fun hydrateFromDisk(context: Context) {
         hydrateNbaFromDisk(context)
         FootballLeague.values().forEach { league ->
             hydrateFootballFromDisk(context, league)
         }
+        hydrateFavoriteTeamFromDisk(context)
     }
 
     fun hydrateAndRefreshWidgets(context: Context) {
@@ -54,6 +68,15 @@ object WidgetCacheHydrator {
         if (WidgetPresence.hasAnyFootballWidgets(context)) {
             runCatching {
                 FootballWidgetRenderer.updateAllFootballWidgets(
+                    context = context,
+                    isSyncing = false,
+                    forceRefresh = false
+                )
+            }
+        }
+        if (WidgetPresence.hasFavoriteTeamWidgets(context)) {
+            runCatching {
+                FavoriteTeamWidgetRenderer.updateWidgets(
                     context = context,
                     isSyncing = false,
                     forceRefresh = false

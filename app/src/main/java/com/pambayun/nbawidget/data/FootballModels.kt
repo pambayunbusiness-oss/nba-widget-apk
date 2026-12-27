@@ -84,7 +84,11 @@ data class FootballGame(
     val feedStale: Boolean = false,
     val fromCache: Boolean = false,
     val isLiveOverride: Boolean = false,
-    val liveOverrideEpoch: Long = 0L
+    val liveOverrideEpoch: Long = 0L,
+    val penHome: Int? = null,
+    val penAway: Int? = null,
+    val displayScore: String = "",
+    val note: String = ""
 )
 
 data class FootballScheduleFeed(
