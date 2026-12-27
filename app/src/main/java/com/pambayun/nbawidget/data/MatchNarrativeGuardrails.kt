@@ -11,6 +11,12 @@ internal object MatchNarrativeGuardrails {
     private val GOAL_LIST_RE = Regex(
         """(?i)\b(pencetak gol|goal scorers?)\b"""
     )
+    private val DEBUG_RE = Regex(
+        """(?i)(umpan data|di cache|belum tersedia di cache|belum memuat|data belum tersedia|detail belum tersedia)"""
+    )
+    private val RAW_SLUG_RE = Regex(
+        """(?i)\b(?:\d{4}-\d{2}-[a-z0-9-]+|eng\.1|ita\.1|uefa\.champions|uefa\.europa)\b"""
+    )
     private val RAW_SCORER_LINE_RE = Regex(
         """(?i)^\s*(gol|goal)\s+[A-Z]{2,4}\s+"""
     )
@@ -64,6 +70,8 @@ internal object MatchNarrativeGuardrails {
             .filterNot { GOAL_LIST_RE.containsMatchIn(it) }
             .filterNot { RAW_SCORER_LINE_RE.containsMatchIn(it) }
             .filterNot { looksLikeRawScorerDump(it, scorerTokens) }
+            .filterNot { DEBUG_RE.containsMatchIn(it) }
+            .filterNot { RAW_SLUG_RE.containsMatchIn(it) }
             .filterNot { mentionsUnsupportedClaim(it, corpus) }
             .map { clip(it, 280) }
         if (sentences.isEmpty()) return null
@@ -76,7 +84,8 @@ internal object MatchNarrativeGuardrails {
             " yang ", " dan ", " pada ", " untuk ", " dengan ", " laga", " skor",
             " gol", " menit", " kartu", " belum", " imbang", " menang", " kedua tim",
             " babak", " tuan rumah", " klasemen", " peringkat", " penguasaan",
-            " tembakan", " kiper", " mencetak", " unggul", " tercatat"
+            " tembakan", " kiper", " mencetak", " unggul", " tercatat",
+            " menekan", " berbagi", " musim", " kompetisi", " imbang"
         )
         return markers.count { hay.contains(it) } >= 2
     }

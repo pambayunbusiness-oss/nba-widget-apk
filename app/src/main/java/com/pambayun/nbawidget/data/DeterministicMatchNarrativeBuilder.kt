@@ -15,10 +15,10 @@ class DeterministicMatchNarrativeBuilder : MatchNarrativeProvider {
     fun build(request: MatchNarrativeRequest): MatchNarrative {
         val facts = MatchNarrativeFacts.from(request)
         val blocks = listOf(
-            MatchNarrativeBlock(MatchNarrativeBlockId.OPENING, opening(request, facts)),
-            MatchNarrativeBlock(MatchNarrativeBlockId.TURNING_POINT, tactical(request, facts)),
-            MatchNarrativeBlock(MatchNarrativeBlockId.PRESSURE, crucial(request, facts)),
-            MatchNarrativeBlock(MatchNarrativeBlockId.OUTCOME, outcome(request, facts))
+            MatchNarrativeBlock(MatchNarrativeBlockId.OPENING, MatchNarrativeCopy.opening(request, facts)),
+            MatchNarrativeBlock(MatchNarrativeBlockId.TURNING_POINT, MatchNarrativeCopy.tactical(request, facts)),
+            MatchNarrativeBlock(MatchNarrativeBlockId.PRESSURE, MatchNarrativeCopy.crucial(request, facts)),
+            MatchNarrativeBlock(MatchNarrativeBlockId.OUTCOME, MatchNarrativeCopy.outcome(request, facts))
         )
         return MatchNarrative(
             eventId = request.eventId,
@@ -28,164 +28,6 @@ class DeterministicMatchNarrativeBuilder : MatchNarrativeProvider {
             blocks = blocks,
             evidenceCorpus = facts.corpus(request)
         )
-    }
-
-    private fun opening(request: MatchNarrativeRequest, facts: MatchNarrativeFacts): String {
-        if (facts.status == FeedStatusHelper.STATUS_PRE) {
-            val venue = request.venue.ifBlank { facts.detail?.venue.orEmpty() }
-            val where = if (venue.isNotBlank()) " di $venue" else ""
-            return "${request.homeName} vs ${request.awayName}$where belum dimulai. Belum ada gol pembuka atau momentum babak pertama yang tercatat."
-        }
-        val firstHalf = facts.goals.filter { it.firstHalf }
-        val first = facts.goals.firstOrNull()
-        val parts = mutableListOf<String>()
-        if (first != null) {
-            val leader = if (first.homeAfter > first.awayAfter) request.homeName else request.awayName
-            parts.add("$leader mencetak gol pembuka pada ${first.minute} (${first.homeAfter}-${first.awayAfter}).")
-        } else {
-            parts.add("Tidak ada gol pembuka yang tercatat di umpan data.")
-        }
-        val homeFh = firstHalf.count { it.homeGoal }
-        val awayFh = firstHalf.count { !it.homeGoal }
-        when {
-            homeFh > 0 && awayFh > 0 ->
-                parts.add("Babak pertama mencatat gol dari kedua tim: ${request.homeName} $homeFh, ${request.awayName} $awayFh.")
-            homeFh > 0 && first?.homeGoal == true && facts.goals.any { !it.homeGoal } ->
-                parts.add("${request.awayName} merespons setelah tertinggal, sementara ${request.homeName} sempat unggul lebih dulu.")
-            awayFh > 0 && first?.homeGoal == false && facts.goals.any { it.homeGoal } ->
-                parts.add("${request.homeName} merespons setelah tertinggal, sementara ${request.awayName} sempat unggul lebih dulu.")
-            homeFh > 0 && awayFh == 0 ->
-                parts.add("${request.homeName} menguasai momentum awal; ${request.awayName} belum membalas dengan gol di babak pertama.")
-            awayFh > 0 && homeFh == 0 ->
-                parts.add("${request.awayName} menguasai momentum awal; ${request.homeName} belum membalas dengan gol di babak pertama.")
-            facts.goals.isNotEmpty() ->
-                parts.add("Gol tercatat setelah turun minum; babak pertama tidak menyisakan gol di umpan data.")
-            else ->
-                parts.add("Kedua tim belum mencatatkan gol; momentum awal hanya bisa dibaca dari skor ${facts.homeScore}-${facts.awayScore}.")
-        }
-        return parts.joinToString(" ")
-    }
-
-    private fun tactical(request: MatchNarrativeRequest, facts: MatchNarrativeFacts): String {
-        if (facts.status == FeedStatusHelper.STATUS_PRE) {
-            return "Duel taktis ${request.homeName} dan ${request.awayName} belum berjalan. Pola permainan dan peluang emas belum tersedia sebelum kick-off."
-        }
-        val parts = mutableListOf<String>()
-        val homePoss = facts.homePoss
-        val awayPoss = facts.awayPoss
-        if (homePoss != null && awayPoss != null) {
-            val homeVal = homePoss.filter { it.isDigit() || it == '.' }.toDoubleOrNull()
-            val awayVal = awayPoss.filter { it.isDigit() || it == '.' }.toDoubleOrNull()
-            val pattern = when {
-                homeVal != null && awayVal != null && homeVal >= awayVal + 8 ->
-                    "${request.homeName} lebih banyak menguasai bola"
-                homeVal != null && awayVal != null && awayVal >= homeVal + 8 ->
-                    "${request.awayName} lebih banyak menguasai bola"
-                else -> "Penguasaan bola relatif berimbang"
-            }
-            parts.add("$pattern ($homePoss untuk ${request.homeName}, $awayPoss untuk ${request.awayName}).")
-        }
-        val homeSot = facts.homeSot
-        val awaySot = facts.awaySot
-        if (homeSot != null && awaySot != null) {
-            parts.add("Tembakan tepat sasaran ${request.homeName} $homeSot dan ${request.awayName} $awaySot.")
-        }
-        val homeShots = facts.homeShots
-        val awayShots = facts.awayShots
-        if (homeSot == null && awaySot == null && homeShots != null && awayShots != null) {
-            parts.add("Total tembakan ${request.homeName} $homeShots dan ${request.awayName} $awayShots.")
-        }
-        val homeGoals = facts.goals.count { it.homeGoal }
-        val awayGoals = facts.goals.count { !it.homeGoal }
-        if (homeGoals > 0 && awayGoals > 0) {
-            parts.add("Ancaman berjalan dua arah: ${request.homeName} $homeGoals gol, ${request.awayName} $awayGoals gol.")
-        } else if (homeGoals > 0) {
-            parts.add("${request.homeName} lebih berbahaya di papan skor; ${request.awayName} belum mencetak gol.")
-        } else if (awayGoals > 0) {
-            parts.add("${request.awayName} lebih berbahaya di papan skor; ${request.homeName} belum mencetak gol.")
-        }
-        if (parts.isEmpty()) {
-            parts.add(
-                "Umpan data belum memuat penguasaan bola atau tembakan. Duel ${request.homeName} vs ${request.awayName} hanya tercatat lewat skor ${facts.homeScore}-${facts.awayScore}."
-            )
-        }
-        return parts.take(3).joinToString(" ")
-    }
-
-    private fun crucial(request: MatchNarrativeRequest, facts: MatchNarrativeFacts): String {
-        if (facts.status == FeedStatusHelper.STATUS_PRE) {
-            return "Belum ada momen krusial, kartu, atau gol penentu karena laga belum dimulai."
-        }
-        val parts = mutableListOf<String>()
-        facts.redCards.take(2).forEach { card ->
-            parts.add("Kartu merah untuk ${card.who} (${card.teamLabel}) pada ${card.minute}.")
-        }
-        if (facts.redCards.isEmpty()) {
-            facts.yellowCards.take(2).forEach { card ->
-                parts.add("Kartu kuning untuk ${card.who} (${card.teamLabel}) pada ${card.minute}.")
-            }
-        }
-        val homeSaves = facts.homeSaves
-        val awaySaves = facts.awaySaves
-        if (homeSaves != null && awaySaves != null) {
-            parts.add("Penyelamatan kiper tercatat ${request.homeName} $homeSaves dan ${request.awayName} $awaySaves.")
-        }
-        val winner = facts.winningGoal
-        if (winner != null && facts.status == FeedStatusHelper.STATUS_FINAL) {
-            val team = if (winner.homeGoal) request.homeName else request.awayName
-            parts.add("Gol penentu $team datang pada ${winner.minute}.")
-        }
-        val late = facts.goals.lastOrNull { it.late }
-        if (late != null) {
-            val team = if (late.homeGoal) request.homeName else request.awayName
-            parts.add("Drama menit akhir: gol $team pada ${late.minute}.")
-        }
-        if (facts.clock.contains("+")) {
-            parts.add("Laga memasuki injury time hingga ${facts.clock}.")
-        }
-        if (parts.isEmpty()) {
-            parts.add(
-                "Tidak ada kartu, penyelamatan, atau gol menit akhir yang tercatat. Status ${facts.statusLabel} dengan skor ${facts.homeScore}-${facts.awayScore}."
-            )
-        }
-        return parts.take(3).joinToString(" ")
-    }
-
-    private fun outcome(request: MatchNarrativeRequest, facts: MatchNarrativeFacts): String {
-        if (facts.status == FeedStatusHelper.STATUS_PRE) {
-            val ranks = facts.rankLine(request)
-            return if (ranks != null) {
-                "Laga belum dimulai. Konteks klasemen saat ini: $ranks"
-            } else {
-                "Laga ${request.homeName} vs ${request.awayName} belum dimulai; dampak klasemen belum bisa dihitung."
-            }
-        }
-        val home = facts.homeScore.toIntOrNull() ?: 0
-        val away = facts.awayScore.toIntOrNull() ?: 0
-        val result = when {
-            facts.status == FeedStatusHelper.STATUS_FINAL && home > away ->
-                "${request.homeName} menutup laga dengan kemenangan ${facts.homeScore}-${facts.awayScore} atas ${request.awayName}."
-            facts.status == FeedStatusHelper.STATUS_FINAL && away > home ->
-                "${request.awayName} menutup laga dengan kemenangan ${facts.awayScore}-${facts.homeScore} atas ${request.homeName}."
-            facts.status == FeedStatusHelper.STATUS_FINAL ->
-                "Laga berakhir imbang ${facts.homeScore}-${facts.awayScore}; kedua tim berbagi hasil."
-            else ->
-                "Skor berjalan ${facts.homeScore}-${facts.awayScore}${if (facts.clock.isNotBlank()) " pada ${facts.clock}" else ""}."
-        }
-        val extra = mutableListOf(result)
-        when {
-            facts.clock.startsWith("120") || facts.clock.contains("ET", ignoreCase = true) ->
-                extra.add("Hasil dicapai setelah extra time.")
-            facts.detail?.penHome != null && facts.detail.penAway != null ->
-                extra.add("Adu penalti ${facts.detail.penHome}-${facts.detail.penAway}.")
-        }
-        val stage = facts.competitionStage()
-        if (stage != null) extra.add(stage)
-        val ranks = facts.rankLine(request)
-        extra.add(
-            ranks ?: "Posisi klasemen kedua tim belum tersedia di cache, jadi dampak tabel tidak disebutkan."
-        )
-        return extra.joinToString(" ")
     }
 }
 
@@ -234,11 +76,34 @@ internal class MatchNarrativeFacts(
         return parts.joinToString(", ") + "."
     }
 
+    fun homeGoals(): Int = goals.count { it.homeGoal }
+
+    fun awayGoals(): Int = goals.count { !it.homeGoal }
+
+    fun bothTeamsScored(): Boolean = homeGoals() > 0 && awayGoals() > 0
+
+    fun isDraw(): Boolean {
+        val home = homeScore.toIntOrNull() ?: 0
+        val away = awayScore.toIntOrNull() ?: 0
+        return home == away
+    }
+
+    fun isScoreless(): Boolean {
+        val home = homeScore.toIntOrNull() ?: 0
+        val away = awayScore.toIntOrNull() ?: 0
+        return home == 0 && away == 0
+    }
+
     fun competitionStage(): String? {
         val d = detail ?: return null
-        val bits = listOf(d.knockoutStage, d.round, d.leg?.let { "leg $it" }.orEmpty())
+        val bits = listOf(
+            FootballCompetitionLabels.roundCaption(d.knockoutStage, d.leagueKey, d.leagueName),
+            FootballCompetitionLabels.roundCaption(d.round, d.leagueKey, d.leagueName),
+            d.leg?.let { "Leg $it" }.orEmpty()
+        )
             .map { it.trim() }
             .filter { it.isNotBlank() }
+            .distinct()
         if (bits.isEmpty()) return null
         val agg = if (d.aggHome != null && d.aggAway != null) " Agregat ${d.aggHome}-${d.aggAway}." else ""
         return "Fase kompetisi: ${bits.joinToString(" • ")}.$agg"

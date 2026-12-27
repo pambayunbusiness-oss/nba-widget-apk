@@ -17,6 +17,7 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import com.pambayun.nbawidget.data.DeterministicMatchNarrativeBuilder
+import com.pambayun.nbawidget.data.FootballCompetitionLabels
 import com.pambayun.nbawidget.data.FootballGameDetail
 import com.pambayun.nbawidget.data.GameDetail
 import com.pambayun.nbawidget.data.MatchMomentSummary
@@ -35,7 +36,7 @@ import java.io.FileOutputStream
 
 object MatchCardShare {
 
-    private const val FALLBACK_MOMENTS = "Momen kunci belum tersedia"
+    private const val FALLBACK_MOMENTS = "Ringkasan momen kunci menyusul dari jalannya laga"
     private const val CARD_WIDTH = 720
     private const val CARD_PADDING = 36
     private val footballShareInFlight = AtomicBoolean(false)
@@ -254,7 +255,11 @@ object MatchCardShare {
         narrative: MatchNarrative?
     ): String {
         val resolved = detail ?: prepared?.detail
-        val league = resolved?.leagueName?.ifBlank { fallback.leagueName } ?: fallback.leagueName
+        val league = FootballCompetitionLabels.shareLabel(
+            resolved?.leagueKey.orEmpty(),
+            resolved?.leagueName?.ifBlank { fallback.leagueName } ?: fallback.leagueName,
+            resolved?.round.orEmpty()
+        )
         val homeCode = resolved?.home?.code?.ifBlank { fallback.homeCode } ?: fallback.homeCode
         val awayCode = resolved?.away?.code?.ifBlank { fallback.awayCode } ?: fallback.awayCode
         val homeName = resolved?.home?.name?.ifBlank { fallback.homeName } ?: fallback.homeName
@@ -275,13 +280,16 @@ object MatchCardShare {
             appendLine("Status: ${status.ifBlank { "PRE" }}")
             if (venue.isNotBlank()) appendLine("Venue: $venue")
             appendLine()
+            val totalScore = (homeScore.toIntOrNull() ?: 0) + (awayScore.toIntOrNull() ?: 0)
             appendLine("Pencetak gol:")
-            appendLine("• $homeCode: ${if (homeScorers.isEmpty()) "belum ada" else homeScorers.joinToString(", ")}")
-            appendLine("• $awayCode: ${if (awayScorers.isEmpty()) "belum ada" else awayScorers.joinToString(", ")}")
+            appendLine("• $homeCode: ${homeScorers.ifEmpty { listOf(emptyFootballScorerLabel(homeScore, totalScore)) }.joinToString(", ")}")
+            appendLine("• $awayCode: ${awayScorers.ifEmpty { listOf(emptyFootballScorerLabel(awayScore, totalScore)) }.joinToString(", ")}")
             appendLine()
-            appendLine("Odds desimal:")
-            appendLine(footballOddsLines(resolved, homeCode, awayCode))
-            appendLine()
+            if (resolved?.odds?.hasAnyData() == true) {
+                appendLine("Odds desimal:")
+                appendLine(footballOddsLines(resolved, homeCode, awayCode))
+                appendLine()
+            }
             append(momentsSection(moments))
         }.trim()
     }
@@ -333,9 +341,18 @@ object MatchCardShare {
         }.trim()
     }
 
+    private fun emptyFootballScorerLabel(teamScore: String, totalScore: Int): String {
+        val scored = teamScore.toIntOrNull() ?: 0
+        return when {
+            scored > 0 -> "Gol tercatat di papan skor"
+            totalScore > 0 -> "Tidak mencetak gol"
+            else -> "Belum tercetak gol"
+        }
+    }
+
     private fun footballOddsLines(detail: FootballGameDetail?, homeCode: String, awayCode: String): String {
         val odds = detail?.odds
-        if (odds == null || !odds.hasAnyData()) return "Odds belum tersedia untuk laga ini"
+        if (odds == null || !odds.hasAnyData()) return ""
         val home = NbaJsonParser.toDecimalOdds(odds.home.orEmpty()).ifBlank { "-" }
         val draw = NbaJsonParser.toDecimalOdds(odds.draw.orEmpty()).ifBlank { "-" }
         val away = NbaJsonParser.toDecimalOdds(odds.away.orEmpty()).ifBlank { "-" }

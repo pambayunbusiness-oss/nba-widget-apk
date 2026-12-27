@@ -16,6 +16,7 @@ import com.google.android.material.tabs.TabLayout
 import com.google.android.material.tabs.TabLayoutMediator
 import com.pambayun.nbawidget.R
 import com.pambayun.nbawidget.data.FeedStatusHelper
+import com.pambayun.nbawidget.data.FootballCompetitionLabels
 import com.pambayun.nbawidget.data.FootballGameDetail
 import com.pambayun.nbawidget.data.FootballLeague
 import com.pambayun.nbawidget.data.FootballRepository
@@ -94,8 +95,13 @@ class FootballMatchDetailActivity : AppCompatActivity() {
                 prepared,
                 detail,
                 MatchCardShare.FootballShareFallback(
-                    leagueName = detail?.leagueName?.takeIf { it.isNotBlank() }
-                        ?: intent.getStringExtra(EXTRA_LEAGUE_NAME).orEmpty(),
+                    leagueName = FootballCompetitionLabels.shareLabel(
+                        leagueKey.ifBlank { detail?.leagueKey.orEmpty() },
+                        detail?.leagueName?.takeIf { it.isNotBlank() }
+                            ?: intent.getStringExtra(EXTRA_LEAGUE_NAME).orEmpty(),
+                        detail?.round?.ifBlank { intent.getStringExtra(EXTRA_ROUND).orEmpty() }
+                            ?: intent.getStringExtra(EXTRA_ROUND).orEmpty()
+                    ),
                     homeCode = detail?.home?.code?.takeIf { it.isNotBlank() }
                         ?: intent.getStringExtra(EXTRA_HOME_CODE).orEmpty(),
                     homeName = detail?.home?.name?.takeIf { it.isNotBlank() }
@@ -272,7 +278,10 @@ class FootballMatchDetailActivity : AppCompatActivity() {
 
     private fun bindHeaderFromIntent() {
         val league = FootballLeague.fromKey(leagueKey)
-        val leagueName = intent.getStringExtra(EXTRA_LEAGUE_NAME).orEmpty().ifBlank { league.displayName }
+        val leagueName = FootballCompetitionLabels.leagueDisplayName(
+            leagueKey,
+            intent.getStringExtra(EXTRA_LEAGUE_NAME).orEmpty().ifBlank { league.displayName }
+        )
         val leagueLogoUrl = intent.getStringExtra(EXTRA_LEAGUE_LOGO).orEmpty().ifBlank { league.defaultLogoUrl }
         val homeCode = intent.getStringExtra(EXTRA_HOME_CODE).orEmpty()
         val homeName = intent.getStringExtra(EXTRA_HOME_NAME).orEmpty()
@@ -289,7 +298,8 @@ class FootballMatchDetailActivity : AppCompatActivity() {
 
         binding.tvDetailLeagueName.text = leagueName
         applyLeagueHeaderLogo(league, leagueLogoUrl, league.defaultLogoDarkUrl)
-        binding.tvDetailVenue.text = listOf(round, venue).filter { it.isNotBlank() }.joinToString(" • ")
+        val roundCaption = FootballCompetitionLabels.roundCaption(round, leagueKey, leagueName)
+        binding.tvDetailVenue.text = listOf(roundCaption, venue).filter { it.isNotBlank() }.joinToString(" • ")
 
         binding.tvDetailHomeCode.text = homeCode
         binding.tvDetailHomeName.text = homeName
@@ -396,9 +406,18 @@ class FootballMatchDetailActivity : AppCompatActivity() {
         lastAppliedSignature = signature
         latestDetail = detail
         val league = FootballLeague.fromKey(detail.leagueKey)
-        binding.tvDetailLeagueName.text = detail.leagueName.ifBlank { league.displayName }
+        binding.tvDetailLeagueName.text = FootballCompetitionLabels.leagueDisplayName(
+            detail.leagueKey.ifBlank { leagueKey },
+            detail.leagueName.ifBlank { league.displayName },
+            detail.round
+        )
         applyLeagueHeaderLogo(league, detail.leagueLogoUrl, detail.leagueLogoDarkUrl)
-        binding.tvDetailVenue.text = listOf(detail.round, detail.venue).filter { it.isNotBlank() }.joinToString(" • ")
+        val roundCaption = FootballCompetitionLabels.roundCaption(
+            detail.round,
+            detail.leagueKey.ifBlank { leagueKey },
+            detail.leagueName
+        )
+        binding.tvDetailVenue.text = listOf(roundCaption, detail.venue).filter { it.isNotBlank() }.joinToString(" • ")
         binding.tvDetailHomeCode.text = detail.home.code
         binding.tvDetailHomeName.text = detail.home.name
         binding.tvDetailAwayCode.text = detail.away.code

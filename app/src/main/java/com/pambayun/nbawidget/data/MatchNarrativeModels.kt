@@ -81,7 +81,8 @@ data class MatchNarrativeRequest(
             d?.away?.score ?: awayScore,
             d?.keyEvents?.size?.toString() ?: "0",
             d?.goalScorers?.size?.toString() ?: "0",
-            d?.updatedAtEpoch?.toString() ?: "0"
+            d?.updatedAtEpoch?.toString() ?: "0",
+            "share-v2"
         ).joinToString("|")
     }
 }
