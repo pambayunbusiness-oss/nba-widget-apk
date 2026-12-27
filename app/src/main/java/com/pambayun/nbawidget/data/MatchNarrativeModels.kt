@@ -4,13 +4,13 @@ import android.content.Context
 
 /**
  * Structured short blocks for the Share Match Card section
- * "Jalan Pertandingan & Momen Kunci". Empty blocks are omitted.
+ * "Jalan Pertandingan & Momen Kunci".
  */
 enum class MatchNarrativeBlockId(val title: String) {
-    OPENING("Pembuka"),
-    TURNING_POINT("Respons / Titik Balik"),
-    PRESSURE("Tekanan / Momen Krusial"),
-    OUTCOME("Dampak Klasemen / Hasil")
+    OPENING("Babak Pertama"),
+    TURNING_POINT("Saling Tekan & Duel Taktis"),
+    PRESSURE("Momen Krusial & Gol Penentu"),
+    OUTCOME("Dampak & Konteks")
 }
 
 data class MatchNarrativeBlock(
@@ -33,8 +33,15 @@ data class MatchNarrative(
     fun shareLines(): List<String> {
         return blocks
             .filter { it.text.isNotBlank() }
+            .sortedBy { it.id.ordinal }
             .take(4)
             .map { block -> "${block.title}: ${block.text.trim()}" }
+    }
+
+    fun orderedBlocks(): List<MatchNarrativeBlock> {
+        return MatchNarrativeBlockId.values().mapNotNull { id ->
+            blocks.firstOrNull { it.id == id && it.text.isNotBlank() }
+        }
     }
 }
 

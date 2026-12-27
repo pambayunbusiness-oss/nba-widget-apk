@@ -55,10 +55,20 @@ object MatchCardShare {
     ) {
         val owner = context as? LifecycleOwner
         if (owner == null) {
-            val narrative = DeterministicMatchNarrativeBuilder().build(
-                narrativeRequest(context, prepared, detail, fallback, eventId, leagueKey)
+            val request = narrativeRequest(context, prepared, detail, fallback, eventId, leagueKey)
+            val narrative = DeterministicMatchNarrativeBuilder().build(request)
+            val visuals = MatchCardBitmapRenderer.loadVisuals(
+                context,
+                request.leagueKey,
+                fallback.leagueName,
+                request.homeCode,
+                request.awayCode
             )
-            shareCard(context, buildFootballCard(prepared, detail, fallback, narrative), "football")
+            val uri = MatchCardBitmapRenderer.renderFootball(
+                context.applicationContext, prepared, detail, fallback, narrative,
+                request.leagueKey, request.eventId, visuals
+            )
+            if (uri != null) shareImageOnly(context, uri)
             return
         }
         if (!footballShareInFlight.compareAndSet(false, true)) return
@@ -70,16 +80,48 @@ object MatchCardShare {
                         DeterministicMatchNarrativeBuilder().build(request)
                     }
                 }
-                val text = withContext(Dispatchers.Default) {
-                    buildFootballCard(prepared, detail, fallback, narrative)
+                val visuals = withContext(Dispatchers.IO) {
+                    MatchCardBitmapRenderer.loadVisuals(
+                        context.applicationContext,
+                        request.leagueKey,
+                        fallback.leagueName.ifBlank { request.resolvedDetail?.leagueName.orEmpty() },
+                        request.homeCode,
+                        request.awayCode
+                    )
+                }
+                val uri = withContext(Dispatchers.Default) {
+                    runCatching {
+                        MatchCardBitmapRenderer.renderFootball(
+                            context.applicationContext,
+                            prepared,
+                            detail,
+                            fallback,
+                            narrative,
+                            request.leagueKey,
+                            request.eventId,
+                            visuals
+                        )
+                    }.getOrNull()
                 }
                 val activity = context as? Activity
                 if (activity != null && (activity.isFinishing || activity.isDestroyed)) return@launch
-                shareCard(context, text, "football")
+                if (uri != null) shareImageOnly(context, uri)
             } finally {
                 footballShareInFlight.set(false)
             }
         }
+    }
+
+    private fun shareImageOnly(context: Context, imageUri: Uri) {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "image/png"
+            putExtra(Intent.EXTRA_STREAM, imageUri)
+            clipData = ClipData.newRawUri("Kartu Pertandingan", imageUri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val chooser = Intent.createChooser(intent, "Bagikan Kartu Pertandingan")
+        chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        context.startActivity(chooser)
     }
 
     private fun narrativeRequest(
