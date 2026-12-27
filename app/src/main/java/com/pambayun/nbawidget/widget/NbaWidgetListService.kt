@@ -59,7 +59,8 @@ private class NbaWidgetRemoteViewsFactory(
                 standings = WidgetPresetHelper.computeNbaStandings(seasonGames).take(rowLimit)
                 if (standings.isEmpty()) {
                     val scheduleFinals = (
-                        NbaRepository.loadScheduleForWidget(context)
+                        WidgetDiskSnapshot.peekNbaSchedule(context)
+                            ?: NbaRepository.loadScheduleForWidget(context)
                             ?: WidgetDiskSnapshot.loadNbaSchedule(context)
                         )?.games.orEmpty()
                         .filter {
@@ -88,13 +89,13 @@ private class NbaWidgetRemoteViewsFactory(
                     standings = previousStandings
                 }
                 games = emptyList()
-                preloadStandingLogos()
                 return
             }
             standings = emptyList()
             // Always hydrate from the persisted disk snapshot when in-memory rows are empty.
             // Favorit / Quick Pin only restyle or reorder rows; they must not empty the widget.
-            val cached = NbaRepository.loadScheduleForWidget(context)
+            val cached = WidgetDiskSnapshot.peekNbaSchedule(context)
+                ?: NbaRepository.loadScheduleForWidget(context)
                 ?: WidgetDiskSnapshot.loadNbaSchedule(context)
             val sourceGames = cached?.games.orEmpty().ifEmpty { cached?.playoffs.orEmpty() }
             val ordered = if (layoutPreset == WidgetPresetHelper.PRESET_LIVE_TICKER) {
@@ -119,29 +120,9 @@ private class NbaWidgetRemoteViewsFactory(
                 sourceGames.isNotEmpty() -> sourceGames.take(rowLimit)
                 else -> emptyList()
             }
-            preloadGameLogos()
         } catch (_: Exception) {
             if (games.isEmpty()) games = previousGames
             if (standings.isEmpty()) standings = previousStandings
-        }
-    }
-
-    private fun preloadGameLogos() {
-        games.forEach { game ->
-            WidgetBitmapHelper.cachedLogo("nba_${game.away.code.uppercase()}") {
-                NbaRepository.getCachedLogoBitmap(context, game.away.code)
-            }
-            WidgetBitmapHelper.cachedLogo("nba_${game.home.code.uppercase()}") {
-                NbaRepository.getCachedLogoBitmap(context, game.home.code)
-            }
-        }
-    }
-
-    private fun preloadStandingLogos() {
-        standings.forEach { row ->
-            WidgetBitmapHelper.cachedLogo("nba_${row.code.uppercase()}") {
-                NbaRepository.getCachedLogoBitmap(context, row.code)
-            }
         }
     }
 

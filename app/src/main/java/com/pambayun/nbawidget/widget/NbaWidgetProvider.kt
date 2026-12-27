@@ -21,7 +21,7 @@ class NbaWidgetProvider : AppWidgetProvider() {
     ) {
         super.onUpdate(context, appWidgetManager, appWidgetIds)
         if (appWidgetIds.isEmpty()) return
-        WidgetCacheHydrator.hydrateFromDisk(context)
+        WidgetCacheHydrator.hydrateNbaFromDisk(context)
         WidgetRenderer.updateAllWidgetsNow(context, forceRefresh = false)
     }
 
@@ -47,7 +47,7 @@ class NbaWidgetProvider : AppWidgetProvider() {
             },
             onUpdate = { appContext, ids, _ ->
                 if (ids.isNotEmpty()) {
-                    WidgetCacheHydrator.hydrateFromDisk(appContext)
+                    WidgetCacheHydrator.hydrateNbaFromDisk(appContext)
                     WidgetRenderer.updateAllWidgetsNow(appContext, forceRefresh = false)
                 }
             },
@@ -55,8 +55,9 @@ class NbaWidgetProvider : AppWidgetProvider() {
                 WidgetRenderer.updateAllWidgetsNow(appContext)
             },
             onRefresh = { appContext ->
-                WidgetRenderer.updateAllWidgetsNow(appContext, isSyncing = true, forceRefresh = true)
                 NbaSyncWorker.enqueueImmediate(appContext, forceRefresh = true)
+                WidgetCacheHydrator.hydrateNbaFromDisk(appContext)
+                WidgetRenderer.updateAllWidgetsNow(appContext, isSyncing = true, forceRefresh = true)
             }
         )
     }

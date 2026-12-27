@@ -69,36 +69,37 @@ object LiveOverrideStore {
         scope: String,
         newEntries: List<LiveOverrideEntry>,
         fetchedAtEpoch: Long = FeedStatusHelper.nowEpochSeconds()
-    ): LiveOverrideSnapshot = synchronized(this) {
-        val existing = loadSnapshot(context, scope)?.entries.orEmpty()
-        val byKey = LinkedHashMap<String, LiveOverrideEntry>()
-        val cutoff = fetchedAtEpoch - RETENTION_SECONDS
+    ): LiveOverrideSnapshot {
+        val mergedSnapshot = synchronized(this) {
+            val existing = loadSnapshotLocked(context, scope)?.entries.orEmpty()
+            val byKey = LinkedHashMap<String, LiveOverrideEntry>()
+            val cutoff = fetchedAtEpoch - RETENTION_SECONDS
 
-        existing.forEach { entry ->
-            if (entry.fetchedAtEpoch >= cutoff) {
-                byKey[entryStableKey(entry)] = entry
+            existing.forEach { entry ->
+                if (entry.fetchedAtEpoch >= cutoff) {
+                    byKey[entryStableKey(entry)] = entry
+                }
             }
-        }
-        newEntries.forEach { entry ->
-            val key = entryStableKey(entry)
-            val prev = byKey[key]
-            if (prev == null || shouldReplaceOverride(prev, entry)) {
-                byKey[key] = entry
+            newEntries.forEach { entry ->
+                val key = entryStableKey(entry)
+                val prev = byKey[key]
+                if (prev == null || shouldReplaceOverride(prev, entry)) {
+                    byKey[key] = entry
+                }
             }
-        }
 
-        val mergedSnapshot = LiveOverrideSnapshot(
-            scope = scope,
-            updatedAtEpoch = fetchedAtEpoch,
-            updatedAtIso = FeedStatusHelper.formatIsoUtc(fetchedAtEpoch),
-            entries = byKey.values.toList(),
-            lastFetchFailed = false
-        )
-        memoryCache[scope] = mergedSnapshot
+            LiveOverrideSnapshot(
+                scope = scope,
+                updatedAtEpoch = fetchedAtEpoch,
+                updatedAtIso = FeedStatusHelper.formatIsoUtc(fetchedAtEpoch),
+                entries = byKey.values.toList(),
+                lastFetchFailed = false
+            ).also { memoryCache[scope] = it }
+        }
         runCatching {
             writeTextAtomic(snapshotFile(context, scope), serializeSnapshot(mergedSnapshot))
         }
-        mergedSnapshot
+        return mergedSnapshot
     }
 
     /**
@@ -111,17 +112,24 @@ object LiveOverrideStore {
         flagged
     }
 
-    fun loadSnapshot(context: Context, scope: String): LiveOverrideSnapshot? = synchronized(this) {
-        memoryCache[scope]?.let { return@synchronized it }
+    fun loadSnapshot(context: Context, scope: String): LiveOverrideSnapshot? {
+        memoryCache[scope]?.let { return it }
+        return synchronized(this) {
+            loadSnapshotLocked(context, scope)
+        }
+    }
+
+    private fun loadSnapshotLocked(context: Context, scope: String): LiveOverrideSnapshot? {
+        memoryCache[scope]?.let { return it }
         val file = snapshotFile(context, scope)
-        if (!file.exists()) return@synchronized null
+        val text = AtomicFiles.readText(file) ?: return null
         val parsed = runCatching {
-            deserializeSnapshot(file.readText(Charsets.UTF_8))
+            deserializeSnapshot(text)
         }.getOrNull()
         if (parsed != null) {
             memoryCache[scope] = parsed
         }
-        parsed
+        return parsed
     }
 
     /**

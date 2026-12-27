@@ -76,13 +76,13 @@ private class FootballWidgetRemoteViewsFactory(
                     standings = previousStandings
                 }
                 games = emptyList()
-                preloadStandingLogos()
                 return
             }
             standings = emptyList()
             // Always hydrate from the persisted disk snapshot when in-memory rows are empty.
             // Favorit / Quick Pin only restyle or reorder rows; they must not empty the widget.
-            val cached = FootballRepository.loadScheduleForWidget(context, league)
+            val cached = WidgetDiskSnapshot.peekFootballSchedule(context, league)
+                ?: FootballRepository.loadScheduleForWidget(context, league)
                 ?: WidgetDiskSnapshot.loadFootballSchedule(context, league)
             val rawGames = cached?.games.orEmpty()
             val upcoming = if (rawGames.isNotEmpty()) {
@@ -125,33 +125,9 @@ private class FootballWidgetRemoteViewsFactory(
                 ordered.isNotEmpty() -> ordered.take(rowLimit)
                 else -> emptyList()
             }
-            preloadGameLogos()
         } catch (_: Exception) {
             if (games.isEmpty()) games = previousGames
             if (standings.isEmpty()) standings = previousStandings
-        }
-    }
-
-    private fun preloadGameLogos() {
-        games.forEach { game ->
-            val homeKey = "${league.key}_${game.home.code}"
-            val awayKey = "${league.key}_${game.away.code}"
-            WidgetBitmapHelper.cachedLogo(homeKey) {
-                FootballRepository.getCachedLogoBitmap(context, homeKey)
-            }
-            WidgetBitmapHelper.cachedLogo(awayKey) {
-                FootballRepository.getCachedLogoBitmap(context, awayKey)
-            }
-        }
-    }
-
-    private fun preloadStandingLogos() {
-        standings.forEach { row ->
-            val code = row.team.code.ifBlank { row.team.shortName.take(3).uppercase(Locale.US) }
-            val logoKey = "${league.key}_$code"
-            WidgetBitmapHelper.cachedLogo(logoKey) {
-                FootballRepository.getCachedLogoBitmap(context, logoKey)
-            }
         }
     }
 

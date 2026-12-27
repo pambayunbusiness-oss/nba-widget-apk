@@ -110,10 +110,9 @@ object NbaRepository {
     }
 
     private fun loadCachedRepoSchedule(context: Context): ScheduleFeed? {
-        val file = scheduleFile(context)
-        if (!file.exists()) return null
+        val text = AtomicFiles.readText(scheduleFile(context)) ?: return null
         return runCatching {
-            NbaJsonParser.parseSchedule(file.readText(Charsets.UTF_8), fromCache = true)
+            NbaJsonParser.parseSchedule(text, fromCache = true)
         }.getOrNull()
     }
 
@@ -125,7 +124,12 @@ object NbaRepository {
 
     suspend fun loadCachedScheduleAsync(context: Context): ScheduleFeed? =
         withContext(Dispatchers.Default) {
-            loadCachedSchedule(context)
+            loadScheduleForWidget(context) ?: loadCachedSchedule(context)
+        }
+
+    suspend fun loadScheduleForWidgetAsync(context: Context): ScheduleFeed? =
+        withContext(Dispatchers.Default) {
+            loadScheduleForWidget(context)
         }
 
     suspend fun loadCachedSeasonResultsAsync(context: Context): SeasonResultsFeed? =
@@ -138,11 +142,15 @@ object NbaRepository {
      * Never depends on an in-memory schedule that disappears when the widget process restarts.
      */
     fun loadScheduleForWidget(context: Context): ScheduleFeed? {
+        val peeked = runCatching {
+            com.pambayun.nbawidget.widget.WidgetDiskSnapshot.peekNbaSchedule(context)
+        }.getOrNull()
         val cached = runCatching { loadCachedSchedule(context) }.getOrNull()
-        val snapshot = runCatching {
+        val snapshot = peeked ?: runCatching {
             com.pambayun.nbawidget.widget.WidgetDiskSnapshot.loadNbaSchedule(context)
         }.getOrNull()
         return com.pambayun.nbawidget.widget.WidgetDiskSnapshot.pickNbaFeed(cached, snapshot)
+            ?: peeked
     }
 
     fun persistScheduleForWidget(context: Context, feed: ScheduleFeed) {
@@ -211,7 +219,10 @@ object NbaRepository {
         context: Context,
         forceRefresh: Boolean = false,
         applyLiveFallback: Boolean = true
-    ): ScheduleFeed? = RefreshCoordinator.withLock("nba-schedule") {
+    ): ScheduleFeed? = RefreshCoordinator.withLockOrFallback(
+        key = "nba-schedule",
+        fallback = { loadScheduleForWidget(context) }
+    ) {
         withContext(Dispatchers.IO) {
             if (forceRefresh) {
                 clearHttpResponseCache()
@@ -229,7 +240,7 @@ object NbaRepository {
                     prefetchScheduleLogos(context, parsed)
                 }
             }
-            val baseFeed = repoFeed ?: loadCachedRepoSchedule(context) ?: return@withContext null
+            val baseFeed = repoFeed ?: loadCachedRepoSchedule(context) ?: return@withContext loadScheduleForWidget(context)
             val existingOverride = LiveOverrideStore.loadSnapshot(context, LiveOverrideStore.SCOPE_NBA)
             val merged = LiveOverrideStore.mergeNbaSchedule(baseFeed, existingOverride)
             persistScheduleForWidget(context, merged)
@@ -245,7 +256,10 @@ object NbaRepository {
         context: Context,
         feed: ScheduleFeed,
         forceRefresh: Boolean = false
-    ): ScheduleFeed = RefreshCoordinator.withLock("nba-live") {
+    ): ScheduleFeed = RefreshCoordinator.withLockOrFallback(
+        key = "nba-live",
+        fallback = { feed }
+    ) {
         withContext(Dispatchers.IO) {
             applyNbaLiveFallbackLocked(context, feed, forceRefresh)
         }
@@ -329,7 +343,10 @@ object NbaRepository {
     suspend fun fetchSeasonResults(
         context: Context,
         forceRefresh: Boolean = false
-    ): SeasonResultsFeed? = RefreshCoordinator.withLock("nba-season-results") {
+    ): SeasonResultsFeed? = RefreshCoordinator.withLockOrFallback(
+        key = "nba-season-results",
+        fallback = { loadCachedSeasonResults(context) }
+    ) {
         withContext(Dispatchers.IO) {
             if (forceRefresh) {
                 clearHttpResponseCache()
@@ -353,7 +370,10 @@ object NbaRepository {
         context: Context,
         forceRefresh: Boolean = false,
         preferEspn: Boolean = false
-    ): NbaStandingsFeed? = RefreshCoordinator.withLock("nba-standings") {
+    ): NbaStandingsFeed? = RefreshCoordinator.withLockOrFallback(
+        key = "nba-standings",
+        fallback = { loadCachedStandings(context) }
+    ) {
         withContext(Dispatchers.IO) {
         if (forceRefresh) {
             clearHttpResponseCache()
@@ -404,7 +424,10 @@ object NbaRepository {
         context: Context,
         eventId: String,
         forceRefresh: Boolean = false
-    ): GameDetail? = RefreshCoordinator.withLock("nba-detail-$eventId") {
+    ): GameDetail? = RefreshCoordinator.withLockOrFallback(
+        key = "nba-detail-$eventId",
+        fallback = { loadCachedGameDetail(context, eventId) }
+    ) {
         withContext(Dispatchers.IO) {
         if (forceRefresh) {
             clearHttpResponseCache()

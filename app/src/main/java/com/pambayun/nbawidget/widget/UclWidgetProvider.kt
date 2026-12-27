@@ -22,7 +22,7 @@ class UclWidgetProvider : AppWidgetProvider() {
     ) {
         super.onUpdate(context, appWidgetManager, appWidgetIds)
         if (appWidgetIds.isEmpty()) return
-        WidgetCacheHydrator.hydrateFromDisk(context)
+        WidgetCacheHydrator.hydrateFootballFromDisk(context, FootballLeague.UCL)
         FootballWidgetRenderer.updateLeagueWidgetsNow(context, FootballLeague.UCL, forceRefresh = false)
     }
 
@@ -52,7 +52,7 @@ class UclWidgetProvider : AppWidgetProvider() {
             },
             onUpdate = { appContext, ids, _ ->
                 if (ids.isNotEmpty()) {
-                    WidgetCacheHydrator.hydrateFromDisk(appContext)
+                    WidgetCacheHydrator.hydrateFootballFromDisk(appContext, FootballLeague.UCL)
                     FootballWidgetRenderer.updateLeagueWidgetsNow(
                         appContext,
                         FootballLeague.UCL,
@@ -64,15 +64,16 @@ class UclWidgetProvider : AppWidgetProvider() {
                 FootballWidgetRenderer.updateLeagueWidgetsNow(appContext, FootballLeague.UCL)
             },
             onRefresh = { appContext ->
+                FootballSyncWorker.enqueueImmediate(
+                    appContext,
+                    priorityLeague = FootballLeague.UCL,
+                    forceRefresh = true
+                )
+                WidgetCacheHydrator.hydrateFootballFromDisk(appContext, FootballLeague.UCL)
                 FootballWidgetRenderer.updateLeagueWidgetsNow(
                     appContext,
                     FootballLeague.UCL,
                     isSyncing = true,
-                    forceRefresh = true
-                )
-                FootballSyncWorker.enqueueImmediate(
-                    appContext,
-                    priorityLeague = FootballLeague.UCL,
                     forceRefresh = true
                 )
             }

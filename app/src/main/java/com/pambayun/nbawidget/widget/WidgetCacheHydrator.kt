@@ -1,35 +1,41 @@
 package com.pambayun.nbawidget.widget
 
 import android.content.Context
+import android.os.SystemClock
 import com.pambayun.nbawidget.data.FootballLeague
 import com.pambayun.nbawidget.data.FootballRepository
 import com.pambayun.nbawidget.data.NbaRepository
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Reloads persisted schedule snapshots and redraws homescreen widgets from disk.
  * Used on process start and widget wake so homescreen lists stay populated from disk.
+ *
+ * Hydration is read-only: writing the snapshot on every onUpdate raced factory reloads
+ * and stalled the launcher Binder thread.
  */
 object WidgetCacheHydrator {
+    private const val HYDRATE_THROTTLE_MS = 750L
+    private val lastHydrateAt = ConcurrentHashMap<String, Long>()
+
+    fun hydrateNbaFromDisk(context: Context) {
+        if (!WidgetPresence.hasNbaWidgets(context)) return
+        if (!shouldHydrate("nba")) return
+        runCatching { NbaRepository.loadScheduleForWidget(context) }
+        runCatching { NbaRepository.loadCachedSeasonResults(context) }
+    }
+
+    fun hydrateFootballFromDisk(context: Context, league: FootballLeague) {
+        if (!WidgetPresence.hasFootballWidgets(context, league)) return
+        if (!shouldHydrate("football-${league.key}")) return
+        runCatching { FootballRepository.loadScheduleForWidget(context, league) }
+        runCatching { FootballRepository.loadCachedStandings(context, league) }
+    }
 
     fun hydrateFromDisk(context: Context) {
-        if (WidgetPresence.hasNbaWidgets(context)) {
-            runCatching {
-                val feed = NbaRepository.loadScheduleForWidget(context)
-                if (feed != null && (feed.games.isNotEmpty() || feed.playoffs.isNotEmpty())) {
-                    NbaRepository.persistScheduleForWidget(context, feed)
-                }
-            }
-            runCatching { NbaRepository.loadCachedSeasonResults(context) }
-        }
+        hydrateNbaFromDisk(context)
         FootballLeague.values().forEach { league ->
-            if (!WidgetPresence.hasFootballWidgets(context, league)) return@forEach
-            runCatching {
-                val feed = FootballRepository.loadScheduleForWidget(context, league)
-                if (feed != null && (feed.games.isNotEmpty() || feed.recentResults.isNotEmpty())) {
-                    FootballRepository.persistScheduleForWidget(context, league, feed)
-                }
-            }
-            runCatching { FootballRepository.loadCachedStandings(context, league) }
+            hydrateFootballFromDisk(context, league)
         }
     }
 
@@ -54,5 +60,13 @@ object WidgetCacheHydrator {
                 )
             }
         }
+    }
+
+    private fun shouldHydrate(key: String): Boolean {
+        val now = SystemClock.uptimeMillis()
+        val previous = lastHydrateAt[key] ?: 0L
+        if (now - previous < HYDRATE_THROTTLE_MS) return false
+        lastHydrateAt[key] = now
+        return true
     }
 }

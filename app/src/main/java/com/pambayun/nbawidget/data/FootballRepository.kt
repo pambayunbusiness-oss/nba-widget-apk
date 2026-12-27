@@ -116,10 +116,9 @@ object FootballRepository {
     }
 
     private fun loadCachedRepoSchedule(context: Context, league: FootballLeague): FootballScheduleFeed? {
-        val file = scheduleFile(context, league)
-        if (!file.exists()) return null
+        val text = AtomicFiles.readText(scheduleFile(context, league)) ?: return null
         return runCatching {
-            FootballJsonParser.parseSchedule(file.readText(Charsets.UTF_8), fromCache = true)
+            FootballJsonParser.parseSchedule(text, fromCache = true)
         }.getOrNull()
     }
 
@@ -131,8 +130,15 @@ object FootballRepository {
 
     suspend fun loadCachedScheduleAsync(context: Context, league: FootballLeague): FootballScheduleFeed? =
         withContext(Dispatchers.Default) {
-            loadCachedSchedule(context, league)
+            loadScheduleForWidget(context, league) ?: loadCachedSchedule(context, league)
         }
+
+    suspend fun loadScheduleForWidgetAsync(
+        context: Context,
+        league: FootballLeague
+    ): FootballScheduleFeed? = withContext(Dispatchers.Default) {
+        loadScheduleForWidget(context, league)
+    }
 
     suspend fun loadCachedStandingsAsync(context: Context, league: FootballLeague): FootballStandingsFeed? =
         withContext(Dispatchers.Default) {
@@ -149,11 +155,15 @@ object FootballRepository {
      * Never depends on an in-memory schedule that disappears when the widget process restarts.
      */
     fun loadScheduleForWidget(context: Context, league: FootballLeague): FootballScheduleFeed? {
+        val peeked = runCatching {
+            com.pambayun.nbawidget.widget.WidgetDiskSnapshot.peekFootballSchedule(context, league)
+        }.getOrNull()
         val cached = runCatching { loadCachedSchedule(context, league) }.getOrNull()
-        val snapshot = runCatching {
+        val snapshot = peeked ?: runCatching {
             com.pambayun.nbawidget.widget.WidgetDiskSnapshot.loadFootballSchedule(context, league)
         }.getOrNull()
         return com.pambayun.nbawidget.widget.WidgetDiskSnapshot.pickFootballFeed(cached, snapshot)
+            ?: peeked
     }
 
     fun persistScheduleForWidget(context: Context, league: FootballLeague, feed: FootballScheduleFeed) {
@@ -245,7 +255,10 @@ object FootballRepository {
         league: FootballLeague,
         forceRefresh: Boolean = false,
         applyLiveFallback: Boolean = true
-    ): FootballScheduleFeed? = RefreshCoordinator.withLock("fb-schedule-${league.key}") {
+    ): FootballScheduleFeed? = RefreshCoordinator.withLockOrFallback(
+        key = "fb-schedule-${league.key}",
+        fallback = { loadScheduleForWidget(context, league) }
+    ) {
         withContext(Dispatchers.IO) {
             if (forceRefresh) {
                 clearHttpResponseCache()
@@ -263,7 +276,8 @@ object FootballRepository {
                     prefetchScheduleLogos(context, league, parsed)
                 }
             }
-            val baseFeed = repoFeed ?: loadCachedRepoSchedule(context, league) ?: return@withContext null
+            val baseFeed = repoFeed ?: loadCachedRepoSchedule(context, league)
+                ?: return@withContext loadScheduleForWidget(context, league)
             val existingOverride = LiveOverrideStore.loadSnapshot(context, league.key)
             val merged = LiveOverrideStore.mergeFootballSchedule(baseFeed, existingOverride)
             persistScheduleForWidget(context, league, merged)
@@ -280,7 +294,10 @@ object FootballRepository {
         league: FootballLeague,
         feed: FootballScheduleFeed,
         forceRefresh: Boolean = false
-    ): FootballScheduleFeed = RefreshCoordinator.withLock("fb-live-${league.key}") {
+    ): FootballScheduleFeed = RefreshCoordinator.withLockOrFallback(
+        key = "fb-live-${league.key}",
+        fallback = { feed }
+    ) {
         withContext(Dispatchers.IO) {
             applyFootballLiveFallbackLocked(context, league, feed, forceRefresh)
         }
@@ -364,7 +381,10 @@ object FootballRepository {
         context: Context,
         league: FootballLeague,
         forceRefresh: Boolean = false
-    ): FootballStandingsFeed? = RefreshCoordinator.withLock("fb-standings-${league.key}") {
+    ): FootballStandingsFeed? = RefreshCoordinator.withLockOrFallback(
+        key = "fb-standings-${league.key}",
+        fallback = { loadCachedStandings(context, league) }
+    ) {
         withContext(Dispatchers.IO) {
             if (forceRefresh) {
                 clearHttpResponseCache()
@@ -390,7 +410,10 @@ object FootballRepository {
     suspend fun fetchUclKnockout(
         context: Context,
         forceRefresh: Boolean = false
-    ): UclKnockoutFeed? = RefreshCoordinator.withLock("fb-ucl-knockout") {
+    ): UclKnockoutFeed? = RefreshCoordinator.withLockOrFallback(
+        key = "fb-ucl-knockout",
+        fallback = { loadCachedUclKnockout(context) }
+    ) {
         withContext(Dispatchers.IO) {
             if (forceRefresh) {
                 clearHttpResponseCache()
@@ -430,7 +453,10 @@ object FootballRepository {
         eventId: String,
         forceRefresh: Boolean = false,
         leagueKeyHint: String? = null
-    ): PreparedFootballMatch? = RefreshCoordinator.withLock("fb-detail-$eventId") {
+    ): PreparedFootballMatch? = RefreshCoordinator.withLockOrFallback(
+        key = "fb-detail-$eventId",
+        fallback = { loadPreparedCachedGameDetailBlocking(context, eventId, leagueKeyHint) }
+    ) {
         withContext(Dispatchers.IO) {
         if (forceRefresh) {
             clearHttpResponseCache()

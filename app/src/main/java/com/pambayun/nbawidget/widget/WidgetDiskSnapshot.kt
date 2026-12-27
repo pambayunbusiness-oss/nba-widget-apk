@@ -15,21 +15,23 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantReadWriteLock
-import kotlin.concurrent.read
 import kotlin.concurrent.write
 
 /**
  * Durable widget schedule snapshots. RemoteViewsFactory processes can wake with an empty
  * in-memory cache, so every widget read path hydrates from these files on disk.
  *
- * Reads and writes are isolated with per-file locks, an in-memory parsed cache, and
- * atomic replace so UI/repository writers cannot corrupt a factory reload.
+ * Memory is updated before disk so launcher Binder threads can serve the last good
+ * list without waiting on fsync. Reads never block indefinitely on a writer.
  */
 object WidgetDiskSnapshot {
 
     private data class NbaCache(val mtime: Long, val length: Long, val feed: ScheduleFeed)
     private data class FootballCache(val mtime: Long, val length: Long, val feed: FootballScheduleFeed)
+
+    private const val LOCK_WAIT_MS = 80L
 
     private val nbaLock = ReentrantReadWriteLock()
     private val footballLocks = ConcurrentHashMap<String, ReentrantReadWriteLock>()
@@ -37,9 +39,16 @@ object WidgetDiskSnapshot {
     private val footballMemory = ConcurrentHashMap<String, FootballCache>()
     private val lastNbaPayload = ConcurrentHashMap<String, String>()
     private val lastFootballPayload = ConcurrentHashMap<String, String>()
+    @Volatile private var snapshotDirReady = false
 
-    private fun snapshotDir(context: Context): File =
-        File(context.filesDir, "widget_cache").apply { mkdirs() }
+    private fun snapshotDir(context: Context): File {
+        val dir = File(context.filesDir, "widget_cache")
+        if (!snapshotDirReady) {
+            dir.mkdirs()
+            snapshotDirReady = dir.exists()
+        }
+        return dir
+    }
 
     private fun nbaFile(context: Context): File =
         File(snapshotDir(context), "nba_schedule_snapshot.json")
@@ -50,23 +59,32 @@ object WidgetDiskSnapshot {
     private fun footballLock(league: FootballLeague): ReentrantReadWriteLock =
         footballLocks.getOrPut(league.key) { ReentrantReadWriteLock() }
 
+    fun peekNbaSchedule(context: Context): ScheduleFeed? {
+        val path = nbaFile(context).absolutePath
+        return nbaMemory[path]?.feed
+    }
+
+    fun peekFootballSchedule(context: Context, league: FootballLeague): FootballScheduleFeed? {
+        val path = footballFile(context, league).absolutePath
+        return footballMemory[path]?.feed
+    }
+
     fun saveNbaSchedule(context: Context, feed: ScheduleFeed) {
         if (feed.games.isEmpty() && feed.playoffs.isEmpty()) return
+        val file = nbaFile(context)
+        val path = file.absolutePath
         val payload = serializeNba(feed)
-        val path = nbaFile(context).absolutePath
-        if (lastNbaPayload[path] == payload) {
-            nbaMemory[path] = NbaCache(
-                mtime = nbaFile(context).lastModified(),
-                length = nbaFile(context).length(),
-                feed = feed
-            )
-            return
-        }
+        nbaMemory[path] = NbaCache(file.lastModified(), file.length(), feed)
+        if (lastNbaPayload[path] == payload) return
         nbaLock.write {
-            if (lastNbaPayload[path] == payload) return
-            AtomicFiles.writeText(nbaFile(context), payload)
-            lastNbaPayload[path] = payload
-            val file = nbaFile(context)
+            if (lastNbaPayload[path] == payload) {
+                nbaMemory[path] = NbaCache(file.lastModified(), file.length(), feed)
+                return
+            }
+            val wrote = AtomicFiles.writeText(file, payload)
+            if (wrote) {
+                lastNbaPayload[path] = payload
+            }
             nbaMemory[path] = NbaCache(file.lastModified(), file.length(), feed)
         }
     }
@@ -74,37 +92,47 @@ object WidgetDiskSnapshot {
     fun loadNbaSchedule(context: Context): ScheduleFeed? {
         val file = nbaFile(context)
         val path = file.absolutePath
-        nbaLock.read {
-            nbaMemory[path]?.let { cached ->
-                if (file.exists() && cached.mtime == file.lastModified() && cached.length == file.length()) {
-                    return cached.feed
+        peekNbaIfFresh(file, path)?.let { return it }
+
+        val locked = nbaLock.readLock().tryLock(LOCK_WAIT_MS, TimeUnit.MILLISECONDS)
+        if (locked) {
+            try {
+                peekNbaIfFresh(file, path)?.let { return it }
+                nbaMemory[path]?.feed?.let { cached ->
+                    if (!file.exists()) return cached
                 }
+            } finally {
+                nbaLock.readLock().unlock()
             }
+        } else {
+            return nbaMemory[path]?.feed
         }
-        return nbaLock.write {
-            val text = AtomicFiles.readText(file) ?: return@write nbaMemory[path]?.feed
-            val parsed = runCatching {
-                NbaJsonParser.parseSchedule(text, fromCache = true)
-            }.getOrNull() ?: return@write nbaMemory[path]?.feed
-            nbaMemory[path] = NbaCache(file.lastModified(), file.length(), parsed)
-            lastNbaPayload[path] = text
-            parsed
-        }
+
+        val text = AtomicFiles.readText(file) ?: return nbaMemory[path]?.feed
+        val parsed = runCatching {
+            NbaJsonParser.parseSchedule(text, fromCache = true)
+        }.getOrNull() ?: return nbaMemory[path]?.feed
+        nbaMemory[path] = NbaCache(file.lastModified(), file.length(), parsed)
+        lastNbaPayload[path] = text
+        return parsed
     }
 
     fun saveFootballSchedule(context: Context, league: FootballLeague, feed: FootballScheduleFeed) {
         if (feed.games.isEmpty() && feed.recentResults.isEmpty()) return
-        val payload = serializeFootball(feed, league)
         val file = footballFile(context, league)
         val path = file.absolutePath
-        if (lastFootballPayload[path] == payload) {
-            footballMemory[path] = FootballCache(file.lastModified(), file.length(), feed)
-            return
-        }
+        val payload = serializeFootball(feed, league)
+        footballMemory[path] = FootballCache(file.lastModified(), file.length(), feed)
+        if (lastFootballPayload[path] == payload) return
         footballLock(league).write {
-            if (lastFootballPayload[path] == payload) return
-            AtomicFiles.writeText(file, payload)
-            lastFootballPayload[path] = payload
+            if (lastFootballPayload[path] == payload) {
+                footballMemory[path] = FootballCache(file.lastModified(), file.length(), feed)
+                return
+            }
+            val wrote = AtomicFiles.writeText(file, payload)
+            if (wrote) {
+                lastFootballPayload[path] = payload
+            }
             footballMemory[path] = FootballCache(file.lastModified(), file.length(), feed)
         }
     }
@@ -112,22 +140,30 @@ object WidgetDiskSnapshot {
     fun loadFootballSchedule(context: Context, league: FootballLeague): FootballScheduleFeed? {
         val file = footballFile(context, league)
         val path = file.absolutePath
-        footballLock(league).read {
-            footballMemory[path]?.let { cached ->
-                if (file.exists() && cached.mtime == file.lastModified() && cached.length == file.length()) {
-                    return cached.feed
+        peekFootballIfFresh(file, path)?.let { return it }
+
+        val lock = footballLock(league)
+        val locked = lock.readLock().tryLock(LOCK_WAIT_MS, TimeUnit.MILLISECONDS)
+        if (locked) {
+            try {
+                peekFootballIfFresh(file, path)?.let { return it }
+                footballMemory[path]?.feed?.let { cached ->
+                    if (!file.exists()) return cached
                 }
+            } finally {
+                lock.readLock().unlock()
             }
+        } else {
+            return footballMemory[path]?.feed
         }
-        return footballLock(league).write {
-            val text = AtomicFiles.readText(file) ?: return@write footballMemory[path]?.feed
-            val parsed = runCatching {
-                FootballJsonParser.parseSchedule(text, fromCache = true)
-            }.getOrNull() ?: return@write footballMemory[path]?.feed
-            footballMemory[path] = FootballCache(file.lastModified(), file.length(), parsed)
-            lastFootballPayload[path] = text
-            parsed
-        }
+
+        val text = AtomicFiles.readText(file) ?: return footballMemory[path]?.feed
+        val parsed = runCatching {
+            FootballJsonParser.parseSchedule(text, fromCache = true)
+        }.getOrNull() ?: return footballMemory[path]?.feed
+        footballMemory[path] = FootballCache(file.lastModified(), file.length(), parsed)
+        lastFootballPayload[path] = text
+        return parsed
     }
 
     fun pickNbaFeed(cached: ScheduleFeed?, snapshot: ScheduleFeed?): ScheduleFeed? {
@@ -151,6 +187,24 @@ object WidgetDiskSnapshot {
         if (cachedHasRows && !snapshotHasRows) return cached
         if (snapshotHasRows && !cachedHasRows) return snapshot
         return if (snapshot.updatedAtEpoch > cached.updatedAtEpoch) snapshot else cached
+    }
+
+    private fun peekNbaIfFresh(file: File, path: String): ScheduleFeed? {
+        val cached = nbaMemory[path] ?: return null
+        if (!file.exists()) return cached.feed
+        if (cached.mtime == file.lastModified() && cached.length == file.length()) {
+            return cached.feed
+        }
+        return null
+    }
+
+    private fun peekFootballIfFresh(file: File, path: String): FootballScheduleFeed? {
+        val cached = footballMemory[path] ?: return null
+        if (!file.exists()) return cached.feed
+        if (cached.mtime == file.lastModified() && cached.length == file.length()) {
+            return cached.feed
+        }
+        return null
     }
 
     private fun serializeNba(feed: ScheduleFeed): String {
