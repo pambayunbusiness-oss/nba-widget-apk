@@ -112,17 +112,7 @@ object FootballRepository {
     }
 
     private fun writeTextAtomic(target: File, content: String) {
-        val tmp = File(target.parentFile, "${target.name}.tmp")
-        runCatching {
-            tmp.writeText(content, Charsets.UTF_8)
-            if (!tmp.renameTo(target)) {
-                target.writeText(content, Charsets.UTF_8)
-                tmp.delete()
-            }
-        }.onFailure {
-            runCatching { tmp.delete() }
-            runCatching { target.writeText(content, Charsets.UTF_8) }
-        }
+        AtomicFiles.writeText(target, content)
     }
 
     private fun loadCachedRepoSchedule(context: Context, league: FootballLeague): FootballScheduleFeed? {
@@ -163,11 +153,7 @@ object FootballRepository {
         val snapshot = runCatching {
             com.pambayun.nbawidget.widget.WidgetDiskSnapshot.loadFootballSchedule(context, league)
         }.getOrNull()
-        val picked = com.pambayun.nbawidget.widget.WidgetDiskSnapshot.pickFootballFeed(cached, snapshot)
-        if (picked != null && (picked.games.isNotEmpty() || picked.recentResults.isNotEmpty())) {
-            com.pambayun.nbawidget.widget.WidgetDiskSnapshot.saveFootballSchedule(context, league, picked)
-        }
-        return picked
+        return com.pambayun.nbawidget.widget.WidgetDiskSnapshot.pickFootballFeed(cached, snapshot)
     }
 
     fun persistScheduleForWidget(context: Context, league: FootballLeague, feed: FootballScheduleFeed) {

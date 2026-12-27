@@ -8,8 +8,6 @@ import android.os.Bundle
 
 class NbaWidgetProvider : AppWidgetProvider() {
 
-    private var skipNextSync = false
-
     override fun onEnabled(context: Context) {
         super.onEnabled(context)
         NbaSyncWorker.schedulePeriodic(context)
@@ -22,11 +20,9 @@ class NbaWidgetProvider : AppWidgetProvider() {
         appWidgetIds: IntArray
     ) {
         super.onUpdate(context, appWidgetManager, appWidgetIds)
+        if (appWidgetIds.isEmpty()) return
         WidgetCacheHydrator.hydrateFromDisk(context)
-        WidgetRenderer.updateAllWidgets(context, forceRefresh = !skipNextSync)
-        if (!skipNextSync) {
-            NbaSyncWorker.enqueueImmediate(context, forceRefresh = true)
-        }
+        WidgetRenderer.updateAllWidgetsNow(context, forceRefresh = false)
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -36,16 +32,33 @@ class NbaWidgetProvider : AppWidgetProvider() {
         newOptions: Bundle
     ) {
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
-        WidgetRenderer.updateAllWidgets(context)
+        WidgetRenderer.updateAllWidgetsNow(context)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        skipNextSync = intent.getBooleanExtra(EXTRA_SKIP_SYNC, false)
-        super.onReceive(context, intent)
-        if (intent.action == ACTION_REFRESH) {
-            WidgetRenderer.updateAllWidgets(context, isSyncing = true, forceRefresh = true)
-            NbaSyncWorker.enqueueImmediate(context, forceRefresh = true)
-        }
+        WidgetProviderDispatch.onReceive(
+            receiver = this,
+            context = context,
+            intent = intent,
+            refreshAction = ACTION_REFRESH,
+            onEnabled = { appContext ->
+                NbaSyncWorker.schedulePeriodic(appContext)
+                NbaSyncWorker.enqueueImmediate(appContext, forceRefresh = true)
+            },
+            onUpdate = { appContext, ids, _ ->
+                if (ids.isNotEmpty()) {
+                    WidgetCacheHydrator.hydrateFromDisk(appContext)
+                    WidgetRenderer.updateAllWidgetsNow(appContext, forceRefresh = false)
+                }
+            },
+            onOptionsChanged = { appContext, _ ->
+                WidgetRenderer.updateAllWidgetsNow(appContext)
+            },
+            onRefresh = { appContext ->
+                WidgetRenderer.updateAllWidgetsNow(appContext, isSyncing = true, forceRefresh = true)
+                NbaSyncWorker.enqueueImmediate(appContext, forceRefresh = true)
+            }
+        )
     }
 
     companion object {

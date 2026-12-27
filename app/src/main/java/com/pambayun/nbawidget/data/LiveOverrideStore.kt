@@ -57,17 +57,7 @@ object LiveOverrideStore {
         File(storeDir(context), "${scope}_live_override.json")
 
     private fun writeTextAtomic(target: File, content: String) {
-        val tmp = File(target.parentFile, "${target.name}.tmp")
-        runCatching {
-            tmp.writeText(content, Charsets.UTF_8)
-            if (!tmp.renameTo(target)) {
-                target.writeText(content, Charsets.UTF_8)
-                tmp.delete()
-            }
-        }.onFailure {
-            runCatching { tmp.delete() }
-            runCatching { target.writeText(content, Charsets.UTF_8) }
-        }
+        AtomicFiles.writeText(target, content)
     }
 
     /**

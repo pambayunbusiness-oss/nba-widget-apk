@@ -44,14 +44,15 @@ class FootballSyncWorker(
                 if (feed != null && (!feed.fromCache || (feed.liveOverrideApplied && !feed.stale))) {
                     anyFreshSuccess = true
                 }
-                FootballWidgetRenderer.updateLeagueWidgets(
-                    context = applicationContext,
-                    league = league,
-                    feed = feed,
-                    isSyncing = false,
-                    forceRefresh = true
-                )
-                FootballWidgetRenderer.dispatchLeagueWidgetUpdate(applicationContext, league)
+                if (WidgetPresence.hasFootballWidgets(applicationContext, league)) {
+                    FootballWidgetRenderer.updateLeagueWidgets(
+                        context = applicationContext,
+                        league = league,
+                        feed = feed,
+                        isSyncing = false,
+                        forceRefresh = true
+                    )
+                }
 
                 feed?.games?.take(5)?.forEach { game ->
                     runCatching {
