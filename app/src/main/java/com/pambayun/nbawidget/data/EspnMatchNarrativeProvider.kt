@@ -41,11 +41,12 @@ class EspnMatchNarrativeProvider : MatchNarrativeProvider {
         val facts = collectFacts(request, detail, events, commentary, extras)
         if (!facts.hasAnyNarrativeFact()) return null
 
+        val localFacts = MatchNarrativeFacts.from(request)
         val blocks = mutableListOf<MatchNarrativeBlock>()
-        openingBlock(request, facts)?.let { blocks.add(it) }
-        turningBlock(facts)?.let { blocks.add(it) }
-        pressureBlock(facts)?.let { blocks.add(it) }
-        outcomeBlock(request, facts)?.let { blocks.add(it) }
+        openingBlock(request, facts, localFacts)?.let { blocks.add(it) }
+        turningBlock(request, facts, localFacts)?.let { blocks.add(it) }
+        pressureBlock(request, facts, localFacts)?.let { blocks.add(it) }
+        outcomeBlock(request, localFacts)?.let { blocks.add(it) }
         if (blocks.isEmpty()) return null
         return MatchNarrative(
             eventId = request.eventId,
@@ -57,85 +58,54 @@ class EspnMatchNarrativeProvider : MatchNarrativeProvider {
         )
     }
 
-    private fun openingBlock(request: MatchNarrativeRequest, facts: EspnNarrativeFacts): MatchNarrativeBlock? {
-        val status = FeedStatusHelper.normalizeStatus(request.resolvedDetail?.status ?: request.status)
-        if (status == FeedStatusHelper.STATUS_PRE) {
-            return MatchNarrativeBlock(
-                MatchNarrativeBlockId.OPENING,
-                "${request.homeName} vs ${request.awayName} belum dimulai. Belum ada gol pembuka atau momentum babak pertama yang tercatat."
-            )
-        }
-        val first = facts.scoreChanges.firstOrNull()
-        val firstHalf = facts.scoreChanges.filter { FootballMatchEvents.minuteSortKey(it.minute) <= 45 * 100 + 15 }
-        val parts = mutableListOf<String>()
-        if (first != null) {
-            val leader = if (first.homeScore > first.awayScore) request.homeName else request.awayName
-            parts.add("$leader mencetak gol pembuka pada ${first.minute} (${first.homeScore}-${first.awayScore}).")
-        } else {
-            parts.add("Tidak ada gol pembuka yang tercatat di umpan data.")
-        }
-        val lastFh = firstHalf.lastOrNull()
-        when {
-            lastFh != null && lastFh.homeScore > 0 && lastFh.awayScore > 0 ->
-                parts.add("Babak pertama mencatat gol dari kedua tim; skor turun minum ${lastFh.homeScore}-${lastFh.awayScore}.")
-            lastFh != null && lastFh.homeScore > lastFh.awayScore ->
-                parts.add("${request.homeName} unggul di babak pertama; ${request.awayName} masih mencari gol balasan.")
-            lastFh != null && lastFh.awayScore > lastFh.homeScore ->
-                parts.add("${request.awayName} unggul di babak pertama; ${request.homeName} masih mencari gol balasan.")
-            facts.scoreChanges.isNotEmpty() ->
-                parts.add("Gol tercatat setelah turun minum; babak pertama tidak menyisakan gol di umpan data.")
-            facts.possessionLine != null -> parts.add(facts.possessionLine)
-            else ->
-                parts.add("Kedua tim belum mencatatkan gol; skor ${request.homeScore}-${request.awayScore}.")
-        }
-        return MatchNarrativeBlock(MatchNarrativeBlockId.OPENING, parts.joinToString(" "))
+    private fun openingBlock(
+        request: MatchNarrativeRequest,
+        facts: EspnNarrativeFacts,
+        localFacts: MatchNarrativeFacts
+    ): MatchNarrativeBlock? {
+        val editorial = MatchNarrativeCopy.opening(request, localFacts)
+        val extra = facts.possessionLine?.takeIf { localFacts.goals.isEmpty() }
+        val text = listOfNotNull(editorial, extra).joinToString(" ")
+        return MatchNarrativeBlock(MatchNarrativeBlockId.OPENING, text)
     }
 
-    private fun turningBlock(facts: EspnNarrativeFacts): MatchNarrativeBlock? {
-        val parts = mutableListOf<String>()
-        facts.statsPressure?.let { parts.add(it) }
-        facts.possessionLine?.let { if (facts.statsPressure == null) parts.add(it) }
+    private fun turningBlock(
+        request: MatchNarrativeRequest,
+        facts: EspnNarrativeFacts,
+        localFacts: MatchNarrativeFacts
+    ): MatchNarrativeBlock? {
+        val parts = mutableListOf(MatchNarrativeCopy.tactical(request, localFacts))
         facts.equalizer?.let { parts.add(it) }
         facts.comeback?.let { parts.add(it) }
         facts.penaltyNote?.let { parts.add(it) }
-        if (parts.isEmpty()) return null
         return MatchNarrativeBlock(MatchNarrativeBlockId.TURNING_POINT, parts.take(3).joinToString(" "))
     }
 
-    private fun pressureBlock(facts: EspnNarrativeFacts): MatchNarrativeBlock? {
-        val parts = mutableListOf<String>()
-        facts.redCardNote?.let { parts.add(it) }
+    private fun pressureBlock(
+        request: MatchNarrativeRequest,
+        facts: EspnNarrativeFacts,
+        localFacts: MatchNarrativeFacts
+    ): MatchNarrativeBlock? {
+        val parts = mutableListOf(MatchNarrativeCopy.crucial(request, localFacts))
         facts.woodworkNote?.let { parts.add(it) }
         facts.varNote?.let { parts.add(it) }
         facts.missedPenaltyNote?.let { parts.add(it) }
         facts.lineClearNote?.let { parts.add(it) }
         facts.lateSaveNote?.let { parts.add(it) }
-        facts.assistNote?.let { parts.add(it) }
-        if (parts.isEmpty()) return null
         return MatchNarrativeBlock(MatchNarrativeBlockId.PRESSURE, parts.take(3).joinToString(" "))
     }
 
-    private fun outcomeBlock(request: MatchNarrativeRequest, facts: EspnNarrativeFacts): MatchNarrativeBlock? {
-        val detail = request.resolvedDetail
-        val status = FeedStatusHelper.normalizeStatus(detail?.status ?: request.status)
-        val homeScore = (detail?.home?.score ?: request.homeScore).ifBlank { "0" }
-        val awayScore = (detail?.away?.score ?: request.awayScore).ifBlank { "0" }
-        val clock = detail?.matchClock.orEmpty()
-        val result = when {
-            status == FeedStatusHelper.STATUS_PRE -> return null
-            homeScore == awayScore && status == FeedStatusHelper.STATUS_FINAL ->
-                "Laga berakhir imbang $homeScore-$awayScore; kedua tim berbagi hasil."
-            homeScore.toIntOrNull() ?: 0 > (awayScore.toIntOrNull() ?: 0) &&
-                status == FeedStatusHelper.STATUS_FINAL ->
-                "${request.homeName} menang $homeScore-$awayScore atas ${request.awayName}."
-            awayScore.toIntOrNull() ?: 0 > (homeScore.toIntOrNull() ?: 0) &&
-                status == FeedStatusHelper.STATUS_FINAL ->
-                "${request.awayName} menang $awayScore-$homeScore atas ${request.homeName}."
-            else -> "Skor sementara $homeScore-$awayScore${if (clock.isNotBlank()) " ($clock)" else ""}."
-        }
-        val injury = injuryTimeNote(clock)
-        val ranks = facts.rankNote
-        val text = listOfNotNull(result, injury, ranks).joinToString(" ")
+    private fun outcomeBlock(
+        request: MatchNarrativeRequest,
+        localFacts: MatchNarrativeFacts
+    ): MatchNarrativeBlock? {
+        val status = FeedStatusHelper.normalizeStatus(request.resolvedDetail?.status ?: request.status)
+        if (status == FeedStatusHelper.STATUS_PRE) return null
+        val clock = request.resolvedDetail?.matchClock.orEmpty()
+        val text = listOfNotNull(
+            MatchNarrativeCopy.outcome(request, localFacts),
+            injuryTimeNote(clock)
+        ).joinToString(" ")
         return MatchNarrativeBlock(MatchNarrativeBlockId.OUTCOME, text)
     }
 
@@ -149,7 +119,7 @@ class EspnMatchNarrativeProvider : MatchNarrativeProvider {
         val scoreChanges = reconstructScoreChanges(request, detail, events)
         val equalizer = scoreChanges.firstOrNull { change ->
             change.homeScore == change.awayScore && change.homeScore > 0
-        }?.let { "Skor imbang ${it.homeScore}-${it.awayScore} pada ${it.minute}." }
+        }?.let { "Ada fase saling membalas saat skor kembali imbang pada ${it.minute}." }
         val comeback = detectComeback(request, scoreChanges)
         val penaltyNote = events.firstOrNull { isMissedPenalty(it).not() && isPenaltyEvent(it) && isGoalEvent(it) }
             ?.let { ev ->
@@ -197,7 +167,7 @@ class EspnMatchNarrativeProvider : MatchNarrativeProvider {
         }
         val statsPressure = statsLine(detail, extras)
         val rankNote = rankLine(request, extras)
-        val possessionLine = possessionLine(detail, extras)
+        val possessionLine = possessionLine(request, detail, extras)
         return EspnNarrativeFacts(
             scoreChanges = scoreChanges,
             equalizer = equalizer,
@@ -301,10 +271,22 @@ class EspnMatchNarrativeProvider : MatchNarrativeProvider {
         return parts.joinToString(", ") + "."
     }
 
-    private fun possessionLine(detail: FootballGameDetail?, extras: EspnNarrativeExtras): String? {
+    private fun possessionLine(
+        request: MatchNarrativeRequest,
+        detail: FootballGameDetail?,
+        extras: EspnNarrativeExtras
+    ): String? {
         val homePoss = usable(detail?.homeStats?.possession) ?: usable(extras.homePossession) ?: return null
         val awayPoss = usable(detail?.awayStats?.possession) ?: usable(extras.awayPossession) ?: return null
-        return "Penguasaan bola $homePoss untuk tuan rumah dan $awayPoss untuk tamu."
+        val homeVal = homePoss.filter { it.isDigit() || it == '.' }.toDoubleOrNull()
+        val awayVal = awayPoss.filter { it.isDigit() || it == '.' }.toDoubleOrNull()
+        return when {
+            homeVal != null && awayVal != null && homeVal >= awayVal + 8 ->
+                "${request.homeName} lebih banyak memegang bola di babak awal."
+            homeVal != null && awayVal != null && awayVal >= homeVal + 8 ->
+                "${request.awayName} lebih banyak memegang bola di babak awal."
+            else -> "Penguasaan bola relatif berimbang di babak awal."
+        }
     }
 
     private fun rankLine(request: MatchNarrativeRequest, extras: EspnNarrativeExtras): String? {

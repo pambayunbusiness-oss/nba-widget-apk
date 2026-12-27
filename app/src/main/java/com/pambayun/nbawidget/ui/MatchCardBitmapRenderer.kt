@@ -17,6 +17,7 @@ import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.content.FileProvider
 import com.pambayun.nbawidget.R
 import com.pambayun.nbawidget.data.FeedStatusHelper
+import com.pambayun.nbawidget.data.FootballCompetitionLabels
 import com.pambayun.nbawidget.data.FootballGameDetail
 import com.pambayun.nbawidget.data.FootballRepository
 import com.pambayun.nbawidget.data.MatchNarrative
@@ -89,6 +90,12 @@ internal object MatchCardBitmapRenderer {
             .ifEmpty { scorerFallback(resolved, homeCode) }
         val awayScorers = prepared?.awayScorerLines.orEmpty().map { it.displayText }.filter { it.isNotBlank() }
             .ifEmpty { scorerFallback(resolved, awayCode) }
+        val competitionLabel = FootballCompetitionLabels.shareLabel(
+            league.key,
+            resolved?.leagueName?.ifBlank { fallback.leagueName } ?: fallback.leagueName.ifBlank { league.displayName },
+            resolved?.round.orEmpty()
+        )
+        val hasOdds = resolved?.odds?.hasAnyData() == true
 
         val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
         try {
@@ -97,14 +104,26 @@ internal object MatchCardBitmapRenderer {
             drawWatermark(canvas, visuals.leagueLogo)
             drawFrame(canvas)
             var y = 48f
-            y = drawHeader(canvas, visuals, league.displayName, y)
+            y = drawHeader(canvas, visuals, competitionLabel, y)
             y = drawScoreCard(
                 canvas, visuals, homeCode, awayCode, homeName, awayName,
                 homeScore.ifBlank { "0" }, awayScore.ifBlank { "0" }, status, venue, y + 22f
             )
-            y = drawScorersCard(canvas, homeCode, awayCode, homeScorers, awayScorers, y + 18f)
-            y = drawNarrativeCard(canvas, narrative, y + 18f)
-            drawOddsCard(canvas, resolved, homeCode, awayCode, y + 18f)
+            y = drawScorersCard(
+                canvas, homeCode, awayCode, homeScorers, awayScorers,
+                homeScore.ifBlank { "0" }, awayScore.ifBlank { "0" }, y + 18f
+            )
+            val footerReserve = 92f
+            val oddsHeight = if (hasOdds) oddsCardHeight(resolved) else 0f
+            val narrativeBottom = if (hasOdds) {
+                HEIGHT - footerReserve - 18f - oddsHeight
+            } else {
+                HEIGHT - footerReserve
+            }
+            y = drawNarrativeCard(canvas, narrative, y + 18f, narrativeBottom)
+            if (hasOdds) {
+                drawOddsCard(canvas, resolved, homeCode, awayCode, y + 18f, oddsHeight)
+            }
             drawFooter(canvas)
             val dir = File(context.cacheDir, "share_cards").apply { mkdirs() }
             val safeId = eventId.replace(Regex("[^a-zA-Z0-9_-]"), "_").ifBlank { "football" }.take(48)
@@ -144,23 +163,32 @@ internal object MatchCardBitmapRenderer {
     }
 
     private fun drawHeader(canvas: Canvas, visuals: Visuals, leagueName: String, top: Float): Float {
-        val leftPill = RectF(40f, top, 690f, top + 84f)
-        val rightPill = RectF(706f, top, WIDTH - 40f, top + 84f)
+        val leftPill = RectF(40f, top, 652f, top + 92f)
+        val rightPill = RectF(668f, top, WIDTH - 40f, top + 92f)
         fillRound(canvas, leftPill, "#17172A", "#32324C")
         fillRound(canvas, rightPill, "#17172A", "#32324C")
         val mascot = visuals.mascot
         if (mascot != null && !mascot.isRecycled) {
-            canvas.drawBitmap(mascot, null, RectF(54f, top + 12f, 114f, top + 72f), Paint(Paint.ANTI_ALIAS_FLAG))
+            canvas.drawBitmap(mascot, null, RectF(54f, top + 16f, 114f, top + 76f), Paint(Paint.ANTI_ALIAS_FLAG))
         } else {
             val fallback = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#C81E2A") }
-            canvas.drawCircle(84f, top + 42f, 30f, fallback)
+            canvas.drawCircle(84f, top + 46f, 30f, fallback)
         }
-        val titlePaint = textPaint(26f, "#F6F4FC", Typeface.BOLD)
-        canvas.drawText("Kontol Balado • Kartu Pertandingan", 128f, top + 52f, titlePaint)
-        val leaguePaint = textPaint(24f, "#E8E6F2", Typeface.BOLD).apply { textAlign = Paint.Align.CENTER }
-        val badge = ellipsize(leagueName, leaguePaint, rightPill.width() - 28f)
-        canvas.drawText(badge, rightPill.centerX(), top + 52f, leaguePaint)
-        return top + 84f
+        val titlePaint = textPaint(23f, "#F6F4FC", Typeface.BOLD)
+        val branding = ellipsize("Kontol Balado • Kartu Pertandingan", titlePaint, leftPill.right - 140f)
+        canvas.drawText(branding, 128f, top + 56f, titlePaint)
+        val leaguePaint = textPaint(20f, "#E8E6F2", Typeface.BOLD).apply { textAlign = Paint.Align.CENTER }
+        val seasonPaint = textPaint(18f, "#B9B7C8", Typeface.NORMAL).apply { textAlign = Paint.Align.CENTER }
+        val parts = leagueName.split(" • ", limit = 2)
+        val title = ellipsize(parts.firstOrNull().orEmpty().ifBlank { leagueName }, leaguePaint, rightPill.width() - 28f)
+        canvas.drawText(title, rightPill.centerX(), top + 40f, leaguePaint)
+        val season = parts.getOrNull(1).orEmpty()
+        if (season.isNotBlank()) {
+            canvas.drawText(ellipsize(season, seasonPaint, rightPill.width() - 28f), rightPill.centerX(), top + 68f, seasonPaint)
+        } else {
+            canvas.drawText(title, rightPill.centerX(), top + 56f, leaguePaint)
+        }
+        return top + 92f
     }
 
     private fun drawScoreCard(
@@ -200,10 +228,13 @@ internal object MatchCardBitmapRenderer {
         awayCode: String,
         homeScorers: List<String>,
         awayScorers: List<String>,
+        homeScore: String,
+        awayScore: String,
         top: Float
     ): Float {
-        val homeLines = homeScorers.ifEmpty { listOf("belum ada") }.take(4)
-        val awayLines = awayScorers.ifEmpty { listOf("belum ada") }.take(4)
+        val totalScore = (homeScore.toIntOrNull() ?: 0) + (awayScore.toIntOrNull() ?: 0)
+        val homeLines = homeScorers.ifEmpty { listOf(emptyScorerLabel(homeScore, totalScore)) }.take(4)
+        val awayLines = awayScorers.ifEmpty { listOf(emptyScorerLabel(awayScore, totalScore)) }.take(4)
         val rows = maxOf(homeLines.size, awayLines.size)
         val height = 78f + rows * 34f
         val card = RectF(40f, top, WIDTH - 40f, top + height)
@@ -223,20 +254,35 @@ internal object MatchCardBitmapRenderer {
         return card.bottom
     }
 
-    private fun drawNarrativeCard(canvas: Canvas, narrative: MatchNarrative, top: Float): Float {
-        val bottomLimit = HEIGHT - 250f
+    private fun drawNarrativeCard(
+        canvas: Canvas,
+        narrative: MatchNarrative,
+        top: Float,
+        bottomLimit: Float
+    ): Float {
         val card = RectF(40f, top, WIDTH - 40f, bottomLimit)
         fillRound(canvas, card, "#141426", "#2A2A44")
         val label = textPaint(22f, "#8E8CA0", Typeface.BOLD)
         canvas.drawText("JALAN PERTANDINGAN & MOMEN KUNCI", 64f, top + 40f, label)
-        val blocks = narrative.orderedBlocks().ifEmpty {
+        val fallbackNarrative = narrative.orderedBlocks().ifEmpty {
             MatchNarrativeBlockId.values().map { id ->
-                com.pambayun.nbawidget.data.MatchNarrativeBlock(id, "Detail belum tersedia di umpan data.")
+                com.pambayun.nbawidget.data.MatchNarrativeBlock(
+                    id,
+                    "Ringkasan jalannya laga disusun dari skor, tekanan kedua tim, dan konteks hasil."
+                )
             }
+        }
+        val blocks = MatchNarrativeBlockId.values().map { id ->
+            fallbackNarrative.firstOrNull { it.id == id }
+                ?: com.pambayun.nbawidget.data.MatchNarrativeBlock(
+                    id,
+                    "Kedua tim terlibat dalam jalannya laga pada bagian ini."
+                )
         }
         var cursor = top + 58f
         val available = bottomLimit - cursor - 20f
         val perBlock = available / 4f
+        val maxLines = if (perBlock >= 118f) 4 else 3
         blocks.take(4).forEach { block ->
             val titlePaint = textPaint(22f, "#F4F2FB", Typeface.BOLD)
             canvas.drawText(block.title, 64f, cursor + 24f, titlePaint)
@@ -245,12 +291,13 @@ internal object MatchCardBitmapRenderer {
                 textSize = 22f
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
             }
+            val body = block.text.trim().ifBlank { "Kedua tim terlibat dalam jalannya laga pada bagian ini." }
             val layout = StaticLayout.Builder
-                .obtain(block.text.trim(), 0, block.text.trim().length, bodyPaint, (WIDTH - 128))
+                .obtain(body, 0, body.length, bodyPaint, (WIDTH - 128))
                 .setAlignment(Layout.Alignment.ALIGN_NORMAL)
                 .setLineSpacing(2f, 1f)
                 .setIncludePad(false)
-                .setMaxLines(3)
+                .setMaxLines(maxLines)
                 .setEllipsize(android.text.TextUtils.TruncateAt.END)
                 .build()
             canvas.save()
@@ -262,23 +309,36 @@ internal object MatchCardBitmapRenderer {
         return card.bottom
     }
 
+    private fun oddsCardHeight(detail: FootballGameDetail?): Float {
+        val odds = detail?.odds ?: return 0f
+        if (!odds.hasAnyData()) return 0f
+        var extras = 0
+        val line = odds.spread.line?.takeIf { it.isNotBlank() }
+        val spreadHome = NbaJsonParser.toDecimalOdds(odds.spread.homeOdds.orEmpty()).ifBlank { "-" }
+        val spreadAway = NbaJsonParser.toDecimalOdds(odds.spread.awayOdds.orEmpty()).ifBlank { "-" }
+        if (line != null || spreadHome != "-" || spreadAway != "-") extras += 1
+        val total = odds.overUnder.total?.takeIf { it.isNotBlank() }
+        val over = NbaJsonParser.toDecimalOdds(odds.overUnder.overOdds.orEmpty()).ifBlank { "-" }
+        val under = NbaJsonParser.toDecimalOdds(odds.overUnder.underOdds.orEmpty()).ifBlank { "-" }
+        if (total != null || over != "-" || under != "-") extras += 1
+        return 108f + extras * 30f
+    }
+
     private fun drawOddsCard(
         canvas: Canvas,
         detail: FootballGameDetail?,
         homeCode: String,
         awayCode: String,
-        top: Float
+        top: Float,
+        height: Float
     ): Float {
-        val card = RectF(40f, top, WIDTH - 40f, HEIGHT - 92f)
+        val odds = detail?.odds
+        if (odds == null || !odds.hasAnyData() || height <= 0f) return top
+        val card = RectF(40f, top, WIDTH - 40f, top + height)
         fillRound(canvas, card, "#141426", "#2A2A44")
         val label = textPaint(22f, "#8E8CA0", Typeface.BOLD)
         canvas.drawText("ODDS DESIMAL", 64f, top + 40f, label)
-        val odds = detail?.odds
         val body = textPaint(26f, "#F4F2FB", Typeface.BOLD)
-        if (odds == null || !odds.hasAnyData()) {
-            canvas.drawText("Odds belum tersedia untuk laga ini", 64f, top + 86f, textPaint(24f, "#C9C7D6", Typeface.NORMAL))
-            return card.bottom
-        }
         val home = NbaJsonParser.toDecimalOdds(odds.home.orEmpty()).ifBlank { "-" }
         val draw = NbaJsonParser.toDecimalOdds(odds.draw.orEmpty()).ifBlank { "-" }
         val away = NbaJsonParser.toDecimalOdds(odds.away.orEmpty()).ifBlank { "-" }
@@ -357,6 +417,15 @@ internal object MatchCardBitmapRenderer {
         }
     }
 
+    private fun emptyScorerLabel(teamScore: String, totalScore: Int): String {
+        val scored = teamScore.toIntOrNull() ?: 0
+        return when {
+            scored > 0 -> "Gol tercatat di papan skor"
+            totalScore > 0 -> "Tidak mencetak gol"
+            else -> "Belum tercetak gol"
+        }
+    }
+
     private fun scorerFallback(detail: FootballGameDetail?, teamCode: String): List<String> {
         return detail?.goalScorers.orEmpty()
             .filter { it.team.equals(teamCode, true) }
@@ -402,11 +471,14 @@ internal object MatchCardBitmapRenderer {
         val key = leagueKey.trim().lowercase()
         val name = leagueName.trim().lowercase()
         return when {
-            key == "uel" || key.contains("europa") || name.contains("europa") ->
+            key == "uel" || key.contains("europa") || name.contains("europa") ||
+                name.contains("uefa.europa") ->
                 LeagueVisual("uel", "uel", "UEFA Europa League", R.drawable.ic_league_uel)
-            key == "ucl" || key.contains("champions") || name.contains("champions") ->
+            key == "ucl" || key.contains("champions") || name.contains("champions") ||
+                name.contains("uefa.champions") ->
                 LeagueVisual("ucl", "ucl", "UEFA Champions League", R.drawable.ic_league_ucl)
-            key == "seriea" || key.contains("serie") || name.contains("serie a") ->
+            key == "seriea" || key.contains("serie") || name.contains("serie a") ||
+                name.contains("ita.1") || name.contains("italian-serie-a") ->
                 LeagueVisual("seriea", "seriea", "Serie A", R.drawable.ic_league_seriea)
             else ->
                 LeagueVisual("epl", "epl", "Premier League", R.drawable.ic_league_epl)
