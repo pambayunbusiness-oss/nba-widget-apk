@@ -9,8 +9,6 @@ import com.pambayun.nbawidget.data.FootballLeague
 
 class SerieAWidgetProvider : AppWidgetProvider() {
 
-    private var skipNextSync = false
-
     override fun onEnabled(context: Context) {
         super.onEnabled(context)
         FootballSyncWorker.schedulePeriodic(context)
@@ -23,11 +21,9 @@ class SerieAWidgetProvider : AppWidgetProvider() {
         appWidgetIds: IntArray
     ) {
         super.onUpdate(context, appWidgetManager, appWidgetIds)
+        if (appWidgetIds.isEmpty()) return
         WidgetCacheHydrator.hydrateFromDisk(context)
-        FootballWidgetRenderer.updateLeagueWidgets(context, FootballLeague.SERIE_A, forceRefresh = !skipNextSync)
-        if (!skipNextSync) {
-            FootballSyncWorker.enqueueImmediate(context, priorityLeague = FootballLeague.SERIE_A, forceRefresh = true)
-        }
+        FootballWidgetRenderer.updateLeagueWidgetsNow(context, FootballLeague.SERIE_A, forceRefresh = false)
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -37,21 +33,50 @@ class SerieAWidgetProvider : AppWidgetProvider() {
         newOptions: Bundle
     ) {
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
-        FootballWidgetRenderer.updateLeagueWidgets(context, FootballLeague.SERIE_A)
+        FootballWidgetRenderer.updateLeagueWidgetsNow(context, FootballLeague.SERIE_A)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        skipNextSync = intent.getBooleanExtra(NbaWidgetProvider.EXTRA_SKIP_SYNC, false)
-        super.onReceive(context, intent)
-        if (intent.action == ACTION_REFRESH) {
-            FootballWidgetRenderer.updateLeagueWidgets(
-                context,
-                FootballLeague.SERIE_A,
-                isSyncing = true,
-                forceRefresh = true
-            )
-            FootballSyncWorker.enqueueImmediate(context, priorityLeague = FootballLeague.SERIE_A, forceRefresh = true)
-        }
+        WidgetProviderDispatch.onReceive(
+            receiver = this,
+            context = context,
+            intent = intent,
+            refreshAction = ACTION_REFRESH,
+            onEnabled = { appContext ->
+                FootballSyncWorker.schedulePeriodic(appContext)
+                FootballSyncWorker.enqueueImmediate(
+                    appContext,
+                    priorityLeague = FootballLeague.SERIE_A,
+                    forceRefresh = true
+                )
+            },
+            onUpdate = { appContext, ids, _ ->
+                if (ids.isNotEmpty()) {
+                    WidgetCacheHydrator.hydrateFromDisk(appContext)
+                    FootballWidgetRenderer.updateLeagueWidgetsNow(
+                        appContext,
+                        FootballLeague.SERIE_A,
+                        forceRefresh = false
+                    )
+                }
+            },
+            onOptionsChanged = { appContext, _ ->
+                FootballWidgetRenderer.updateLeagueWidgetsNow(appContext, FootballLeague.SERIE_A)
+            },
+            onRefresh = { appContext ->
+                FootballWidgetRenderer.updateLeagueWidgetsNow(
+                    appContext,
+                    FootballLeague.SERIE_A,
+                    isSyncing = true,
+                    forceRefresh = true
+                )
+                FootballSyncWorker.enqueueImmediate(
+                    appContext,
+                    priorityLeague = FootballLeague.SERIE_A,
+                    forceRefresh = true
+                )
+            }
+        )
     }
 
     companion object {

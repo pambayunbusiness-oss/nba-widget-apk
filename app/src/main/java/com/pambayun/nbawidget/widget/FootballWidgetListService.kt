@@ -65,7 +65,7 @@ private class FootballWidgetRemoteViewsFactory(
             opacityPct = FootballPreferences.getWidgetOpacity(context)
             layoutPreset = FootballPreferences.getWidgetLayoutPreset(context)
             contrastSafe = WidgetPresetHelper.usesContrastSafeChrome(context)
-            val rowLimit = FootballPreferences.getWidgetRowCount(context)
+            val rowLimit = FootballPreferences.getWidgetRowCount(context).coerceIn(1, 15)
             if (layoutPreset == WidgetPresetHelper.PRESET_STANDINGS_PEEK) {
                 val feed = FootballRepository.loadCachedStandings(context, league)
                 standings = feed?.groups.orEmpty()
@@ -76,12 +76,14 @@ private class FootballWidgetRemoteViewsFactory(
                     standings = previousStandings
                 }
                 games = emptyList()
+                preloadStandingLogos()
                 return
             }
             standings = emptyList()
             // Always hydrate from the persisted disk snapshot when in-memory rows are empty.
             // Favorit / Quick Pin only restyle or reorder rows; they must not empty the widget.
             val cached = FootballRepository.loadScheduleForWidget(context, league)
+                ?: WidgetDiskSnapshot.loadFootballSchedule(context, league)
             val rawGames = cached?.games.orEmpty()
             val upcoming = if (rawGames.isNotEmpty()) {
                 FootballJsonParser.sortUpcoming(rawGames)
@@ -117,15 +119,39 @@ private class FootballWidgetRemoteViewsFactory(
                 pinnedGames = pinnedGames,
                 pinnedTeam = pinnedClub
             )
-            val diskHasRows = rawGames.isNotEmpty() || recent.isNotEmpty()
-            games = if (nextGames.isEmpty() && previousGames.isNotEmpty() && diskHasRows) {
-                previousGames
-            } else {
-                nextGames
+            games = when {
+                nextGames.isNotEmpty() -> nextGames
+                previousGames.isNotEmpty() -> previousGames
+                ordered.isNotEmpty() -> ordered.take(rowLimit)
+                else -> emptyList()
             }
+            preloadGameLogos()
         } catch (_: Exception) {
             if (games.isEmpty()) games = previousGames
             if (standings.isEmpty()) standings = previousStandings
+        }
+    }
+
+    private fun preloadGameLogos() {
+        games.forEach { game ->
+            val homeKey = "${league.key}_${game.home.code}"
+            val awayKey = "${league.key}_${game.away.code}"
+            WidgetBitmapHelper.cachedLogo(homeKey) {
+                FootballRepository.getCachedLogoBitmap(context, homeKey)
+            }
+            WidgetBitmapHelper.cachedLogo(awayKey) {
+                FootballRepository.getCachedLogoBitmap(context, awayKey)
+            }
+        }
+    }
+
+    private fun preloadStandingLogos() {
+        standings.forEach { row ->
+            val code = row.team.code.ifBlank { row.team.shortName.take(3).uppercase(Locale.US) }
+            val logoKey = "${league.key}_$code"
+            WidgetBitmapHelper.cachedLogo(logoKey) {
+                FootballRepository.getCachedLogoBitmap(context, logoKey)
+            }
         }
     }
 
@@ -201,9 +227,9 @@ private class FootballWidgetRemoteViewsFactory(
                 ContextCompat.getColor(context, R.color.widget_text_on_contrast)
             }
         )
-        val logo = WidgetBitmapHelper.forWidgetRow(
+        val logo = WidgetBitmapHelper.cachedLogo("${league.key}_$code") {
             FootballRepository.getCachedLogoBitmap(context, "${league.key}_$code")
-        )
+        }
         if (logo != null) {
             views.setImageViewBitmap(R.id.item_standing_logo, logo)
         } else {
@@ -251,18 +277,18 @@ private class FootballWidgetRemoteViewsFactory(
         views.setTextColor(R.id.item_away_score, whiteColor)
         views.setTextColor(R.id.item_status_badge, whiteColor)
 
-        val homeBitmap = WidgetBitmapHelper.forWidgetRow(
+        val homeBitmap = WidgetBitmapHelper.cachedLogo("${league.key}_${game.home.code}") {
             FootballRepository.getCachedLogoBitmap(context, "${league.key}_${game.home.code}")
-        )
+        }
         if (homeBitmap != null) {
             views.setImageViewBitmap(R.id.item_home_logo, homeBitmap)
         } else {
             views.setImageViewResource(R.id.item_home_logo, R.drawable.ic_football_team_fallback)
         }
 
-        val awayBitmap = WidgetBitmapHelper.forWidgetRow(
+        val awayBitmap = WidgetBitmapHelper.cachedLogo("${league.key}_${game.away.code}") {
             FootballRepository.getCachedLogoBitmap(context, "${league.key}_${game.away.code}")
-        )
+        }
         if (awayBitmap != null) {
             views.setImageViewBitmap(R.id.item_away_logo, awayBitmap)
         } else {

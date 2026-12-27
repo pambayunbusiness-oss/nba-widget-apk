@@ -21,19 +21,24 @@ import com.pambayun.nbawidget.ui.MainActivity
 
 object FootballWidgetRenderer {
 
+    private data class PendingLeagueRender(
+        val context: Context,
+        val league: FootballLeague,
+        val feed: FootballScheduleFeed?,
+        val isSyncing: Boolean,
+        val forceRefresh: Boolean
+    )
+
+    private val pendingLeague = mutableMapOf<String, PendingLeagueRender>()
+
     fun updateAllFootballWidgets(
         context: Context,
         isSyncing: Boolean = false,
         forceRefresh: Boolean = false
     ) {
-        val nonce = if (forceRefresh) {
-            NbaPreferences.bumpWidgetRefreshNonce(context)
-        } else {
-            NbaPreferences.getWidgetRefreshNonce(context)
-        }
-        updateLeagueWidgets(context, FootballLeague.EPL, isSyncing = isSyncing, refreshNonceOverride = nonce)
-        updateLeagueWidgets(context, FootballLeague.SERIE_A, isSyncing = isSyncing, refreshNonceOverride = nonce)
-        updateLeagueWidgets(context, FootballLeague.UCL, isSyncing = isSyncing, refreshNonceOverride = nonce)
+        updateLeagueWidgets(context, FootballLeague.EPL, isSyncing = isSyncing, forceRefresh = forceRefresh)
+        updateLeagueWidgets(context, FootballLeague.SERIE_A, isSyncing = isSyncing, forceRefresh = forceRefresh)
+        updateLeagueWidgets(context, FootballLeague.UCL, isSyncing = isSyncing, forceRefresh = forceRefresh)
     }
 
     fun updateLeagueWidgets(
@@ -43,6 +48,57 @@ object FootballWidgetRenderer {
         isSyncing: Boolean = false,
         forceRefresh: Boolean = false,
         refreshNonceOverride: Int? = null
+    ) {
+        val appContext = context.applicationContext
+        if (!WidgetPresence.hasFootballWidgets(appContext, league)) return
+        val key = "football-${league.key}"
+        synchronized(this) {
+            val previous = pendingLeague[key]
+            pendingLeague[key] = PendingLeagueRender(
+                context = appContext,
+                league = league,
+                feed = feed ?: previous?.feed,
+                isSyncing = isSyncing,
+                forceRefresh = forceRefresh || previous?.forceRefresh == true
+            )
+        }
+        WidgetUpdateDebouncer.scheduleRender(key) {
+            val request = synchronized(this) { pendingLeague.remove(key) } ?: return@scheduleRender
+            renderLeagueWidgetsNow(
+                context = request.context,
+                league = request.league,
+                feed = request.feed,
+                isSyncing = request.isSyncing,
+                forceRefresh = request.forceRefresh,
+                refreshNonceOverride = refreshNonceOverride
+            )
+        }
+    }
+
+    fun updateLeagueWidgetsNow(
+        context: Context,
+        league: FootballLeague,
+        feed: FootballScheduleFeed? = null,
+        isSyncing: Boolean = false,
+        forceRefresh: Boolean = false
+    ) {
+        val appContext = context.applicationContext
+        if (WidgetUpdateDebouncer.isWidgetThread()) {
+            renderLeagueWidgetsNow(appContext, league, feed, isSyncing, forceRefresh, null)
+        } else {
+            WidgetUpdateDebouncer.postSerialized {
+                renderLeagueWidgetsNow(appContext, league, feed, isSyncing, forceRefresh, null)
+            }
+        }
+    }
+
+    private fun renderLeagueWidgetsNow(
+        context: Context,
+        league: FootballLeague,
+        feed: FootballScheduleFeed?,
+        isSyncing: Boolean,
+        forceRefresh: Boolean,
+        refreshNonceOverride: Int?
     ) {
         val manager = AppWidgetManager.getInstance(context)
         val providerClass = providerClassFor(league)
@@ -81,10 +137,23 @@ object FootballWidgetRenderer {
         val contrastSafe = WidgetPresetHelper.usesContrastSafeChrome(context)
         val layoutPreset = WidgetPresetHelper.currentPreset(context)
 
-        val refreshNonce = refreshNonceOverride ?: if (forceRefresh) {
-            NbaPreferences.bumpWidgetRefreshNonce(context)
-        } else {
-            NbaPreferences.getWidgetRefreshNonce(context)
+        val refreshNonce = refreshNonceOverride ?: NbaPreferences.getWidgetRefreshNonce(context)
+        val signature = footballSignature(
+            widgetIds = widgetIds,
+            league = league,
+            feed = resolvedFeed,
+            isSyncing = isSyncing,
+            rowLimit = FootballPreferences.getWidgetRowCount(context),
+            bgColorHex = FootballPreferences.getWidgetBgColorHex(context),
+            opacityPct = FootballPreferences.getWidgetOpacity(context),
+            layoutPreset = layoutPreset,
+            contrastSafe = contrastSafe,
+            context = context
+        )
+        val signatureKey = "football-${league.key}"
+        if (WidgetUpdateDebouncer.shouldSkip(signatureKey, signature, forceRefresh)) {
+            WidgetUpdateDebouncer.notifyViewDataChanged(manager, widgetIds, R.id.widget_list, signatureKey)
+            return
         }
 
         val layoutRes = layoutResFor(league)
@@ -117,7 +186,8 @@ object FootballWidgetRenderer {
             if (league == FootballLeague.UCL) {
                 views.setImageViewResource(R.id.widget_league_logo, R.drawable.ic_league_ucl)
             } else if (leagueLogoBitmap != null) {
-                views.setImageViewBitmap(R.id.widget_league_logo, leagueLogoBitmap)
+                val scaledLeagueLogo = WidgetBitmapHelper.forWidgetRow(leagueLogoBitmap) ?: leagueLogoBitmap
+                views.setImageViewBitmap(R.id.widget_league_logo, scaledLeagueLogo)
             } else {
                 views.setImageViewResource(R.id.widget_league_logo, fallbackLogoRes)
             }
@@ -126,7 +196,7 @@ object FootballWidgetRenderer {
             val options = manager.getAppWidgetOptions(appWidgetId)
             val widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 320).coerceIn(180, 720)
             val heightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 200).coerceIn(100, 720)
-            val bgBitmap = WidgetRenderer.createBackgroundBitmap(widthDp, heightDp, bgColorHex, opacityPct, contrastSafe)
+            val bgBitmap = WidgetRenderer.createWidgetBackgroundBitmap(widthDp, heightDp, bgColorHex, opacityPct, contrastSafe)
             views.setImageViewBitmap(R.id.widget_bg_image, bgBitmap)
 
             views.setInt(
@@ -205,11 +275,12 @@ object FootballWidgetRenderer {
             manager.updateAppWidget(appWidgetId, views)
         }
 
+        WidgetUpdateDebouncer.rememberSignature(signatureKey, signature)
         WidgetUpdateDebouncer.notifyViewDataChanged(
             manager,
             widgetIds,
             R.id.widget_list,
-            "football-${league.key}"
+            signatureKey
         )
     }
 
@@ -218,17 +289,8 @@ object FootballWidgetRenderer {
     }
 
     fun dispatchLeagueWidgetUpdate(context: Context, league: FootballLeague) {
-        val manager = AppWidgetManager.getInstance(context)
-        val providerClass = providerClassFor(league)
-        val component = ComponentName(context, providerClass)
-        val widgetIds = manager.getAppWidgetIds(component)
-        if (widgetIds.isEmpty()) return
-        val updateIntent = Intent(context, providerClass).apply {
-            action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
-            putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, widgetIds)
-            putExtra(NbaWidgetProvider.EXTRA_SKIP_SYNC, true)
-        }
-        context.sendBroadcast(updateIntent)
+        if (!WidgetPresence.hasFootballWidgets(context, league)) return
+        updateLeagueWidgets(context, league, isSyncing = false, forceRefresh = false)
     }
 
     fun providerClassFor(league: FootballLeague): Class<*> = when (league) {
@@ -259,5 +321,40 @@ object FootballWidgetRenderer {
         FootballLeague.EPL -> EplWidgetProvider.ACTION_REFRESH
         FootballLeague.SERIE_A -> SerieAWidgetProvider.ACTION_REFRESH
         FootballLeague.UCL -> UclWidgetProvider.ACTION_REFRESH
+    }
+
+    private fun footballSignature(
+        widgetIds: IntArray,
+        league: FootballLeague,
+        feed: FootballScheduleFeed?,
+        isSyncing: Boolean,
+        rowLimit: Int,
+        bgColorHex: String,
+        opacityPct: Int,
+        layoutPreset: String,
+        contrastSafe: Boolean,
+        context: Context
+    ): String {
+        val games = (feed?.games.orEmpty() + feed?.recentResults.orEmpty()).joinToString(";") { game ->
+            "${game.eventId}:${game.status}:${game.home.score}:${game.away.score}:${game.statusText}:${game.matchClock}"
+        }
+        return listOf(
+            widgetIds.joinToString(","),
+            league.key,
+            feed?.updatedAtEpoch ?: 0L,
+            feed?.liveOverrideEpoch ?: 0L,
+            feed?.stale ?: true,
+            isSyncing,
+            rowLimit,
+            bgColorHex,
+            opacityPct,
+            layoutPreset,
+            contrastSafe,
+            FootballPreferences.getFavoriteClubs(context).sorted().joinToString(","),
+            FootballPreferences.getFavoriteGames(context).sorted().joinToString(","),
+            FootballPreferences.getPinnedGames(context, league.key).sorted().joinToString(","),
+            FootballPreferences.getPinnedClub(context, league.key),
+            games
+        ).joinToString("|")
     }
 }

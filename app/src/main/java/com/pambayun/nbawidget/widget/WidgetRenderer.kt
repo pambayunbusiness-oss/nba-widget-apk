@@ -24,11 +24,69 @@ import com.pambayun.nbawidget.ui.MatchDetailActivity
 
 object WidgetRenderer {
 
+    private data class PendingNbaRender(
+        val context: Context,
+        val feed: ScheduleFeed?,
+        val isSyncing: Boolean,
+        val forceRefresh: Boolean
+    )
+
+    @Volatile
+    private var pendingNba: PendingNbaRender? = null
+
     fun updateAllWidgets(
         context: Context,
         feed: ScheduleFeed? = null,
         isSyncing: Boolean = false,
         forceRefresh: Boolean = false
+    ) {
+        val appContext = context.applicationContext
+        if (!WidgetPresence.hasNbaWidgets(appContext)) return
+        synchronized(this) {
+            val previous = pendingNba
+            pendingNba = PendingNbaRender(
+                context = appContext,
+                feed = feed ?: previous?.feed,
+                isSyncing = isSyncing,
+                forceRefresh = forceRefresh || previous?.forceRefresh == true
+            )
+        }
+        WidgetUpdateDebouncer.scheduleRender("nba") {
+            val request = synchronized(this) {
+                val current = pendingNba
+                pendingNba = null
+                current
+            } ?: return@scheduleRender
+            renderAllWidgetsNow(
+                context = request.context,
+                feed = request.feed,
+                isSyncing = request.isSyncing,
+                forceRefresh = request.forceRefresh
+            )
+        }
+    }
+
+    fun updateAllWidgetsNow(
+        context: Context,
+        feed: ScheduleFeed? = null,
+        isSyncing: Boolean = false,
+        forceRefresh: Boolean = false
+    ) {
+        val appContext = context.applicationContext
+        if (WidgetUpdateDebouncer.isWidgetThread()) {
+            renderAllWidgetsNow(appContext, feed, isSyncing, forceRefresh)
+        } else {
+            WidgetUpdateDebouncer.postSerialized {
+                renderAllWidgetsNow(appContext, feed, isSyncing, forceRefresh)
+            }
+        }
+    }
+
+    private fun renderAllWidgetsNow(
+        context: Context,
+        feed: ScheduleFeed?,
+        isSyncing: Boolean,
+        forceRefresh: Boolean
     ) {
         val manager = AppWidgetManager.getInstance(context)
         val component = ComponentName(context, NbaWidgetProvider::class.java)
@@ -59,15 +117,28 @@ object WidgetRenderer {
         val contrastSafe = WidgetPresetHelper.usesContrastSafeChrome(context)
         val layoutPreset = WidgetPresetHelper.currentPreset(context)
 
-        val refreshNonce = if (forceRefresh) {
-            NbaPreferences.bumpWidgetRefreshNonce(context)
-        } else {
-            NbaPreferences.getWidgetRefreshNonce(context)
-        }
+        // Keep the RemoteViewsService URI stable. Recreating the factory on every
+        // forceRefresh caused XOS ping-pong and empty "Tap refresh" flashes.
+        val refreshNonce = NbaPreferences.getWidgetRefreshNonce(context)
 
         val rowLimit = NbaPreferences.getWidgetRowCount(context)
         val bgColorHex = NbaPreferences.getWidgetBgColorHex(context)
         val opacityPct = NbaPreferences.getWidgetOpacity(context)
+        val signature = nbaSignature(
+            widgetIds = widgetIds,
+            feed = resolvedFeed,
+            isSyncing = isSyncing,
+            rowLimit = rowLimit,
+            bgColorHex = bgColorHex,
+            opacityPct = opacityPct,
+            layoutPreset = layoutPreset,
+            contrastSafe = contrastSafe,
+            context = context
+        )
+        if (WidgetUpdateDebouncer.shouldSkip("nba", signature, forceRefresh)) {
+            WidgetUpdateDebouncer.notifyViewDataChanged(manager, widgetIds, R.id.widget_list, "nba")
+            return
+        }
 
         for (appWidgetId in widgetIds) {
             val views = RemoteViews(context.packageName, R.layout.widget_nba)
@@ -90,7 +161,7 @@ object WidgetRenderer {
             val options = manager.getAppWidgetOptions(appWidgetId)
             val widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 320).coerceIn(180, 720)
             val heightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 200).coerceIn(100, 720)
-            val bgBitmap = createBackgroundBitmap(widthDp, heightDp, bgColorHex, opacityPct, contrastSafe)
+            val bgBitmap = createWidgetBackgroundBitmap(widthDp, heightDp, bgColorHex, opacityPct, contrastSafe)
             views.setImageViewBitmap(R.id.widget_bg_image, bgBitmap)
 
             views.setInt(
@@ -163,40 +234,55 @@ object WidgetRenderer {
             manager.updateAppWidget(appWidgetId, views)
         }
 
+        WidgetUpdateDebouncer.rememberSignature("nba", signature)
         // Notify ListView factory to reload latest cached schedule, favorites, opacity, and row count
         WidgetUpdateDebouncer.notifyViewDataChanged(manager, widgetIds, R.id.widget_list, "nba")
     }
 
     /**
-     * Explicitly dispatches ACTION_APPWIDGET_UPDATE so NbaWidgetProvider.onUpdate executes
-     * without re-triggering an infinite network sync loop.
+     * Redraws installed NBA widgets from disk without broadcasting APPWIDGET_UPDATE,
+     * which previously ping-ponged through onUpdate() and re-enqueued sync work.
      */
     fun dispatchAppWidgetUpdate(context: Context) {
-        val manager = AppWidgetManager.getInstance(context)
-        val component = ComponentName(context, NbaWidgetProvider::class.java)
-        val widgetIds = manager.getAppWidgetIds(component)
-        if (widgetIds.isEmpty()) return
-        val updateIntent = Intent(context, NbaWidgetProvider::class.java).apply {
-            action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
-            putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, widgetIds)
-            putExtra(NbaWidgetProvider.EXTRA_SKIP_SYNC, true)
-        }
-        context.sendBroadcast(updateIntent)
+        if (!WidgetPresence.hasNbaWidgets(context)) return
+        updateAllWidgets(context, isSyncing = false, forceRefresh = false)
     }
 
     /**
      * Generates a lightweight rounded-rectangle Bitmap with exact ARGB color, opacity (0..100%),
      * and a crisp thin subtle border. Shared between the homescreen RemoteViews and in-app preview.
      */
-    fun createBackgroundBitmap(
+    fun createWidgetBackgroundBitmap(
         widthDp: Int,
         heightDp: Int,
         colorHex: String,
         opacityPct: Int,
         contrastSafe: Boolean = false
     ): Bitmap {
-        val scale = 2.0f
-        val maxSide = 680f
+        val key = WidgetBitmapHelper.backgroundCacheKey(widthDp, heightDp, colorHex, opacityPct, contrastSafe)
+        WidgetBitmapHelper.cachedBackground(key)?.let { return it }
+        val bitmap = createBackgroundBitmap(
+            widthDp = widthDp,
+            heightDp = heightDp,
+            colorHex = colorHex,
+            opacityPct = opacityPct,
+            contrastSafe = contrastSafe,
+            scale = 1.25f,
+            maxSide = WidgetBitmapHelper.widgetBackgroundMaxSidePx().toFloat()
+        )
+        WidgetBitmapHelper.rememberBackground(key, bitmap)
+        return bitmap
+    }
+
+    fun createBackgroundBitmap(
+        widthDp: Int,
+        heightDp: Int,
+        colorHex: String,
+        opacityPct: Int,
+        contrastSafe: Boolean = false,
+        scale: Float = 2.0f,
+        maxSide: Float = 680f
+    ): Bitmap {
         val rawW = (widthDp.coerceAtLeast(160) * scale)
         val rawH = (heightDp.coerceAtLeast(90) * scale)
         val fit = minOf(1f, maxSide / maxOf(rawW, rawH))
@@ -236,5 +322,38 @@ object WidgetRenderer {
         canvas.drawRoundRect(rect, cornerRadius, cornerRadius, borderPaint)
 
         return bitmap
+    }
+
+    private fun nbaSignature(
+        widgetIds: IntArray,
+        feed: ScheduleFeed?,
+        isSyncing: Boolean,
+        rowLimit: Int,
+        bgColorHex: String,
+        opacityPct: Int,
+        layoutPreset: String,
+        contrastSafe: Boolean,
+        context: Context
+    ): String {
+        val games = (feed?.games.orEmpty() + feed?.playoffs.orEmpty()).joinToString(";") { game ->
+            "${game.eventId}:${game.status}:${game.away.score}:${game.home.score}:${game.statusText}"
+        }
+        return listOf(
+            widgetIds.joinToString(","),
+            feed?.updatedAtEpoch ?: 0L,
+            feed?.liveOverrideEpoch ?: 0L,
+            feed?.stale ?: true,
+            isSyncing,
+            rowLimit,
+            bgColorHex,
+            opacityPct,
+            layoutPreset,
+            contrastSafe,
+            NbaPreferences.getFavoriteTeams(context).sorted().joinToString(","),
+            NbaPreferences.getFavoriteGames(context).sorted().joinToString(","),
+            NbaPreferences.getPinnedGames(context).sorted().joinToString(","),
+            NbaPreferences.getPinnedTeam(context),
+            games
+        ).joinToString("|")
     }
 }

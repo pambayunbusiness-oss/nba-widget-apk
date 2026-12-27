@@ -52,13 +52,16 @@ private class NbaWidgetRemoteViewsFactory(
             opacityPct = NbaPreferences.getWidgetOpacity(context)
             layoutPreset = NbaPreferences.getWidgetLayoutPreset(context)
             contrastSafe = WidgetPresetHelper.usesContrastSafeChrome(context)
-            val rowLimit = NbaPreferences.getWidgetRowCount(context)
+            val rowLimit = NbaPreferences.getWidgetRowCount(context).coerceIn(1, 15)
             if (layoutPreset == WidgetPresetHelper.PRESET_STANDINGS_PEEK) {
                 val season = NbaRepository.loadCachedSeasonResults(context)
                 val seasonGames = season?.games.orEmpty()
                 standings = WidgetPresetHelper.computeNbaStandings(seasonGames).take(rowLimit)
                 if (standings.isEmpty()) {
-                    val scheduleFinals = NbaRepository.loadScheduleForWidget(context)?.games.orEmpty()
+                    val scheduleFinals = (
+                        NbaRepository.loadScheduleForWidget(context)
+                            ?: WidgetDiskSnapshot.loadNbaSchedule(context)
+                        )?.games.orEmpty()
                         .filter {
                             com.pambayun.nbawidget.data.FeedStatusHelper.normalizeStatus(it.status) ==
                                 com.pambayun.nbawidget.data.FeedStatusHelper.STATUS_FINAL
@@ -85,12 +88,14 @@ private class NbaWidgetRemoteViewsFactory(
                     standings = previousStandings
                 }
                 games = emptyList()
+                preloadStandingLogos()
                 return
             }
             standings = emptyList()
             // Always hydrate from the persisted disk snapshot when in-memory rows are empty.
             // Favorit / Quick Pin only restyle or reorder rows; they must not empty the widget.
             val cached = NbaRepository.loadScheduleForWidget(context)
+                ?: WidgetDiskSnapshot.loadNbaSchedule(context)
             val sourceGames = cached?.games.orEmpty().ifEmpty { cached?.playoffs.orEmpty() }
             val ordered = if (layoutPreset == WidgetPresetHelper.PRESET_LIVE_TICKER) {
                 WidgetPresetHelper.sortLiveTickerNba(sourceGames)
@@ -108,14 +113,35 @@ private class NbaWidgetRemoteViewsFactory(
                 pinnedGames = pinnedGames,
                 pinnedTeam = pinnedTeam
             )
-            games = if (nextGames.isEmpty() && previousGames.isNotEmpty() && sourceGames.isNotEmpty()) {
-                previousGames
-            } else {
-                nextGames
+            games = when {
+                nextGames.isNotEmpty() -> nextGames
+                previousGames.isNotEmpty() -> previousGames
+                sourceGames.isNotEmpty() -> sourceGames.take(rowLimit)
+                else -> emptyList()
             }
+            preloadGameLogos()
         } catch (_: Exception) {
             if (games.isEmpty()) games = previousGames
             if (standings.isEmpty()) standings = previousStandings
+        }
+    }
+
+    private fun preloadGameLogos() {
+        games.forEach { game ->
+            WidgetBitmapHelper.cachedLogo("nba_${game.away.code.uppercase()}") {
+                NbaRepository.getCachedLogoBitmap(context, game.away.code)
+            }
+            WidgetBitmapHelper.cachedLogo("nba_${game.home.code.uppercase()}") {
+                NbaRepository.getCachedLogoBitmap(context, game.home.code)
+            }
+        }
+    }
+
+    private fun preloadStandingLogos() {
+        standings.forEach { row ->
+            WidgetBitmapHelper.cachedLogo("nba_${row.code.uppercase()}") {
+                NbaRepository.getCachedLogoBitmap(context, row.code)
+            }
         }
     }
 
@@ -177,7 +203,9 @@ private class NbaWidgetRemoteViewsFactory(
                 ContextCompat.getColor(context, R.color.widget_text_on_contrast)
             }
         )
-        val logo = WidgetBitmapHelper.forWidgetRow(NbaRepository.getCachedLogoBitmap(context, row.code))
+        val logo = WidgetBitmapHelper.cachedLogo("nba_${row.code.uppercase()}") {
+            NbaRepository.getCachedLogoBitmap(context, row.code)
+        }
         if (logo != null) {
             views.setImageViewBitmap(R.id.item_standing_logo, logo)
         } else {
@@ -225,14 +253,18 @@ private class NbaWidgetRemoteViewsFactory(
         views.setTextColor(R.id.item_home_score, whiteColor)
         views.setTextColor(R.id.item_status_badge, whiteColor)
 
-        val awayBitmap = WidgetBitmapHelper.forWidgetRow(NbaRepository.getCachedLogoBitmap(context, game.away.code))
+        val awayBitmap = WidgetBitmapHelper.cachedLogo("nba_${game.away.code.uppercase()}") {
+            NbaRepository.getCachedLogoBitmap(context, game.away.code)
+        }
         if (awayBitmap != null) {
             views.setImageViewBitmap(R.id.item_away_logo, awayBitmap)
         } else {
             views.setImageViewResource(R.id.item_away_logo, R.drawable.ic_nba_logo_fallback)
         }
 
-        val homeBitmap = WidgetBitmapHelper.forWidgetRow(NbaRepository.getCachedLogoBitmap(context, game.home.code))
+        val homeBitmap = WidgetBitmapHelper.cachedLogo("nba_${game.home.code.uppercase()}") {
+            NbaRepository.getCachedLogoBitmap(context, game.home.code)
+        }
         if (homeBitmap != null) {
             views.setImageViewBitmap(R.id.item_home_logo, homeBitmap)
         } else {

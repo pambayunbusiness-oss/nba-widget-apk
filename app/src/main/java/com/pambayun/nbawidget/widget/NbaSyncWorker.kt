@@ -24,13 +24,14 @@ class NbaSyncWorker(
         val forceRefresh = inputData.getBoolean(KEY_FORCE_REFRESH, false)
         return try {
             val feed = NbaRepository.fetchSchedule(applicationContext, forceRefresh = forceRefresh)
-            WidgetRenderer.updateAllWidgets(
-                context = applicationContext,
-                feed = feed,
-                isSyncing = false,
-                forceRefresh = true
-            )
-            WidgetRenderer.dispatchAppWidgetUpdate(applicationContext)
+            if (WidgetPresence.hasNbaWidgets(applicationContext)) {
+                WidgetRenderer.updateAllWidgets(
+                    context = applicationContext,
+                    feed = feed,
+                    isSyncing = false,
+                    forceRefresh = true
+                )
+            }
 
             // Warm detail cache for nearest active/upcoming widget games and refresh season results index
             feed?.games?.take(10)?.forEach { game ->
