@@ -20,7 +20,10 @@ object MatchNarrativeResolver {
 
     suspend fun resolve(request: MatchNarrativeRequest): MatchNarrative = withContext(Dispatchers.IO) {
         val cached = runCatching { cacheProvider.load(request) }.getOrNull()
-        if (cached != null && cached.isUsable()) return@withContext cached
+        if (cached != null && cached.isUsable()) {
+            val completedCache = completeFourBlocks(cached, request)
+            if (isShareReady(completedCache)) return@withContext completedCache
+        }
 
         val resolved = withTimeoutOrNull(TOTAL_TIMEOUT_MS) {
             firstUsable(request, secondaryProvider)
@@ -30,13 +33,14 @@ object MatchNarrativeResolver {
         val sanitized = MatchNarrativeGuardrails.sanitize(resolved, request)
             ?: MatchNarrativeGuardrails.sanitize(deterministicBuilder.build(request), request)
             ?: deterministicBuilder.build(request)
+        val completed = completeFourBlocks(sanitized, request)
 
-        if (sanitized.source != cacheProvider.id) {
+        if (completed.source != cacheProvider.id) {
             runCatching {
-                MatchNarrativeCache.write(request.context.applicationContext, sanitized)
+                MatchNarrativeCache.write(request.context.applicationContext, completed)
             }
         }
-        sanitized
+        completed
     }
 
     private suspend fun firstUsable(
@@ -46,5 +50,32 @@ object MatchNarrativeResolver {
         val loaded = runCatching { provider.load(request) }.getOrNull() ?: return null
         val sanitized = MatchNarrativeGuardrails.sanitize(loaded, request) ?: return null
         return sanitized.takeIf { it.isUsable() }
+    }
+
+    private fun completeFourBlocks(
+        narrative: MatchNarrative,
+        request: MatchNarrativeRequest
+    ): MatchNarrative {
+        val fallback = deterministicBuilder.build(request)
+        val indonesianBlocks = narrative.blocks.filter {
+            it.text.isNotBlank() && MatchNarrativeGuardrails.looksIndonesian(it.text)
+        }
+        val merged = MatchNarrativeBlockId.values().map { id ->
+            indonesianBlocks.firstOrNull { it.id == id }
+                ?: fallback.blocks.first { it.id == id }
+        }
+        return narrative.copy(
+            blocks = merged,
+            verified = true,
+            evidenceCorpus = listOf(narrative.evidenceCorpus, fallback.evidenceCorpus)
+                .filter { it.isNotBlank() }
+                .joinToString(" ")
+        )
+    }
+
+    private fun isShareReady(narrative: MatchNarrative): Boolean {
+        return narrative.verified &&
+            narrative.orderedBlocks().size == 4 &&
+            narrative.blocks.all { MatchNarrativeGuardrails.looksIndonesian(it.text) }
     }
 }

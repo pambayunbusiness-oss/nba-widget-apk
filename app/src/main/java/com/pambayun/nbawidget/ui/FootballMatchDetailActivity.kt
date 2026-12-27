@@ -86,24 +86,37 @@ class FootballMatchDetailActivity : AppCompatActivity() {
             fetchLatestDetail(forceRefresh = true, generation = loadGeneration)
         }
         binding.btnShareMatchCard.setOnClickListener {
+            HapticTick.light(it)
+            val detail = latestDetail
+            val prepared = latestPrepared
             MatchCardShare.shareFootball(
                 this,
-                latestPrepared,
-                latestDetail,
+                prepared,
+                detail,
                 MatchCardShare.FootballShareFallback(
-                    leagueName = intent.getStringExtra(EXTRA_LEAGUE_NAME).orEmpty(),
-                    homeCode = intent.getStringExtra(EXTRA_HOME_CODE).orEmpty(),
-                    homeName = intent.getStringExtra(EXTRA_HOME_NAME).orEmpty(),
-                    homeScore = intent.getStringExtra(EXTRA_HOME_SCORE).orEmpty().ifBlank { "0" },
-                    awayCode = intent.getStringExtra(EXTRA_AWAY_CODE).orEmpty(),
-                    awayName = intent.getStringExtra(EXTRA_AWAY_NAME).orEmpty(),
-                    awayScore = intent.getStringExtra(EXTRA_AWAY_SCORE).orEmpty().ifBlank { "0" },
-                    status = intent.getStringExtra(EXTRA_STATUS).orEmpty(),
-                    statusText = intent.getStringExtra(EXTRA_STATUS_TEXT).orEmpty(),
-                    venue = intent.getStringExtra(EXTRA_VENUE).orEmpty()
+                    leagueName = detail?.leagueName?.takeIf { it.isNotBlank() }
+                        ?: intent.getStringExtra(EXTRA_LEAGUE_NAME).orEmpty(),
+                    homeCode = detail?.home?.code?.takeIf { it.isNotBlank() }
+                        ?: intent.getStringExtra(EXTRA_HOME_CODE).orEmpty(),
+                    homeName = detail?.home?.name?.takeIf { it.isNotBlank() }
+                        ?: intent.getStringExtra(EXTRA_HOME_NAME).orEmpty(),
+                    homeScore = detail?.home?.score?.takeIf { it.isNotBlank() }
+                        ?: intent.getStringExtra(EXTRA_HOME_SCORE).orEmpty().ifBlank { "0" },
+                    awayCode = detail?.away?.code?.takeIf { it.isNotBlank() }
+                        ?: intent.getStringExtra(EXTRA_AWAY_CODE).orEmpty(),
+                    awayName = detail?.away?.name?.takeIf { it.isNotBlank() }
+                        ?: intent.getStringExtra(EXTRA_AWAY_NAME).orEmpty(),
+                    awayScore = detail?.away?.score?.takeIf { it.isNotBlank() }
+                        ?: intent.getStringExtra(EXTRA_AWAY_SCORE).orEmpty().ifBlank { "0" },
+                    status = detail?.status?.takeIf { it.isNotBlank() }
+                        ?: intent.getStringExtra(EXTRA_STATUS).orEmpty(),
+                    statusText = detail?.statusText?.takeIf { it.isNotBlank() }
+                        ?: intent.getStringExtra(EXTRA_STATUS_TEXT).orEmpty(),
+                    venue = detail?.venue?.takeIf { it.isNotBlank() }
+                        ?: intent.getStringExtra(EXTRA_VENUE).orEmpty()
                 ),
-                eventId = eventId,
-                leagueKey = leagueKey
+                eventId = eventId.ifBlank { detail?.eventId.orEmpty() },
+                leagueKey = leagueKey.ifBlank { detail?.leagueKey.orEmpty() }
             )
         }
 

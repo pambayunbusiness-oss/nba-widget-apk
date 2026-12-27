@@ -65,9 +65,20 @@ internal object MatchNarrativeGuardrails {
             .filterNot { RAW_SCORER_LINE_RE.containsMatchIn(it) }
             .filterNot { looksLikeRawScorerDump(it, scorerTokens) }
             .filterNot { mentionsUnsupportedClaim(it, corpus) }
-            .map { clip(it, 220) }
+            .map { clip(it, 280) }
         if (sentences.isEmpty()) return null
-        return sentences.take(2).joinToString(" ")
+        return sentences.take(3).joinToString(" ")
+    }
+
+    fun looksIndonesian(text: String): Boolean {
+        val hay = " ${text.lowercase(Locale.US)} "
+        val markers = listOf(
+            " yang ", " dan ", " pada ", " untuk ", " dengan ", " laga", " skor",
+            " gol", " menit", " kartu", " belum", " imbang", " menang", " kedua tim",
+            " babak", " tuan rumah", " klasemen", " peringkat", " penguasaan",
+            " tembakan", " kiper", " mencetak", " unggul", " tercatat"
+        )
+        return markers.count { hay.contains(it) } >= 2
     }
 
     private fun looksLikeRawScorerDump(text: String, scorerTokens: Set<String>): Boolean {

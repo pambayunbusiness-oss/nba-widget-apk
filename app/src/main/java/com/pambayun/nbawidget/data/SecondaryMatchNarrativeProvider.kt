@@ -48,7 +48,7 @@ class SecondaryMatchNarrativeProvider : MatchNarrativeProvider {
     }
 
     private suspend fun fetchEspnSummary(request: MatchNarrativeRequest): String? {
-        val slug = FootballLeague.fromKey(request.leagueKey).slug
+        val slug = espnSlug(request.leagueKey)
         val url = "https://site.api.espn.com/apis/site/v2/sports/soccer/$slug/summary?event=${request.eventId}"
         return MatchNarrativeHttp.getText(url)
     }
@@ -172,10 +172,10 @@ class SecondaryMatchNarrativeProvider : MatchNarrativeProvider {
 
     private fun blocksFromNamedFields(root: JSONObject): List<MatchNarrativeBlock> {
         val mapping = listOf(
-            MatchNarrativeBlockId.OPENING to arrayOf("opening", "pembuka"),
-            MatchNarrativeBlockId.TURNING_POINT to arrayOf("turningPoint", "turning_point", "respons"),
-            MatchNarrativeBlockId.PRESSURE to arrayOf("pressure", "crucial", "tekanan"),
-            MatchNarrativeBlockId.OUTCOME to arrayOf("outcome", "result", "hasil", "standings")
+            MatchNarrativeBlockId.OPENING to arrayOf("opening", "pembuka", "babakPertama", "babak_pertama", "firstHalf"),
+            MatchNarrativeBlockId.TURNING_POINT to arrayOf("turningPoint", "turning_point", "respons", "tactical", "duel"),
+            MatchNarrativeBlockId.PRESSURE to arrayOf("pressure", "crucial", "tekanan", "momen", "decisive"),
+            MatchNarrativeBlockId.OUTCOME to arrayOf("outcome", "result", "hasil", "standings", "dampak", "konteks")
         )
         return mapping.mapNotNull { (id, keys) ->
             val text = firstClean(root, *keys)
@@ -186,13 +186,16 @@ class SecondaryMatchNarrativeProvider : MatchNarrativeProvider {
     private fun parseBlockId(raw: String): MatchNarrativeBlockId? {
         val key = raw.trim().lowercase(Locale.US)
         return when {
-            key.contains("open") || key.contains("pembuka") -> MatchNarrativeBlockId.OPENING
-            key.contains("turn") || key.contains("respons") || key.contains("balik") ->
-                MatchNarrativeBlockId.TURNING_POINT
+            key.contains("open") || key.contains("pembuka") || key.contains("babak") ||
+                key.contains("first") -> MatchNarrativeBlockId.OPENING
             key.contains("press") || key.contains("crucial") || key.contains("tekanan") ||
-                key.contains("momen") -> MatchNarrativeBlockId.PRESSURE
+                key.contains("krusial") || key.contains("penentu") ||
+                (key.contains("momen") && !key.contains("pertandingan")) -> MatchNarrativeBlockId.PRESSURE
+            key.contains("turn") || key.contains("respons") || key.contains("balik") ||
+                key.contains("taktis") || key.contains("duel") || key.contains("saling") ->
+                MatchNarrativeBlockId.TURNING_POINT
             key.contains("out") || key.contains("hasil") || key.contains("klasemen") ||
-                key.contains("dampak") -> MatchNarrativeBlockId.OUTCOME
+                key.contains("dampak") || key.contains("konteks") -> MatchNarrativeBlockId.OUTCOME
             else -> runCatching { MatchNarrativeBlockId.valueOf(raw.trim().uppercase(Locale.US)) }.getOrNull()
         }
     }
@@ -347,6 +350,10 @@ class SecondaryMatchNarrativeProvider : MatchNarrativeProvider {
     }
 
     private fun bbcFeedUrl(leagueKey: String): String? {
+        val key = leagueKey.trim().lowercase()
+        if (key == "uel" || key.contains("europa")) {
+            return "https://feeds.bbci.co.uk/sport/football/europa-league/rss.xml"
+        }
         return when (FootballLeague.fromKey(leagueKey)) {
             FootballLeague.EPL -> "https://feeds.bbci.co.uk/sport/football/premier-league/rss.xml"
             FootballLeague.SERIE_A -> "https://feeds.bbci.co.uk/sport/football/italian-serie-a/rss.xml"
@@ -358,5 +365,10 @@ class SecondaryMatchNarrativeProvider : MatchNarrativeProvider {
 
     companion object {
         const val SECONDARY_TIMEOUT_MS = 2800L
+        private fun espnSlug(leagueKey: String): String {
+            val key = leagueKey.trim().lowercase()
+            if (key == "uel" || key.contains("europa")) return "uefa.europa"
+            return FootballLeague.fromKey(leagueKey).slug
+        }
     }
 }
