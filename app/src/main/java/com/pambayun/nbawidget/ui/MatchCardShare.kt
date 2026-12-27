@@ -1,18 +1,42 @@
 package com.pambayun.nbawidget.ui
 
+import android.app.Activity
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.net.Uri
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import androidx.core.content.FileProvider
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import com.pambayun.nbawidget.data.FootballGameDetail
 import com.pambayun.nbawidget.data.GameDetail
+import com.pambayun.nbawidget.data.MatchMomentSummary
 import com.pambayun.nbawidget.data.NbaJsonParser
 import com.pambayun.nbawidget.data.PlayerBoxScore
 import com.pambayun.nbawidget.data.PreparedFootballMatch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
 
 object MatchCardShare {
 
+    private const val FALLBACK_MOMENTS = "Momen kunci belum tersedia"
+    private const val CARD_WIDTH = 720
+    private const val CARD_PADDING = 36
+
     fun shareNba(context: Context, detail: GameDetail?, fallback: NbaShareFallback) {
         val text = buildNbaCard(detail, fallback)
-        shareText(context, text)
+        shareCard(context, text, "nba")
     }
 
     fun shareFootball(
@@ -22,16 +46,75 @@ object MatchCardShare {
         fallback: FootballShareFallback
     ) {
         val text = buildFootballCard(prepared, detail, fallback)
-        shareText(context, text)
+        shareCard(context, text, "football")
     }
 
-    private fun shareText(context: Context, text: String) {
+    private fun shareCard(context: Context, text: String, kind: String) {
+        val owner = context as? LifecycleOwner
+        if (owner == null) {
+            shareText(context, text, null)
+            return
+        }
+        owner.lifecycleScope.launch {
+            val uri = withContext(Dispatchers.Default) {
+                runCatching { renderShareBitmap(context.applicationContext, text, kind) }.getOrNull()
+            }
+            val activity = context as? Activity
+            if (activity != null && (activity.isFinishing || activity.isDestroyed)) return@launch
+            shareText(context, text, uri)
+        }
+    }
+
+    private fun shareText(context: Context, text: String, imageUri: Uri?) {
         val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
+            type = if (imageUri != null) "image/png" else "text/plain"
             putExtra(Intent.EXTRA_SUBJECT, "Kartu Pertandingan")
             putExtra(Intent.EXTRA_TEXT, text)
+            if (imageUri != null) {
+                putExtra(Intent.EXTRA_STREAM, imageUri)
+                clipData = ClipData.newRawUri("Kartu Pertandingan", imageUri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
         }
         context.startActivity(Intent.createChooser(intent, "Bagikan Kartu Pertandingan"))
+    }
+
+    private fun renderShareBitmap(context: Context, text: String, kind: String): Uri? {
+        val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#F8F7FC")
+            textSize = 28f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+        }
+        val contentWidth = CARD_WIDTH - (CARD_PADDING * 2)
+        val layout = StaticLayout.Builder
+            .obtain(text, 0, text.length, bodyPaint, contentWidth)
+            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+            .setLineSpacing(6f, 1f)
+            .setIncludePad(false)
+            .build()
+        val height = (CARD_PADDING * 2 + layout.height + 24).coerceAtLeast(420)
+        val bitmap = Bitmap.createBitmap(CARD_WIDTH, height, Bitmap.Config.ARGB_8888)
+        try {
+            val canvas = Canvas(bitmap)
+            canvas.drawColor(Color.parseColor("#0D0718"))
+            val accent = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#32F072")
+            }
+            canvas.drawRect(0f, 0f, CARD_WIDTH.toFloat(), 10f, accent)
+            canvas.save()
+            canvas.translate(CARD_PADDING.toFloat(), CARD_PADDING.toFloat())
+            layout.draw(canvas)
+            canvas.restore()
+
+            val dir = File(context.cacheDir, "share_cards").apply { mkdirs() }
+            val file = File(dir, "match_card_$kind.png")
+            FileOutputStream(file).use { out ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 90, out)
+            }
+            return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        } finally {
+            if (!bitmap.isRecycled) bitmap.recycle()
+        }
     }
 
     private fun buildNbaCard(detail: GameDetail?, fallback: NbaShareFallback): String {
@@ -43,6 +126,7 @@ object MatchCardShare {
         val homeScore = detail?.home?.score?.ifBlank { fallback.homeScore } ?: fallback.homeScore
         val status = detail?.statusText?.ifBlank { detail.status } ?: fallback.statusText.ifBlank { fallback.status }
         val venue = detail?.venue?.ifBlank { fallback.venue } ?: fallback.venue
+        val moments = MatchMomentSummary.nbaShareLines(detail)
 
         return buildString {
             appendLine("🏀 Kartu Pertandingan NBA")
@@ -55,7 +139,9 @@ object MatchCardShare {
             appendLine("• $homeCode: ${topPerformerLine(detail?.homeBoxScore.orEmpty())}")
             appendLine()
             appendLine("Odds desimal:")
-            append(nbaOddsLines(detail, awayCode, homeCode))
+            appendLine(nbaOddsLines(detail, awayCode, homeCode))
+            appendLine()
+            append(momentsSection(moments))
         }.trim()
     }
 
@@ -78,6 +164,7 @@ object MatchCardShare {
 
         val homeScorers = prepared?.homeScorerLines.orEmpty().map { it.displayText }.filter { it.isNotBlank() }
         val awayScorers = prepared?.awayScorerLines.orEmpty().map { it.displayText }.filter { it.isNotBlank() }
+        val moments = MatchMomentSummary.footballShareLines(resolved)
 
         return buildString {
             appendLine("⚽ Kartu Pertandingan${if (league.isNotBlank()) " • $league" else ""}")
@@ -90,8 +177,24 @@ object MatchCardShare {
             appendLine("• $awayCode: ${if (awayScorers.isEmpty()) "belum ada" else awayScorers.joinToString(", ")}")
             appendLine()
             appendLine("Odds desimal:")
-            append(footballOddsLines(resolved, homeCode, awayCode))
+            appendLine(footballOddsLines(resolved, homeCode, awayCode))
+            appendLine()
+            append(momentsSection(moments))
         }.trim()
+    }
+
+    private fun momentsSection(lines: List<String>): String {
+        return buildString {
+            appendLine("Jalan Pertandingan & Momen Kunci")
+            if (lines.isEmpty()) {
+                append("• $FALLBACK_MOMENTS")
+            } else {
+                lines.take(3).forEachIndexed { index, line ->
+                    if (index > 0) appendLine()
+                    append("• $line")
+                }
+            }
+        }
     }
 
     private fun topPerformerLine(players: List<PlayerBoxScore>): String {

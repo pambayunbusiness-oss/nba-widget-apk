@@ -98,8 +98,10 @@ data class TeamStats(
     val ftMadeAtt: String = "-"
 ) {
     fun hasAnyData(): Boolean {
-        return listOf(rebounds, assists, steals, blocks, turnovers, fgPct, threePct, ftPct)
-            .any { it.isNotBlank() && it != "-" }
+        return listOf(
+            rebounds, assists, steals, blocks, turnovers,
+            fgMadeAtt, threeMadeAtt, ftMadeAtt, fgPct, threePct, ftPct
+        ).any { it.isNotBlank() && it != "-" }
     }
 }
 
