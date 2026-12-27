@@ -27,8 +27,14 @@ object WidgetPresence {
     fun hasAnyFootballWidgets(context: Context): Boolean =
         FootballLeague.values().any { hasFootballWidgets(context, it) }
 
+    fun favoriteTeamIds(context: Context): IntArray {
+        return idsFor(context, FavoriteTeamWidgetProvider::class.java)
+    }
+
+    fun hasFavoriteTeamWidgets(context: Context): Boolean = favoriteTeamIds(context).isNotEmpty()
+
     fun hasAnyWidgets(context: Context): Boolean =
-        hasNbaWidgets(context) || hasAnyFootballWidgets(context)
+        hasNbaWidgets(context) || hasAnyFootballWidgets(context) || hasFavoriteTeamWidgets(context)
 
     private fun idsFor(context: Context, provider: Class<*>): IntArray {
         return runCatching {

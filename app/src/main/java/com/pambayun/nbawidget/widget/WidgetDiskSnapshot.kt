@@ -307,6 +307,10 @@ object WidgetDiskSnapshot {
             put("hasLineup", game.hasLineup)
             put("updatedAt", game.feedUpdatedAt)
             put("stale", game.feedStale)
+            if (game.penHome != null) put("penHome", game.penHome)
+            if (game.penAway != null) put("penAway", game.penAway)
+            if (game.displayScore.isNotBlank()) put("displayScore", game.displayScore)
+            if (game.note.isNotBlank()) put("note", game.note)
         }
     }
 

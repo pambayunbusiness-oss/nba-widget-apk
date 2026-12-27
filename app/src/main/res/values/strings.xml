@@ -56,4 +56,15 @@
     <string name="football_stats_unavailable_hint">Perbandingan penguasaan, tembakan, dan statistik lain akan muncul saat feed ESPN atau cache laga sudah terisi.</string>
     <string name="h2h_unavailable">Data Head-to-Head belum tersedia</string>
     <string name="football_standings_empty">Data klasemen belum tersedia saat ini</string>
+
+    <!-- Favorite Team Widget -->
+    <string name="widget_favorite_team_name">Favorite Team Widget</string>
+    <string name="widget_favorite_team_title">Tim Favorit</string>
+    <string name="widget_favorite_team_description">Jadwal lintas liga, kompetisi Eropa, dan piala domestik untuk satu klub favorit. Home selalu di kiri, lengkap status WIB dan refresh manual.</string>
+    <string name="widget_favorite_team_empty">Belum ada jadwal lanjutan untuk tim favorit di cache</string>
+    <string name="widget_favorite_team_config_title">Pilih Tim Favorit Widget</string>
+    <string name="widget_favorite_team_config_hint">Widget ini menampilkan jadwal satu klub dari liga, UCL/UEL, dan piala domestik. Home tetap di kiri.</string>
+    <string name="widget_favorite_team_config_input_hint">Kode tim, mis. RMA</string>
+    <string name="widget_favorite_team_config_empty">Daftar klub akan terisi setelah cache jadwal tersedia. Anda tetap bisa mengetik kode tim.</string>
+    <string name="widget_favorite_team_cancel">Batal</string>
 </resources>

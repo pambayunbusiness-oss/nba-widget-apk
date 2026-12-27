@@ -57,6 +57,15 @@
             android:enableOnBackInvokedCallback="false"
             android:theme="@style/Theme.NbaWidget.MatchDetail" />
 
+        <activity
+            android:name=".ui.FavoriteTeamWidgetConfigActivity"
+            android:exported="true"
+            android:theme="@style/Theme.NbaWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <receiver
             android:name=".widget.EplWidgetProvider"
             android:exported="true"
@@ -98,6 +107,24 @@
 
         <service
             android:name=".widget.FootballWidgetListService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+
+        <receiver
+            android:name=".widget.FavoriteTeamWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_favorite_team_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.pambayun.nbawidget.ACTION_REFRESH_FAVORITE_TEAM" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/favorite_team_widget_info" />
+        </receiver>
+
+        <service
+            android:name=".widget.FavoriteTeamWidgetService"
             android:exported="false"
             android:permission="android.permission.BIND_REMOTEVIEWS" />
 
