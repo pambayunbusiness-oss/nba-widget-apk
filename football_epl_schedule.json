@@ -4,62 +4,12 @@
   "league_name": "Premier League",
   "league_logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/23.png",
   "league_logo_dark_url": "https://a.espncdn.com/i/leaguelogos/soccer/500-dark/23.png",
-  "updatedAt": "2027-01-02 00:44 WIB",
+  "updatedAt": "2027-01-02 05:53 WIB",
   "timezone": "Asia/Jakarta",
   "season": "2026-27",
-  "totalUpcoming": 200,
-  "totalRecent": 20,
+  "totalUpcoming": 199,
+  "totalRecent": 21,
   "games": [
-    {
-      "eventId": "401879182",
-      "league": "eng.1",
-      "league_key": "epl",
-      "league_name": "Premier League",
-      "league_logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/23.png",
-      "home": {
-        "code": "LEE",
-        "name": "Leeds United",
-        "shortName": "Leeds",
-        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/357.png",
-        "score": "0",
-        "record": "8-6-4",
-        "form": "WLWDW"
-      },
-      "away": {
-        "code": "EVE",
-        "name": "Everton",
-        "shortName": "Everton",
-        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/368.png",
-        "score": "0",
-        "record": "4-7-7",
-        "form": "DLLWL"
-      },
-      "status": "PRE",
-      "statusText": "Scheduled",
-      "matchClock": "0'",
-      "kickoffWib": "2 Jan 03:00 WIB",
-      "kickoffTimeWib": "03:00 WIB",
-      "kickoffTimeShortWib": "03:00",
-      "kickoffDateWib": "2027-01-02",
-      "kickoffDateShortWib": "02/01/27",
-      "kickoffDayWib": "Sabtu",
-      "kickoffIso": "2027-01-01T20:00Z",
-      "kickoffEpoch": 1798833600,
-      "venue": "Elland Road",
-      "round": "2026-27-english-premier-league",
-      "detailFile": "football_games/401879182.json",
-      "hasOdds": true,
-      "hasLineup": false,
-      "knockoutStage": "2026-27-english-premier-league",
-      "leg": null,
-      "aggHome": null,
-      "aggAway": null,
-      "penHome": null,
-      "penAway": null,
-      "winnerCode": null,
-      "note": "English Premier League",
-      "displayScore": "VS"
-    },
     {
       "eventId": "401878728",
       "league": "eng.1",
@@ -572,8 +522,8 @@
         "shortName": "Everton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/368.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLLWL"
+        "record": "4-7-8",
+        "form": "LDLLW"
       },
       "away": {
         "code": "AVL",
@@ -922,8 +872,8 @@
         "shortName": "Leeds",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/357.png",
         "score": "0",
-        "record": "8-6-4",
-        "form": "WLWDW"
+        "record": "9-6-4",
+        "form": "WWLWD"
       },
       "away": {
         "code": "MNC",
@@ -1031,8 +981,8 @@
         "shortName": "Everton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/368.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLLWL"
+        "record": "4-7-8",
+        "form": "LDLLW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -1431,8 +1381,8 @@
         "shortName": "Leeds",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/357.png",
         "score": "0",
-        "record": "8-6-4",
-        "form": "WLWDW"
+        "record": "9-6-4",
+        "form": "WWLWD"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -1822,8 +1772,8 @@
         "shortName": "Everton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/368.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLLWL"
+        "record": "4-7-8",
+        "form": "LDLLW"
       },
       "away": {
         "code": "BRE",
@@ -1972,8 +1922,8 @@
         "shortName": "Leeds",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/357.png",
         "score": "0",
-        "record": "8-6-4",
-        "form": "WLWDW"
+        "record": "9-6-4",
+        "form": "WWLWD"
       },
       "away": {
         "code": "CHE",
@@ -2031,8 +1981,8 @@
         "shortName": "Everton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/368.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLLWL"
+        "record": "4-7-8",
+        "form": "LDLLW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -2331,8 +2281,8 @@
         "shortName": "Leeds",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/357.png",
         "score": "0",
-        "record": "8-6-4",
-        "form": "WLWDW"
+        "record": "9-6-4",
+        "form": "WWLWD"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -2522,8 +2472,8 @@
         "shortName": "Leeds",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/357.png",
         "score": "0",
-        "record": "8-6-4",
-        "form": "WLWDW"
+        "record": "9-6-4",
+        "form": "WWLWD"
       },
       "away": {
         "code": "BOU",
@@ -2922,8 +2872,8 @@
         "shortName": "Everton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/368.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLLWL"
+        "record": "4-7-8",
+        "form": "LDLLW"
       },
       "away": {
         "code": "NEW",
@@ -3222,8 +3172,8 @@
         "shortName": "Everton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/368.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLLWL"
+        "record": "4-7-8",
+        "form": "LDLLW"
       },
       "away": {
         "code": "LEE",
@@ -3231,8 +3181,8 @@
         "shortName": "Leeds",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/357.png",
         "score": "0",
-        "record": "8-6-4",
-        "form": "WLWDW"
+        "record": "9-6-4",
+        "form": "WWLWD"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -3581,8 +3531,8 @@
         "shortName": "Everton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/368.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLLWL"
+        "record": "4-7-8",
+        "form": "LDLLW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -3672,8 +3622,8 @@
         "shortName": "Leeds",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/357.png",
         "score": "0",
-        "record": "8-6-4",
-        "form": "WLWDW"
+        "record": "9-6-4",
+        "form": "WWLWD"
       },
       "away": {
         "code": "AVL",
@@ -4031,8 +3981,8 @@
         "shortName": "Leeds",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/357.png",
         "score": "0",
-        "record": "8-6-4",
-        "form": "WLWDW"
+        "record": "9-6-4",
+        "form": "WWLWD"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -4122,8 +4072,8 @@
         "shortName": "Everton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/368.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLLWL"
+        "record": "4-7-8",
+        "form": "LDLLW"
       },
       "away": {
         "code": "NFO",
@@ -4522,8 +4472,8 @@
         "shortName": "Leeds",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/357.png",
         "score": "0",
-        "record": "8-6-4",
-        "form": "WLWDW"
+        "record": "9-6-4",
+        "form": "WWLWD"
       },
       "away": {
         "code": "HUL",
@@ -4781,8 +4731,8 @@
         "shortName": "Everton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/368.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLLWL"
+        "record": "4-7-8",
+        "form": "LDLLW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -5331,8 +5281,8 @@
         "shortName": "Everton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/368.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLLWL"
+        "record": "4-7-8",
+        "form": "LDLLW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -5372,8 +5322,8 @@
         "shortName": "Leeds",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/357.png",
         "score": "0",
-        "record": "8-6-4",
-        "form": "WLWDW"
+        "record": "9-6-4",
+        "form": "WWLWD"
       },
       "away": {
         "code": "BHA",
@@ -5581,8 +5531,8 @@
         "shortName": "Leeds",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/357.png",
         "score": "0",
-        "record": "8-6-4",
-        "form": "WLWDW"
+        "record": "9-6-4",
+        "form": "WWLWD"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -5822,8 +5772,8 @@
         "shortName": "Everton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/368.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLLWL"
+        "record": "4-7-8",
+        "form": "LDLLW"
       },
       "away": {
         "code": "TOT",
@@ -6072,8 +6022,8 @@
         "shortName": "Leeds",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/357.png",
         "score": "0",
-        "record": "8-6-4",
-        "form": "WLWDW"
+        "record": "9-6-4",
+        "form": "WWLWD"
       },
       "away": {
         "code": "NFO",
@@ -6281,8 +6231,8 @@
         "shortName": "Everton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/368.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLLWL"
+        "record": "4-7-8",
+        "form": "LDLLW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -6672,8 +6622,8 @@
         "shortName": "Everton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/368.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLLWL"
+        "record": "4-7-8",
+        "form": "LDLLW"
       },
       "away": {
         "code": "BOU",
@@ -6981,8 +6931,8 @@
         "shortName": "Leeds",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/357.png",
         "score": "0",
-        "record": "8-6-4",
-        "form": "WLWDW"
+        "record": "9-6-4",
+        "form": "WWLWD"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -7372,8 +7322,8 @@
         "shortName": "Leeds",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/357.png",
         "score": "0",
-        "record": "8-6-4",
-        "form": "WLWDW"
+        "record": "9-6-4",
+        "form": "WWLWD"
       },
       "away": {
         "code": "LIV",
@@ -7422,8 +7372,8 @@
         "shortName": "Everton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/368.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLLWL"
+        "record": "4-7-8",
+        "form": "LDLLW"
       },
       "away": {
         "code": "BHA",
@@ -7781,8 +7731,8 @@
         "shortName": "Leeds",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/357.png",
         "score": "0",
-        "record": "8-6-4",
-        "form": "WLWDW"
+        "record": "9-6-4",
+        "form": "WWLWD"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -7881,8 +7831,8 @@
         "shortName": "Everton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/368.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLLWL"
+        "record": "4-7-8",
+        "form": "LDLLW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -8222,8 +8172,8 @@
         "shortName": "Everton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/368.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLLWL"
+        "record": "4-7-8",
+        "form": "LDLLW"
       },
       "away": {
         "code": "HUL",
@@ -8422,8 +8372,8 @@
         "shortName": "Leeds",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/357.png",
         "score": "0",
-        "record": "8-6-4",
-        "form": "WLWDW"
+        "record": "9-6-4",
+        "form": "WWLWD"
       },
       "away": {
         "code": "ARS",
@@ -8731,8 +8681,8 @@
         "shortName": "Leeds",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/357.png",
         "score": "0",
-        "record": "8-6-4",
-        "form": "WLWDW"
+        "record": "9-6-4",
+        "form": "WWLWD"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -8931,8 +8881,8 @@
         "shortName": "Everton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/368.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLLWL"
+        "record": "4-7-8",
+        "form": "LDLLW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -9272,8 +9222,8 @@
         "shortName": "Leeds",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/357.png",
         "score": "0",
-        "record": "8-6-4",
-        "form": "WLWDW"
+        "record": "9-6-4",
+        "form": "WWLWD"
       },
       "away": {
         "code": "SUN",
@@ -9372,8 +9322,8 @@
         "shortName": "Everton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/368.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLLWL"
+        "record": "4-7-8",
+        "form": "LDLLW"
       },
       "away": {
         "code": "ARS",
@@ -9781,8 +9731,8 @@
         "shortName": "Everton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/368.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLLWL"
+        "record": "4-7-8",
+        "form": "LDLLW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -9881,8 +9831,8 @@
         "shortName": "Leeds",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/357.png",
         "score": "0",
-        "record": "8-6-4",
-        "form": "WLWDW"
+        "record": "9-6-4",
+        "form": "WWLWD"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -10012,6 +9962,56 @@
     }
   ],
   "recentResults": [
+    {
+      "eventId": "401879182",
+      "league": "eng.1",
+      "league_key": "epl",
+      "league_name": "Premier League",
+      "league_logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/23.png",
+      "home": {
+        "code": "LEE",
+        "name": "Leeds United",
+        "shortName": "Leeds",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/357.png",
+        "score": "3",
+        "record": "9-6-4",
+        "form": "WWLWD"
+      },
+      "away": {
+        "code": "EVE",
+        "name": "Everton",
+        "shortName": "Everton",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/368.png",
+        "score": "1",
+        "record": "4-7-8",
+        "form": "LDLLW"
+      },
+      "status": "FINAL",
+      "statusText": "FT",
+      "matchClock": "90'+4'",
+      "kickoffWib": "2 Jan 03:00 WIB",
+      "kickoffTimeWib": "03:00 WIB",
+      "kickoffTimeShortWib": "03:00",
+      "kickoffDateWib": "2027-01-02",
+      "kickoffDateShortWib": "02/01/27",
+      "kickoffDayWib": "Sabtu",
+      "kickoffIso": "2027-01-01T20:00Z",
+      "kickoffEpoch": 1798833600,
+      "venue": "Elland Road",
+      "round": "2026-27-english-premier-league",
+      "detailFile": "football_games/401879182.json",
+      "hasOdds": true,
+      "hasLineup": true,
+      "knockoutStage": "2026-27-english-premier-league",
+      "leg": null,
+      "aggHome": null,
+      "aggAway": null,
+      "penHome": null,
+      "penAway": null,
+      "winnerCode": "LEE",
+      "note": "English Premier League",
+      "displayScore": "3 : 1"
+    },
     {
       "eventId": "401879189",
       "league": "eng.1",
@@ -10375,7 +10375,7 @@
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/368.png",
         "score": "0",
         "record": "4-7-7",
-        "form": "DLLWL"
+        "form": "LDLLW"
       },
       "away": {
         "code": "MNC",
@@ -10400,8 +10400,8 @@
       "venue": "Hill Dickinson Stadium",
       "round": "2026-27-english-premier-league",
       "detailFile": "football_games/401879192.json",
-      "hasOdds": true,
-      "hasLineup": true,
+      "hasOdds": false,
+      "hasLineup": false,
       "knockoutStage": "2026-27-english-premier-league",
       "leg": null,
       "aggHome": null,
@@ -10484,7 +10484,7 @@
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/357.png",
         "score": "5",
         "record": "8-6-4",
-        "form": "WLWDW"
+        "form": "WWLWD"
       },
       "status": "FINAL",
       "statusText": "FT",
@@ -10925,7 +10925,7 @@
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/368.png",
         "score": "0",
         "record": "4-6-7",
-        "form": "DLLWL"
+        "form": "LDLLW"
       },
       "away": {
         "code": "SUN",
@@ -10984,7 +10984,7 @@
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/357.png",
         "score": "0",
         "record": "7-6-4",
-        "form": "WLWDW"
+        "form": "WWLWD"
       },
       "status": "FINAL",
       "statusText": "FT",
