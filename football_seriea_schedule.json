@@ -4,162 +4,12 @@
   "league_name": "Serie A",
   "league_logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/12.png",
   "league_logo_dark_url": "https://a.espncdn.com/i/leaguelogos/soccer/500-dark/12.png",
-  "updatedAt": "2027-01-02 17:49 WIB",
+  "updatedAt": "2027-01-03 00:23 WIB",
   "timezone": "Asia/Jakarta",
   "season": "2026-27",
-  "totalUpcoming": 220,
-  "totalRecent": 0,
+  "totalUpcoming": 217,
+  "totalRecent": 3,
   "games": [
-    {
-      "eventId": "401875057",
-      "league": "ita.1",
-      "league_key": "seriea",
-      "league_name": "Serie A",
-      "league_logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/12.png",
-      "home": {
-        "code": "CAG",
-        "name": "Cagliari",
-        "shortName": "Cagliari",
-        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/2925.png",
-        "score": "0",
-        "record": "5-2-9",
-        "form": "LDLLL"
-      },
-      "away": {
-        "code": "GEN",
-        "name": "Genoa",
-        "shortName": "Genoa",
-        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/3263.png",
-        "score": "0",
-        "record": "5-2-9",
-        "form": "LLDLL"
-      },
-      "status": "PRE",
-      "statusText": "Scheduled",
-      "matchClock": "0'",
-      "kickoffWib": "2 Jan 18:30 WIB",
-      "kickoffTimeWib": "18:30 WIB",
-      "kickoffTimeShortWib": "18:30",
-      "kickoffDateWib": "2027-01-02",
-      "kickoffDateShortWib": "02/01/27",
-      "kickoffDayWib": "Sabtu",
-      "kickoffIso": "2027-01-02T11:30Z",
-      "kickoffEpoch": 1798889400,
-      "venue": "Unipol Domus",
-      "round": "2026-27-italian-serie-a",
-      "detailFile": "football_games/401875057.json",
-      "hasOdds": true,
-      "hasLineup": false,
-      "knockoutStage": "2026-27-italian-serie-a",
-      "leg": null,
-      "aggHome": null,
-      "aggAway": null,
-      "penHome": null,
-      "penAway": null,
-      "winnerCode": null,
-      "note": "Serie A",
-      "displayScore": "VS"
-    },
-    {
-      "eventId": "401875014",
-      "league": "ita.1",
-      "league_key": "seriea",
-      "league_name": "Serie A",
-      "league_logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/12.png",
-      "home": {
-        "code": "FIO",
-        "name": "Fiorentina",
-        "shortName": "Fiorentina",
-        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/109.png",
-        "score": "0",
-        "record": "3-3-10",
-        "form": "LWLWL"
-      },
-      "away": {
-        "code": "LAZ",
-        "name": "Lazio",
-        "shortName": "Lazio",
-        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/112.png",
-        "score": "0",
-        "record": "13-3-0",
-        "form": "WWWDW"
-      },
-      "status": "PRE",
-      "statusText": "Scheduled",
-      "matchClock": "0'",
-      "kickoffWib": "2 Jan 21:00 WIB",
-      "kickoffTimeWib": "21:00 WIB",
-      "kickoffTimeShortWib": "21:00",
-      "kickoffDateWib": "2027-01-02",
-      "kickoffDateShortWib": "02/01/27",
-      "kickoffDayWib": "Sabtu",
-      "kickoffIso": "2027-01-02T14:00Z",
-      "kickoffEpoch": 1798898400,
-      "venue": "Stadio Artemio Franchi",
-      "round": "2026-27-italian-serie-a",
-      "detailFile": "football_games/401875014.json",
-      "hasOdds": true,
-      "hasLineup": false,
-      "knockoutStage": "2026-27-italian-serie-a",
-      "leg": null,
-      "aggHome": null,
-      "aggAway": null,
-      "penHome": null,
-      "penAway": null,
-      "winnerCode": null,
-      "note": "Serie A",
-      "displayScore": "VS"
-    },
-    {
-      "eventId": "401875042",
-      "league": "ita.1",
-      "league_key": "seriea",
-      "league_name": "Serie A",
-      "league_logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/12.png",
-      "home": {
-        "code": "TOR",
-        "name": "Torino",
-        "shortName": "Torino",
-        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/239.png",
-        "score": "0",
-        "record": "5-4-7",
-        "form": "WDDLL"
-      },
-      "away": {
-        "code": "VEN",
-        "name": "Venezia",
-        "shortName": "Venezia",
-        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/17530.png",
-        "score": "0",
-        "record": "3-2-11",
-        "form": "LDWDL"
-      },
-      "status": "PRE",
-      "statusText": "Scheduled",
-      "matchClock": "0'",
-      "kickoffWib": "2 Jan 21:00 WIB",
-      "kickoffTimeWib": "21:00 WIB",
-      "kickoffTimeShortWib": "21:00",
-      "kickoffDateWib": "2027-01-02",
-      "kickoffDateShortWib": "02/01/27",
-      "kickoffDayWib": "Sabtu",
-      "kickoffIso": "2027-01-02T14:00Z",
-      "kickoffEpoch": 1798898400,
-      "venue": "Stadio Olimpico Grande Torino",
-      "round": "2026-27-italian-serie-a",
-      "detailFile": "football_games/401875042.json",
-      "hasOdds": true,
-      "hasLineup": false,
-      "knockoutStage": "2026-27-italian-serie-a",
-      "leg": null,
-      "aggHome": null,
-      "aggAway": null,
-      "penHome": null,
-      "penAway": null,
-      "winnerCode": null,
-      "note": "Serie A",
-      "displayScore": "VS"
-    },
     {
       "eventId": "401875076",
       "league": "ita.1",
@@ -184,9 +34,9 @@
         "record": "8-3-5",
         "form": "LWDWL"
       },
-      "status": "PRE",
-      "statusText": "Scheduled",
-      "matchClock": "0'",
+      "status": "LIVE",
+      "statusText": "21'",
+      "matchClock": "21'",
       "kickoffWib": "3 Jan 00:00 WIB",
       "kickoffTimeWib": "00:00 WIB",
       "kickoffTimeShortWib": "00:00",
@@ -199,7 +49,7 @@
       "round": "2026-27-italian-serie-a",
       "detailFile": "football_games/401875076.json",
       "hasOdds": true,
-      "hasLineup": false,
+      "hasLineup": true,
       "knockoutStage": "2026-27-italian-serie-a",
       "leg": null,
       "aggHome": null,
@@ -208,7 +58,7 @@
       "penAway": null,
       "winnerCode": null,
       "note": "Serie A",
-      "displayScore": "VS"
+      "displayScore": "0 : 0"
     },
     {
       "eventId": "401874986",
@@ -522,8 +372,8 @@
         "shortName": "Venezia",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/17530.png",
         "score": "0",
-        "record": "3-2-11",
-        "form": "LDWDL"
+        "record": "3-2-12",
+        "form": "LLDWD"
       },
       "away": {
         "code": "ROMA",
@@ -572,8 +422,8 @@
         "shortName": "Genoa",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/3263.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LLDLL"
+        "record": "5-2-10",
+        "form": "LLLDL"
       },
       "away": {
         "code": "MON",
@@ -631,8 +481,8 @@
         "shortName": "Fiorentina",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/109.png",
         "score": "0",
-        "record": "3-3-10",
-        "form": "LWLWL"
+        "record": "4-3-10",
+        "form": "DLWLW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -681,8 +531,8 @@
         "shortName": "Torino",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/239.png",
         "score": "0",
-        "record": "5-4-7",
-        "form": "WDDLL"
+        "record": "6-4-7",
+        "form": "WWDDL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -872,8 +722,8 @@
         "shortName": "Lazio",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/112.png",
         "score": "0",
-        "record": "13-3-0",
-        "form": "WWWDW"
+        "record": "13-3-1",
+        "form": "DWWWD"
       },
       "away": {
         "code": "INT",
@@ -981,8 +831,8 @@
         "shortName": "Cagliari",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/2925.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LDLLL"
+        "record": "6-2-9",
+        "form": "WLDLL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -1131,8 +981,8 @@
         "shortName": "Genoa",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/3263.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LLDLL"
+        "record": "5-2-10",
+        "form": "LLLDL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -1181,8 +1031,8 @@
         "shortName": "Lazio",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/112.png",
         "score": "0",
-        "record": "13-3-0",
-        "form": "WWWDW"
+        "record": "13-3-1",
+        "form": "DWWWD"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -1222,8 +1072,8 @@
         "shortName": "Fiorentina",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/109.png",
         "score": "0",
-        "record": "3-3-10",
-        "form": "LWLWL"
+        "record": "4-3-10",
+        "form": "DLWLW"
       },
       "away": {
         "code": "LEC",
@@ -1281,8 +1131,8 @@
         "shortName": "Venezia",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/17530.png",
         "score": "0",
-        "record": "3-2-11",
-        "form": "LDWDL"
+        "record": "3-2-12",
+        "form": "LLDWD"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -1322,8 +1172,8 @@
         "shortName": "Torino",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/239.png",
         "score": "0",
-        "record": "5-4-7",
-        "form": "WDDLL"
+        "record": "6-4-7",
+        "form": "WWDDL"
       },
       "away": {
         "code": "ATA",
@@ -1422,8 +1272,8 @@
         "shortName": "Cagliari",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/2925.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LDLLL"
+        "record": "6-2-9",
+        "form": "WLDLL"
       },
       "away": {
         "code": "SAS",
@@ -1622,8 +1472,8 @@
         "shortName": "Cagliari",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/2925.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LDLLL"
+        "record": "6-2-9",
+        "form": "WLDLL"
       },
       "away": {
         "code": "COMO",
@@ -1672,8 +1522,8 @@
         "shortName": "Lazio",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/112.png",
         "score": "0",
-        "record": "13-3-0",
-        "form": "WWWDW"
+        "record": "13-3-1",
+        "form": "DWWWD"
       },
       "away": {
         "code": "BOL",
@@ -1731,8 +1581,8 @@
         "shortName": "Fiorentina",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/109.png",
         "score": "0",
-        "record": "3-3-10",
-        "form": "LWLWL"
+        "record": "4-3-10",
+        "form": "DLWLW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -1881,8 +1731,8 @@
         "shortName": "Torino",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/239.png",
         "score": "0",
-        "record": "5-4-7",
-        "form": "WDDLL"
+        "record": "6-4-7",
+        "form": "WWDDL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -1931,8 +1781,8 @@
         "shortName": "Genoa",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/3263.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LLDLL"
+        "record": "5-2-10",
+        "form": "LLLDL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -1972,8 +1822,8 @@
         "shortName": "Venezia",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/17530.png",
         "score": "0",
-        "record": "3-2-11",
-        "form": "LDWDL"
+        "record": "3-2-12",
+        "form": "LLDWD"
       },
       "away": {
         "code": "FRO",
@@ -2081,8 +1931,8 @@
         "shortName": "Torino",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/239.png",
         "score": "0",
-        "record": "5-4-7",
-        "form": "WDDLL"
+        "record": "6-4-7",
+        "form": "WWDDL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -2122,8 +1972,8 @@
         "shortName": "Fiorentina",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/109.png",
         "score": "0",
-        "record": "3-3-10",
-        "form": "LWLWL"
+        "record": "4-3-10",
+        "form": "DLWLW"
       },
       "away": {
         "code": "SAS",
@@ -2181,8 +2031,8 @@
         "shortName": "Venezia",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/17530.png",
         "score": "0",
-        "record": "3-2-11",
-        "form": "LDWDL"
+        "record": "3-2-12",
+        "form": "LLDWD"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -2272,8 +2122,8 @@
         "shortName": "Genoa",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/3263.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LLDLL"
+        "record": "5-2-10",
+        "form": "LLLDL"
       },
       "away": {
         "code": "PAR",
@@ -2431,8 +2281,8 @@
         "shortName": "Cagliari",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/2925.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LDLLL"
+        "record": "6-2-9",
+        "form": "WLDLL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -2481,8 +2331,8 @@
         "shortName": "Lazio",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/112.png",
         "score": "0",
-        "record": "13-3-0",
-        "form": "WWWDW"
+        "record": "13-3-1",
+        "form": "DWWWD"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -2572,8 +2422,8 @@
         "shortName": "Lazio",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/112.png",
         "score": "0",
-        "record": "13-3-0",
-        "form": "WWWDW"
+        "record": "13-3-1",
+        "form": "DWWWD"
       },
       "away": {
         "code": "VEN",
@@ -2581,8 +2431,8 @@
         "shortName": "Venezia",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/17530.png",
         "score": "0",
-        "record": "3-2-11",
-        "form": "LDWDL"
+        "record": "3-2-12",
+        "form": "LLDWD"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -2622,8 +2472,8 @@
         "shortName": "Torino",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/239.png",
         "score": "0",
-        "record": "5-4-7",
-        "form": "WDDLL"
+        "record": "6-4-7",
+        "form": "WWDDL"
       },
       "away": {
         "code": "FRO",
@@ -2722,8 +2572,8 @@
         "shortName": "Genoa",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/3263.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LLDLL"
+        "record": "5-2-10",
+        "form": "LLLDL"
       },
       "away": {
         "code": "LEC",
@@ -2931,8 +2781,8 @@
         "shortName": "Fiorentina",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/109.png",
         "score": "0",
-        "record": "3-3-10",
-        "form": "LWLWL"
+        "record": "4-3-10",
+        "form": "DLWLW"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -2972,8 +2822,8 @@
         "shortName": "Cagliari",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/2925.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LDLLL"
+        "record": "6-2-9",
+        "form": "WLDLL"
       },
       "away": {
         "code": "PAR",
@@ -3031,8 +2881,8 @@
         "shortName": "Cagliari",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/2925.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LDLLL"
+        "record": "6-2-9",
+        "form": "WLDLL"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -3122,8 +2972,8 @@
         "shortName": "Venezia",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/17530.png",
         "score": "0",
-        "record": "3-2-11",
-        "form": "LDWDL"
+        "record": "3-2-12",
+        "form": "LLDWD"
       },
       "away": {
         "code": "GEN",
@@ -3131,8 +2981,8 @@
         "shortName": "Genoa",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/3263.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LLDLL"
+        "record": "5-2-10",
+        "form": "LLLDL"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -3181,8 +3031,8 @@
         "shortName": "Torino",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/239.png",
         "score": "0",
-        "record": "5-4-7",
-        "form": "WDDLL"
+        "record": "6-4-7",
+        "form": "WWDDL"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -3281,8 +3131,8 @@
         "shortName": "Lazio",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/112.png",
         "score": "0",
-        "record": "13-3-0",
-        "form": "WWWDW"
+        "record": "13-3-1",
+        "form": "DWWWD"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -3422,8 +3272,8 @@
         "shortName": "Fiorentina",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/109.png",
         "score": "0",
-        "record": "3-3-10",
-        "form": "LWLWL"
+        "record": "4-3-10",
+        "form": "DLWLW"
       },
       "away": {
         "code": "UDI",
@@ -3581,8 +3431,8 @@
         "shortName": "Venezia",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/17530.png",
         "score": "0",
-        "record": "3-2-11",
-        "form": "LDWDL"
+        "record": "3-2-12",
+        "form": "LLDWD"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -3631,8 +3481,8 @@
         "shortName": "Fiorentina",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/109.png",
         "score": "0",
-        "record": "3-3-10",
-        "form": "LWLWL"
+        "record": "4-3-10",
+        "form": "DLWLW"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -3722,8 +3572,8 @@
         "shortName": "Torino",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/239.png",
         "score": "0",
-        "record": "5-4-7",
-        "form": "WDDLL"
+        "record": "6-4-7",
+        "form": "WWDDL"
       },
       "away": {
         "code": "SAS",
@@ -3822,8 +3672,8 @@
         "shortName": "Cagliari",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/2925.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LDLLL"
+        "record": "6-2-9",
+        "form": "WLDLL"
       },
       "away": {
         "code": "LAZ",
@@ -3831,8 +3681,8 @@
         "shortName": "Lazio",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/112.png",
         "score": "0",
-        "record": "13-3-0",
-        "form": "WWWDW"
+        "record": "13-3-1",
+        "form": "DWWWD"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -3972,8 +3822,8 @@
         "shortName": "Genoa",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/3263.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LLDLL"
+        "record": "5-2-10",
+        "form": "LLLDL"
       },
       "away": {
         "code": "ATA",
@@ -4022,8 +3872,8 @@
         "shortName": "Venezia",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/17530.png",
         "score": "0",
-        "record": "3-2-11",
-        "form": "LDWDL"
+        "record": "3-2-12",
+        "form": "LLDWD"
       },
       "away": {
         "code": "CAG",
@@ -4031,8 +3881,8 @@
         "shortName": "Cagliari",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/2925.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LDLLL"
+        "record": "6-2-9",
+        "form": "WLDLL"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -4072,8 +3922,8 @@
         "shortName": "Fiorentina",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/109.png",
         "score": "0",
-        "record": "3-3-10",
-        "form": "LWLWL"
+        "record": "4-3-10",
+        "form": "DLWLW"
       },
       "away": {
         "code": "INT",
@@ -4222,8 +4072,8 @@
         "shortName": "Lazio",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/112.png",
         "score": "0",
-        "record": "13-3-0",
-        "form": "WWWDW"
+        "record": "13-3-1",
+        "form": "DWWWD"
       },
       "away": {
         "code": "NAP",
@@ -4331,8 +4181,8 @@
         "shortName": "Genoa",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/3263.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LLDLL"
+        "record": "5-2-10",
+        "form": "LLLDL"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -4431,8 +4281,8 @@
         "shortName": "Torino",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/239.png",
         "score": "0",
-        "record": "5-4-7",
-        "form": "WDDLL"
+        "record": "6-4-7",
+        "form": "WWDDL"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -4531,8 +4381,8 @@
         "shortName": "Venezia",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/17530.png",
         "score": "0",
-        "record": "3-2-11",
-        "form": "LDWDL"
+        "record": "3-2-12",
+        "form": "LLDWD"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -4572,8 +4422,8 @@
         "shortName": "Genoa",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/3263.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LLDLL"
+        "record": "5-2-10",
+        "form": "LLLDL"
       },
       "away": {
         "code": "LAZ",
@@ -4581,8 +4431,8 @@
         "shortName": "Lazio",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/112.png",
         "score": "0",
-        "record": "13-3-0",
-        "form": "WWWDW"
+        "record": "13-3-1",
+        "form": "DWWWD"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -4672,8 +4522,8 @@
         "shortName": "Torino",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/239.png",
         "score": "0",
-        "record": "5-4-7",
-        "form": "WDDLL"
+        "record": "6-4-7",
+        "form": "WWDDL"
       },
       "away": {
         "code": "FIO",
@@ -4681,8 +4531,8 @@
         "shortName": "Fiorentina",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/109.png",
         "score": "0",
-        "record": "3-3-10",
-        "form": "LWLWL"
+        "record": "4-3-10",
+        "form": "DLWLW"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -4772,8 +4622,8 @@
         "shortName": "Cagliari",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/2925.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LDLLL"
+        "record": "6-2-9",
+        "form": "WLDLL"
       },
       "away": {
         "code": "UDI",
@@ -5131,8 +4981,8 @@
         "shortName": "Torino",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/239.png",
         "score": "0",
-        "record": "5-4-7",
-        "form": "WDDLL"
+        "record": "6-4-7",
+        "form": "WWDDL"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -5222,8 +5072,8 @@
         "shortName": "Fiorentina",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/109.png",
         "score": "0",
-        "record": "3-3-10",
-        "form": "LWLWL"
+        "record": "4-3-10",
+        "form": "DLWLW"
       },
       "away": {
         "code": "VEN",
@@ -5231,8 +5081,8 @@
         "shortName": "Venezia",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/17530.png",
         "score": "0",
-        "record": "3-2-11",
-        "form": "LDWDL"
+        "record": "3-2-12",
+        "form": "LLDWD"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -5322,8 +5172,8 @@
         "shortName": "Lazio",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/112.png",
         "score": "0",
-        "record": "13-3-0",
-        "form": "WWWDW"
+        "record": "13-3-1",
+        "form": "DWWWD"
       },
       "away": {
         "code": "FRO",
@@ -5381,8 +5231,8 @@
         "shortName": "Genoa",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/3263.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LLDLL"
+        "record": "5-2-10",
+        "form": "LLLDL"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -5431,8 +5281,8 @@
         "shortName": "Cagliari",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/2925.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LDLLL"
+        "record": "6-2-9",
+        "form": "WLDLL"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -5572,8 +5422,8 @@
         "shortName": "Genoa",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/3263.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LLDLL"
+        "record": "5-2-10",
+        "form": "LLLDL"
       },
       "away": {
         "code": "ROMA",
@@ -5622,8 +5472,8 @@
         "shortName": "Torino",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/239.png",
         "score": "0",
-        "record": "5-4-7",
-        "form": "WDDLL"
+        "record": "6-4-7",
+        "form": "WWDDL"
       },
       "away": {
         "code": "INT",
@@ -5672,8 +5522,8 @@
         "shortName": "Lazio",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/112.png",
         "score": "0",
-        "record": "13-3-0",
-        "form": "WWWDW"
+        "record": "13-3-1",
+        "form": "DWWWD"
       },
       "away": {
         "code": "JUV",
@@ -5822,8 +5672,8 @@
         "shortName": "Venezia",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/17530.png",
         "score": "0",
-        "record": "3-2-11",
-        "form": "LDWDL"
+        "record": "3-2-12",
+        "form": "LLDWD"
       },
       "away": {
         "code": "ATA",
@@ -5922,8 +5772,8 @@
         "shortName": "Cagliari",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/2925.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LDLLL"
+        "record": "6-2-9",
+        "form": "WLDLL"
       },
       "away": {
         "code": "FIO",
@@ -5931,8 +5781,8 @@
         "shortName": "Fiorentina",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/109.png",
         "score": "0",
-        "record": "3-3-10",
-        "form": "LWLWL"
+        "record": "4-3-10",
+        "form": "DLWLW"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -6031,8 +5881,8 @@
         "shortName": "Lazio",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/112.png",
         "score": "0",
-        "record": "13-3-0",
-        "form": "WWWDW"
+        "record": "13-3-1",
+        "form": "DWWWD"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -6131,8 +5981,8 @@
         "shortName": "Cagliari",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/2925.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LDLLL"
+        "record": "6-2-9",
+        "form": "WLDLL"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -6231,8 +6081,8 @@
         "shortName": "Venezia",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/17530.png",
         "score": "0",
-        "record": "3-2-11",
-        "form": "LDWDL"
+        "record": "3-2-12",
+        "form": "LLDWD"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -6281,8 +6131,8 @@
         "shortName": "Torino",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/239.png",
         "score": "0",
-        "record": "5-4-7",
-        "form": "WDDLL"
+        "record": "6-4-7",
+        "form": "WWDDL"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -6472,8 +6322,8 @@
         "shortName": "Fiorentina",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/109.png",
         "score": "0",
-        "record": "3-3-10",
-        "form": "LWLWL"
+        "record": "4-3-10",
+        "form": "DLWLW"
       },
       "away": {
         "code": "GEN",
@@ -6481,8 +6331,8 @@
         "shortName": "Genoa",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/3263.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LLDLL"
+        "record": "5-2-10",
+        "form": "LLLDL"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -6522,8 +6372,8 @@
         "shortName": "Torino",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/239.png",
         "score": "0",
-        "record": "5-4-7",
-        "form": "WDDLL"
+        "record": "6-4-7",
+        "form": "WWDDL"
       },
       "away": {
         "code": "JUV",
@@ -6672,8 +6522,8 @@
         "shortName": "Cagliari",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/2925.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LDLLL"
+        "record": "6-2-9",
+        "form": "WLDLL"
       },
       "away": {
         "code": "NAP",
@@ -6722,8 +6572,8 @@
         "shortName": "Venezia",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/17530.png",
         "score": "0",
-        "record": "3-2-11",
-        "form": "LDWDL"
+        "record": "3-2-12",
+        "form": "LLDWD"
       },
       "away": {
         "code": "PAR",
@@ -6781,8 +6631,8 @@
         "shortName": "Fiorentina",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/109.png",
         "score": "0",
-        "record": "3-3-10",
-        "form": "LWLWL"
+        "record": "4-3-10",
+        "form": "DLWLW"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -6831,8 +6681,8 @@
         "shortName": "Lazio",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/112.png",
         "score": "0",
-        "record": "13-3-0",
-        "form": "WWWDW"
+        "record": "13-3-1",
+        "form": "DWWWD"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -6972,8 +6822,8 @@
         "shortName": "Genoa",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/3263.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LLDLL"
+        "record": "5-2-10",
+        "form": "LLLDL"
       },
       "away": {
         "code": "INT",
@@ -7031,8 +6881,8 @@
         "shortName": "Venezia",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/17530.png",
         "score": "0",
-        "record": "3-2-11",
-        "form": "LDWDL"
+        "record": "3-2-12",
+        "form": "LLDWD"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -7222,8 +7072,8 @@
         "shortName": "Fiorentina",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/109.png",
         "score": "0",
-        "record": "3-3-10",
-        "form": "LWLWL"
+        "record": "4-3-10",
+        "form": "DLWLW"
       },
       "away": {
         "code": "MIL",
@@ -7322,8 +7172,8 @@
         "shortName": "Cagliari",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/2925.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LDLLL"
+        "record": "6-2-9",
+        "form": "WLDLL"
       },
       "away": {
         "code": "ATA",
@@ -7431,8 +7281,8 @@
         "shortName": "Genoa",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/3263.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LLDLL"
+        "record": "5-2-10",
+        "form": "LLLDL"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -7472,8 +7322,8 @@
         "shortName": "Lazio",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/112.png",
         "score": "0",
-        "record": "13-3-0",
-        "form": "WWWDW"
+        "record": "13-3-1",
+        "form": "DWWWD"
       },
       "away": {
         "code": "TOR",
@@ -7481,8 +7331,8 @@
         "shortName": "Torino",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/239.png",
         "score": "0",
-        "record": "5-4-7",
-        "form": "WDDLL"
+        "record": "6-4-7",
+        "form": "WWDDL"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -7581,8 +7431,8 @@
         "shortName": "Cagliari",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/2925.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LDLLL"
+        "record": "6-2-9",
+        "form": "WLDLL"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -7722,8 +7572,8 @@
         "shortName": "Torino",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/239.png",
         "score": "0",
-        "record": "5-4-7",
-        "form": "WDDLL"
+        "record": "6-4-7",
+        "form": "WWDDL"
       },
       "away": {
         "code": "GEN",
@@ -7731,8 +7581,8 @@
         "shortName": "Genoa",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/3263.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LLDLL"
+        "record": "5-2-10",
+        "form": "LLLDL"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -7772,8 +7622,8 @@
         "shortName": "Venezia",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/17530.png",
         "score": "0",
-        "record": "3-2-11",
-        "form": "LDWDL"
+        "record": "3-2-12",
+        "form": "LLDWD"
       },
       "away": {
         "code": "JUV",
@@ -7931,8 +7781,8 @@
         "shortName": "Lazio",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/112.png",
         "score": "0",
-        "record": "13-3-0",
-        "form": "WWWDW"
+        "record": "13-3-1",
+        "form": "DWWWD"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -7972,8 +7822,8 @@
         "shortName": "Fiorentina",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/109.png",
         "score": "0",
-        "record": "3-3-10",
-        "form": "LWLWL"
+        "record": "4-3-10",
+        "form": "DLWLW"
       },
       "away": {
         "code": "PAR",
@@ -8122,8 +7972,8 @@
         "shortName": "Cagliari",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/2925.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LDLLL"
+        "record": "6-2-9",
+        "form": "WLDLL"
       },
       "away": {
         "code": "MON",
@@ -8222,8 +8072,8 @@
         "shortName": "Lazio",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/112.png",
         "score": "0",
-        "record": "13-3-0",
-        "form": "WWWDW"
+        "record": "13-3-1",
+        "form": "DWWWD"
       },
       "away": {
         "code": "COMO",
@@ -8322,8 +8172,8 @@
         "shortName": "Venezia",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/17530.png",
         "score": "0",
-        "record": "3-2-11",
-        "form": "LDWDL"
+        "record": "3-2-12",
+        "form": "LLDWD"
       },
       "away": {
         "code": "TOR",
@@ -8331,8 +8181,8 @@
         "shortName": "Torino",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/239.png",
         "score": "0",
-        "record": "5-4-7",
-        "form": "WDDLL"
+        "record": "6-4-7",
+        "form": "WWDDL"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -8372,8 +8222,8 @@
         "shortName": "Genoa",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/3263.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LLDLL"
+        "record": "5-2-10",
+        "form": "LLLDL"
       },
       "away": {
         "code": "SAS",
@@ -8481,8 +8331,8 @@
         "shortName": "Fiorentina",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/109.png",
         "score": "0",
-        "record": "3-3-10",
-        "form": "LWLWL"
+        "record": "4-3-10",
+        "form": "DLWLW"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -8581,8 +8431,8 @@
         "shortName": "Lazio",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/112.png",
         "score": "0",
-        "record": "13-3-0",
-        "form": "WWWDW"
+        "record": "13-3-1",
+        "form": "DWWWD"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -8681,8 +8531,8 @@
         "shortName": "Fiorentina",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/109.png",
         "score": "0",
-        "record": "3-3-10",
-        "form": "LWLWL"
+        "record": "4-3-10",
+        "form": "DLWLW"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -8722,8 +8572,8 @@
         "shortName": "Torino",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/239.png",
         "score": "0",
-        "record": "5-4-7",
-        "form": "WDDLL"
+        "record": "6-4-7",
+        "form": "WWDDL"
       },
       "away": {
         "code": "PAR",
@@ -8781,8 +8631,8 @@
         "shortName": "Venezia",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/17530.png",
         "score": "0",
-        "record": "3-2-11",
-        "form": "LDWDL"
+        "record": "3-2-12",
+        "form": "LLDWD"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -8831,8 +8681,8 @@
         "shortName": "Genoa",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/3263.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LLDLL"
+        "record": "5-2-10",
+        "form": "LLLDL"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -8931,8 +8781,8 @@
         "shortName": "Cagliari",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/2925.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LDLLL"
+        "record": "6-2-9",
+        "form": "WLDLL"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -9022,8 +8872,8 @@
         "shortName": "Genoa",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/3263.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LLDLL"
+        "record": "5-2-10",
+        "form": "LLLDL"
       },
       "away": {
         "code": "CAG",
@@ -9031,8 +8881,8 @@
         "shortName": "Cagliari",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/2925.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LDLLL"
+        "record": "6-2-9",
+        "form": "WLDLL"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -9122,8 +8972,8 @@
         "shortName": "Fiorentina",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/109.png",
         "score": "0",
-        "record": "3-3-10",
-        "form": "LWLWL"
+        "record": "4-3-10",
+        "form": "DLWLW"
       },
       "away": {
         "code": "ROMA",
@@ -9172,8 +9022,8 @@
         "shortName": "Lazio",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/112.png",
         "score": "0",
-        "record": "13-3-0",
-        "form": "WWWDW"
+        "record": "13-3-1",
+        "form": "DWWWD"
       },
       "away": {
         "code": "SAS",
@@ -9322,8 +9172,8 @@
         "shortName": "Torino",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/239.png",
         "score": "0",
-        "record": "5-4-7",
-        "form": "WDDLL"
+        "record": "6-4-7",
+        "form": "WWDDL"
       },
       "away": {
         "code": "BOL",
@@ -9422,8 +9272,8 @@
         "shortName": "Venezia",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/17530.png",
         "score": "0",
-        "record": "3-2-11",
-        "form": "LDWDL"
+        "record": "3-2-12",
+        "form": "LLDWD"
       },
       "away": {
         "code": "COMO",
@@ -9531,8 +9381,8 @@
         "shortName": "Venezia",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/17530.png",
         "score": "0",
-        "record": "3-2-11",
-        "form": "LDWDL"
+        "record": "3-2-12",
+        "form": "LLDWD"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -9622,8 +9472,8 @@
         "shortName": "Cagliari",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/2925.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LDLLL"
+        "record": "6-2-9",
+        "form": "WLDLL"
       },
       "away": {
         "code": "TOR",
@@ -9631,8 +9481,8 @@
         "shortName": "Torino",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/239.png",
         "score": "0",
-        "record": "5-4-7",
-        "form": "WDDLL"
+        "record": "6-4-7",
+        "form": "WWDDL"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -9772,8 +9622,8 @@
         "shortName": "Lazio",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/112.png",
         "score": "0",
-        "record": "13-3-0",
-        "form": "WWWDW"
+        "record": "13-3-1",
+        "form": "DWWWD"
       },
       "away": {
         "code": "UDI",
@@ -9881,8 +9731,8 @@
         "shortName": "Genoa",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/3263.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LLDLL"
+        "record": "5-2-10",
+        "form": "LLLDL"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -9981,8 +9831,8 @@
         "shortName": "Fiorentina",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/109.png",
         "score": "0",
-        "record": "3-3-10",
-        "form": "LWLWL"
+        "record": "4-3-10",
+        "form": "DLWLW"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -10022,8 +9872,8 @@
         "shortName": "Fiorentina",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/109.png",
         "score": "0",
-        "record": "3-3-10",
-        "form": "LWLWL"
+        "record": "4-3-10",
+        "form": "DLWLW"
       },
       "away": {
         "code": "MON",
@@ -10122,8 +9972,8 @@
         "shortName": "Venezia",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/17530.png",
         "score": "0",
-        "record": "3-2-11",
-        "form": "LDWDL"
+        "record": "3-2-12",
+        "form": "LLDWD"
       },
       "away": {
         "code": "MIL",
@@ -10172,8 +10022,8 @@
         "shortName": "Torino",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/239.png",
         "score": "0",
-        "record": "5-4-7",
-        "form": "WDDLL"
+        "record": "6-4-7",
+        "form": "WWDDL"
       },
       "away": {
         "code": "NAP",
@@ -10231,8 +10081,8 @@
         "shortName": "Lazio",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/112.png",
         "score": "0",
-        "record": "13-3-0",
-        "form": "WWWDW"
+        "record": "13-3-1",
+        "form": "DWWWD"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -10331,8 +10181,8 @@
         "shortName": "Cagliari",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/2925.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LDLLL"
+        "record": "6-2-9",
+        "form": "WLDLL"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -10422,8 +10272,8 @@
         "shortName": "Genoa",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/3263.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LLDLL"
+        "record": "5-2-10",
+        "form": "LLLDL"
       },
       "away": {
         "code": "BOL",
@@ -10572,8 +10422,8 @@
         "shortName": "Lazio",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/112.png",
         "score": "0",
-        "record": "13-3-0",
-        "form": "WWWDW"
+        "record": "13-3-1",
+        "form": "DWWWD"
       },
       "away": {
         "code": "FIO",
@@ -10581,8 +10431,8 @@
         "shortName": "Fiorentina",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/109.png",
         "score": "0",
-        "record": "3-3-10",
-        "form": "LWLWL"
+        "record": "4-3-10",
+        "form": "DLWLW"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -10731,8 +10581,8 @@
         "shortName": "Torino",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/239.png",
         "score": "0",
-        "record": "5-4-7",
-        "form": "WDDLL"
+        "record": "6-4-7",
+        "form": "WWDDL"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -10772,8 +10622,8 @@
         "shortName": "Cagliari",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/2925.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LDLLL"
+        "record": "6-2-9",
+        "form": "WLDLL"
       },
       "away": {
         "code": "ROMA",
@@ -10831,8 +10681,8 @@
         "shortName": "Venezia",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/17530.png",
         "score": "0",
-        "record": "3-2-11",
-        "form": "LDWDL"
+        "record": "3-2-12",
+        "form": "LLDWD"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -10881,8 +10731,8 @@
         "shortName": "Genoa",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/3263.png",
         "score": "0",
-        "record": "5-2-9",
-        "form": "LLDLL"
+        "record": "5-2-10",
+        "form": "LLLDL"
       },
       "status": "PRE",
       "statusText": "TBD",
@@ -11011,5 +10861,156 @@
       "displayScore": "VS"
     }
   ],
-  "recentResults": []
+  "recentResults": [
+    {
+      "eventId": "401875014",
+      "league": "ita.1",
+      "league_key": "seriea",
+      "league_name": "Serie A",
+      "league_logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/12.png",
+      "home": {
+        "code": "FIO",
+        "name": "Fiorentina",
+        "shortName": "Fiorentina",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/109.png",
+        "score": "5",
+        "record": "4-3-10",
+        "form": "DLWLW"
+      },
+      "away": {
+        "code": "LAZ",
+        "name": "Lazio",
+        "shortName": "Lazio",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/112.png",
+        "score": "2",
+        "record": "13-3-1",
+        "form": "DWWWD"
+      },
+      "status": "FINAL",
+      "statusText": "FT",
+      "matchClock": "90'+4'",
+      "kickoffWib": "2 Jan 21:00 WIB",
+      "kickoffTimeWib": "21:00 WIB",
+      "kickoffTimeShortWib": "21:00",
+      "kickoffDateWib": "2027-01-02",
+      "kickoffDateShortWib": "02/01/27",
+      "kickoffDayWib": "Sabtu",
+      "kickoffIso": "2027-01-02T14:00Z",
+      "kickoffEpoch": 1798898400,
+      "venue": "Stadio Artemio Franchi",
+      "round": "2026-27-italian-serie-a",
+      "detailFile": "football_games/401875014.json",
+      "hasOdds": true,
+      "hasLineup": true,
+      "knockoutStage": "2026-27-italian-serie-a",
+      "leg": null,
+      "aggHome": null,
+      "aggAway": null,
+      "penHome": null,
+      "penAway": null,
+      "winnerCode": "FIO",
+      "note": "Serie A",
+      "displayScore": "5 : 2"
+    },
+    {
+      "eventId": "401875042",
+      "league": "ita.1",
+      "league_key": "seriea",
+      "league_name": "Serie A",
+      "league_logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/12.png",
+      "home": {
+        "code": "TOR",
+        "name": "Torino",
+        "shortName": "Torino",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/239.png",
+        "score": "2",
+        "record": "6-4-7",
+        "form": "WWDDL"
+      },
+      "away": {
+        "code": "VEN",
+        "name": "Venezia",
+        "shortName": "Venezia",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/17530.png",
+        "score": "1",
+        "record": "3-2-12",
+        "form": "LLDWD"
+      },
+      "status": "FINAL",
+      "statusText": "FT",
+      "matchClock": "90'+3'",
+      "kickoffWib": "2 Jan 21:00 WIB",
+      "kickoffTimeWib": "21:00 WIB",
+      "kickoffTimeShortWib": "21:00",
+      "kickoffDateWib": "2027-01-02",
+      "kickoffDateShortWib": "02/01/27",
+      "kickoffDayWib": "Sabtu",
+      "kickoffIso": "2027-01-02T14:00Z",
+      "kickoffEpoch": 1798898400,
+      "venue": "Stadio Olimpico Grande Torino",
+      "round": "2026-27-italian-serie-a",
+      "detailFile": "football_games/401875042.json",
+      "hasOdds": true,
+      "hasLineup": true,
+      "knockoutStage": "2026-27-italian-serie-a",
+      "leg": null,
+      "aggHome": null,
+      "aggAway": null,
+      "penHome": null,
+      "penAway": null,
+      "winnerCode": "TOR",
+      "note": "Serie A",
+      "displayScore": "2 : 1"
+    },
+    {
+      "eventId": "401875057",
+      "league": "ita.1",
+      "league_key": "seriea",
+      "league_name": "Serie A",
+      "league_logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/12.png",
+      "home": {
+        "code": "CAG",
+        "name": "Cagliari",
+        "shortName": "Cagliari",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/2925.png",
+        "score": "2",
+        "record": "6-2-9",
+        "form": "WLDLL"
+      },
+      "away": {
+        "code": "GEN",
+        "name": "Genoa",
+        "shortName": "Genoa",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/3263.png",
+        "score": "1",
+        "record": "5-2-10",
+        "form": "LLLDL"
+      },
+      "status": "FINAL",
+      "statusText": "FT",
+      "matchClock": "90'+5'",
+      "kickoffWib": "2 Jan 18:30 WIB",
+      "kickoffTimeWib": "18:30 WIB",
+      "kickoffTimeShortWib": "18:30",
+      "kickoffDateWib": "2027-01-02",
+      "kickoffDateShortWib": "02/01/27",
+      "kickoffDayWib": "Sabtu",
+      "kickoffIso": "2027-01-02T11:30Z",
+      "kickoffEpoch": 1798889400,
+      "venue": "Unipol Domus",
+      "round": "2026-27-italian-serie-a",
+      "detailFile": "football_games/401875057.json",
+      "hasOdds": true,
+      "hasLineup": true,
+      "knockoutStage": "2026-27-italian-serie-a",
+      "leg": null,
+      "aggHome": null,
+      "aggAway": null,
+      "penHome": null,
+      "penAway": null,
+      "winnerCode": "CAG",
+      "note": "Serie A",
+      "displayScore": "2 : 1"
+    }
+  ]
 }

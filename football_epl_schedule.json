@@ -4,312 +4,12 @@
   "league_name": "Premier League",
   "league_logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/23.png",
   "league_logo_dark_url": "https://a.espncdn.com/i/leaguelogos/soccer/500-dark/23.png",
-  "updatedAt": "2027-01-02 17:49 WIB",
+  "updatedAt": "2027-01-03 00:23 WIB",
   "timezone": "Asia/Jakarta",
   "season": "2026-27",
-  "totalUpcoming": 199,
-  "totalRecent": 21,
+  "totalUpcoming": 193,
+  "totalRecent": 27,
   "games": [
-    {
-      "eventId": "401878728",
-      "league": "eng.1",
-      "league_key": "epl",
-      "league_name": "Premier League",
-      "league_logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/23.png",
-      "home": {
-        "code": "BHA",
-        "name": "Brighton & Hove Albion",
-        "shortName": "Brighton",
-        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/331.png",
-        "score": "0",
-        "record": "10-4-4",
-        "form": "DWWDW"
-      },
-      "away": {
-        "code": "MAN",
-        "name": "Manchester United",
-        "shortName": "Man Utd",
-        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/360.png",
-        "score": "0",
-        "record": "4-5-9",
-        "form": "WWLLD"
-      },
-      "status": "PRE",
-      "statusText": "Scheduled",
-      "matchClock": "0'",
-      "kickoffWib": "2 Jan 19:30 WIB",
-      "kickoffTimeWib": "19:30 WIB",
-      "kickoffTimeShortWib": "19:30",
-      "kickoffDateWib": "2027-01-02",
-      "kickoffDateShortWib": "02/01/27",
-      "kickoffDayWib": "Sabtu",
-      "kickoffIso": "2027-01-02T12:30Z",
-      "kickoffEpoch": 1798893000,
-      "venue": "American Express Stadium",
-      "round": "2026-27-english-premier-league",
-      "detailFile": "football_games/401878728.json",
-      "hasOdds": true,
-      "hasLineup": false,
-      "knockoutStage": "2026-27-english-premier-league",
-      "leg": null,
-      "aggHome": null,
-      "aggAway": null,
-      "penHome": null,
-      "penAway": null,
-      "winnerCode": null,
-      "note": "English Premier League",
-      "displayScore": "VS"
-    },
-    {
-      "eventId": "401879178",
-      "league": "eng.1",
-      "league_key": "epl",
-      "league_name": "Premier League",
-      "league_logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/23.png",
-      "home": {
-        "code": "SUN",
-        "name": "Sunderland",
-        "shortName": "Sunderland",
-        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/366.png",
-        "score": "0",
-        "record": "4-5-9",
-        "form": "LWDLD"
-      },
-      "away": {
-        "code": "HUL",
-        "name": "Hull City",
-        "shortName": "Hull",
-        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/306.png",
-        "score": "0",
-        "record": "6-7-5",
-        "form": "LDLWW"
-      },
-      "status": "PRE",
-      "statusText": "Scheduled",
-      "matchClock": "0'",
-      "kickoffWib": "2 Jan 22:00 WIB",
-      "kickoffTimeWib": "22:00 WIB",
-      "kickoffTimeShortWib": "22:00",
-      "kickoffDateWib": "2027-01-02",
-      "kickoffDateShortWib": "02/01/27",
-      "kickoffDayWib": "Sabtu",
-      "kickoffIso": "2027-01-02T15:00Z",
-      "kickoffEpoch": 1798902000,
-      "venue": "Stadium of Light",
-      "round": "2026-27-english-premier-league",
-      "detailFile": "football_games/401879178.json",
-      "hasOdds": true,
-      "hasLineup": false,
-      "knockoutStage": "2026-27-english-premier-league",
-      "leg": null,
-      "aggHome": null,
-      "aggAway": null,
-      "penHome": null,
-      "penAway": null,
-      "winnerCode": null,
-      "note": "English Premier League",
-      "displayScore": "VS"
-    },
-    {
-      "eventId": "401879179",
-      "league": "eng.1",
-      "league_key": "epl",
-      "league_name": "Premier League",
-      "league_logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/23.png",
-      "home": {
-        "code": "NFO",
-        "name": "Nottingham Forest",
-        "shortName": "Nottm Forest",
-        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/393.png",
-        "score": "0",
-        "record": "4-7-7",
-        "form": "DLWDD"
-      },
-      "away": {
-        "code": "FUL",
-        "name": "Fulham",
-        "shortName": "Fulham",
-        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/370.png",
-        "score": "0",
-        "record": "2-7-9",
-        "form": "LLLLD"
-      },
-      "status": "PRE",
-      "statusText": "Scheduled",
-      "matchClock": "0'",
-      "kickoffWib": "2 Jan 22:00 WIB",
-      "kickoffTimeWib": "22:00 WIB",
-      "kickoffTimeShortWib": "22:00",
-      "kickoffDateWib": "2027-01-02",
-      "kickoffDateShortWib": "02/01/27",
-      "kickoffDayWib": "Sabtu",
-      "kickoffIso": "2027-01-02T15:00Z",
-      "kickoffEpoch": 1798902000,
-      "venue": "The City Ground",
-      "round": "2026-27-english-premier-league",
-      "detailFile": "football_games/401879179.json",
-      "hasOdds": true,
-      "hasLineup": false,
-      "knockoutStage": "2026-27-english-premier-league",
-      "leg": null,
-      "aggHome": null,
-      "aggAway": null,
-      "penHome": null,
-      "penAway": null,
-      "winnerCode": null,
-      "note": "English Premier League",
-      "displayScore": "VS"
-    },
-    {
-      "eventId": "401879181",
-      "league": "eng.1",
-      "league_key": "epl",
-      "league_name": "Premier League",
-      "league_logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/23.png",
-      "home": {
-        "code": "LIV",
-        "name": "Liverpool",
-        "shortName": "Liverpool",
-        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/364.png",
-        "score": "0",
-        "record": "9-6-3",
-        "form": "WDWWD"
-      },
-      "away": {
-        "code": "COV",
-        "name": "Coventry City",
-        "shortName": "Coventry",
-        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/388.png",
-        "score": "0",
-        "record": "5-1-12",
-        "form": "LLDLL"
-      },
-      "status": "PRE",
-      "statusText": "Scheduled",
-      "matchClock": "0'",
-      "kickoffWib": "2 Jan 22:00 WIB",
-      "kickoffTimeWib": "22:00 WIB",
-      "kickoffTimeShortWib": "22:00",
-      "kickoffDateWib": "2027-01-02",
-      "kickoffDateShortWib": "02/01/27",
-      "kickoffDayWib": "Sabtu",
-      "kickoffIso": "2027-01-02T15:00Z",
-      "kickoffEpoch": 1798902000,
-      "venue": "Anfield",
-      "round": "2026-27-english-premier-league",
-      "detailFile": "football_games/401879181.json",
-      "hasOdds": true,
-      "hasLineup": false,
-      "knockoutStage": "2026-27-english-premier-league",
-      "leg": null,
-      "aggHome": null,
-      "aggAway": null,
-      "penHome": null,
-      "penAway": null,
-      "winnerCode": null,
-      "note": "English Premier League",
-      "displayScore": "VS"
-    },
-    {
-      "eventId": "401879184",
-      "league": "eng.1",
-      "league_key": "epl",
-      "league_name": "Premier League",
-      "league_logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/23.png",
-      "home": {
-        "code": "BRE",
-        "name": "Brentford",
-        "shortName": "Brentford",
-        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/337.png",
-        "score": "0",
-        "record": "7-8-3",
-        "form": "WDLWD"
-      },
-      "away": {
-        "code": "CRY",
-        "name": "Crystal Palace",
-        "shortName": "C Palace",
-        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/384.png",
-        "score": "0",
-        "record": "3-4-11",
-        "form": "LDDWW"
-      },
-      "status": "PRE",
-      "statusText": "Scheduled",
-      "matchClock": "0'",
-      "kickoffWib": "2 Jan 22:00 WIB",
-      "kickoffTimeWib": "22:00 WIB",
-      "kickoffTimeShortWib": "22:00",
-      "kickoffDateWib": "2027-01-02",
-      "kickoffDateShortWib": "02/01/27",
-      "kickoffDayWib": "Sabtu",
-      "kickoffIso": "2027-01-02T15:00Z",
-      "kickoffEpoch": 1798902000,
-      "venue": "Gtech Community Stadium",
-      "round": "2026-27-english-premier-league",
-      "detailFile": "football_games/401879184.json",
-      "hasOdds": true,
-      "hasLineup": false,
-      "knockoutStage": "2026-27-english-premier-league",
-      "leg": null,
-      "aggHome": null,
-      "aggAway": null,
-      "penHome": null,
-      "penAway": null,
-      "winnerCode": null,
-      "note": "English Premier League",
-      "displayScore": "VS"
-    },
-    {
-      "eventId": "401879185",
-      "league": "eng.1",
-      "league_key": "epl",
-      "league_name": "Premier League",
-      "league_logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/23.png",
-      "home": {
-        "code": "ARS",
-        "name": "Arsenal",
-        "shortName": "Arsenal",
-        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/359.png",
-        "score": "0",
-        "record": "12-5-1",
-        "form": "WDWWL"
-      },
-      "away": {
-        "code": "IPS",
-        "name": "Ipswich Town",
-        "shortName": "Ipswich",
-        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/373.png",
-        "score": "0",
-        "record": "3-4-11",
-        "form": "LDLLL"
-      },
-      "status": "PRE",
-      "statusText": "Scheduled",
-      "matchClock": "0'",
-      "kickoffWib": "2 Jan 22:00 WIB",
-      "kickoffTimeWib": "22:00 WIB",
-      "kickoffTimeShortWib": "22:00",
-      "kickoffDateWib": "2027-01-02",
-      "kickoffDateShortWib": "02/01/27",
-      "kickoffDayWib": "Sabtu",
-      "kickoffIso": "2027-01-02T15:00Z",
-      "kickoffEpoch": 1798902000,
-      "venue": "Emirates Stadium",
-      "round": "2026-27-english-premier-league",
-      "detailFile": "football_games/401879185.json",
-      "hasOdds": true,
-      "hasLineup": false,
-      "knockoutStage": "2026-27-english-premier-league",
-      "leg": null,
-      "aggHome": null,
-      "aggAway": null,
-      "penHome": null,
-      "penAway": null,
-      "winnerCode": null,
-      "note": "English Premier League",
-      "displayScore": "VS"
-    },
     {
       "eventId": "401878729",
       "league": "eng.1",
@@ -349,7 +49,7 @@
       "round": "2026-27-english-premier-league",
       "detailFile": "football_games/401878729.json",
       "hasOdds": true,
-      "hasLineup": false,
+      "hasLineup": true,
       "knockoutStage": "2026-27-english-premier-league",
       "leg": null,
       "aggHome": null,
@@ -472,8 +172,8 @@
         "shortName": "Nottm Forest",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/393.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLWDD"
+        "record": "5-7-7",
+        "form": "WDLWD"
       },
       "away": {
         "code": "HUL",
@@ -481,8 +181,8 @@
         "shortName": "Hull",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/306.png",
         "score": "0",
-        "record": "6-7-5",
-        "form": "LDLWW"
+        "record": "7-7-5",
+        "form": "WLDLW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -572,8 +272,8 @@
         "shortName": "Brighton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/331.png",
         "score": "0",
-        "record": "10-4-4",
-        "form": "DWWDW"
+        "record": "11-4-4",
+        "form": "WDWWD"
       },
       "away": {
         "code": "BOU",
@@ -622,8 +322,8 @@
         "shortName": "Arsenal",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/359.png",
         "score": "0",
-        "record": "12-5-1",
-        "form": "WDWWL"
+        "record": "13-5-1",
+        "form": "DWDWW"
       },
       "away": {
         "code": "BRE",
@@ -631,8 +331,8 @@
         "shortName": "Brentford",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/337.png",
         "score": "0",
-        "record": "7-8-3",
-        "form": "WDLWD"
+        "record": "7-9-3",
+        "form": "DWDLW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -672,8 +372,8 @@
         "shortName": "Sunderland",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/366.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "LWDLD"
+        "record": "4-5-10",
+        "form": "LLWDL"
       },
       "away": {
         "code": "LIV",
@@ -681,8 +381,8 @@
         "shortName": "Liverpool",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/364.png",
         "score": "0",
-        "record": "9-6-3",
-        "form": "WDWWD"
+        "record": "10-6-3",
+        "form": "WWDWW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -722,8 +422,8 @@
         "shortName": "Ipswich",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/373.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDLLL"
+        "record": "3-4-12",
+        "form": "DLDLL"
       },
       "away": {
         "code": "COV",
@@ -731,8 +431,8 @@
         "shortName": "Coventry",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/388.png",
         "score": "0",
-        "record": "5-1-12",
-        "form": "LLDLL"
+        "record": "5-1-13",
+        "form": "LLLDL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -772,8 +472,8 @@
         "shortName": "Fulham",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/370.png",
         "score": "0",
-        "record": "2-7-9",
-        "form": "LLLLD"
+        "record": "2-7-10",
+        "form": "LLLLL"
       },
       "away": {
         "code": "TOT",
@@ -822,8 +522,8 @@
         "shortName": "C Palace",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/384.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDDWW"
+        "record": "3-5-11",
+        "form": "DLDDW"
       },
       "away": {
         "code": "CHE",
@@ -922,8 +622,8 @@
         "shortName": "Man Utd",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/360.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "WWLLD"
+        "record": "4-5-10",
+        "form": "LWWLL"
       },
       "away": {
         "code": "NEW",
@@ -972,8 +672,8 @@
         "shortName": "Coventry",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/388.png",
         "score": "0",
-        "record": "5-1-12",
-        "form": "LLDLL"
+        "record": "5-1-13",
+        "form": "LLLDL"
       },
       "away": {
         "code": "EVE",
@@ -1031,8 +731,8 @@
         "shortName": "Fulham",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/370.png",
         "score": "0",
-        "record": "2-7-9",
-        "form": "LLLLD"
+        "record": "2-7-10",
+        "form": "LLLLL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -1081,8 +781,8 @@
         "shortName": "Nottm Forest",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/393.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLWDD"
+        "record": "5-7-7",
+        "form": "WDLWD"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -1122,8 +822,8 @@
         "shortName": "Hull",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/306.png",
         "score": "0",
-        "record": "6-7-5",
-        "form": "LDLWW"
+        "record": "7-7-5",
+        "form": "WLDLW"
       },
       "away": {
         "code": "ARS",
@@ -1131,8 +831,8 @@
         "shortName": "Arsenal",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/359.png",
         "score": "0",
-        "record": "12-5-1",
-        "form": "WDWWL"
+        "record": "13-5-1",
+        "form": "DWDWW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -1172,8 +872,8 @@
         "shortName": "Liverpool",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/364.png",
         "score": "0",
-        "record": "9-6-3",
-        "form": "WDWWD"
+        "record": "10-6-3",
+        "form": "WWDWW"
       },
       "away": {
         "code": "CRY",
@@ -1181,8 +881,8 @@
         "shortName": "C Palace",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/384.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDDWW"
+        "record": "3-5-11",
+        "form": "DLDDW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -1231,8 +931,8 @@
         "shortName": "Sunderland",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/366.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "LWDLD"
+        "record": "4-5-10",
+        "form": "LLWDL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -1281,8 +981,8 @@
         "shortName": "Man Utd",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/360.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "WWLLD"
+        "record": "4-5-10",
+        "form": "LWWLL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -1331,8 +1031,8 @@
         "shortName": "Ipswich",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/373.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDLLL"
+        "record": "3-4-12",
+        "form": "DLDLL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -1422,8 +1122,8 @@
         "shortName": "Brentford",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/337.png",
         "score": "0",
-        "record": "7-8-3",
-        "form": "WDLWD"
+        "record": "7-9-3",
+        "form": "DWDLW"
       },
       "away": {
         "code": "BHA",
@@ -1431,8 +1131,8 @@
         "shortName": "Brighton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/331.png",
         "score": "0",
-        "record": "10-4-4",
-        "form": "DWWDW"
+        "record": "11-4-4",
+        "form": "WDWWD"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -1472,8 +1172,8 @@
         "shortName": "Fulham",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/370.png",
         "score": "0",
-        "record": "2-7-9",
-        "form": "LLLLD"
+        "record": "2-7-10",
+        "form": "LLLLL"
       },
       "away": {
         "code": "AVL",
@@ -1522,8 +1222,8 @@
         "shortName": "Ipswich",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/373.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDLLL"
+        "record": "3-4-12",
+        "form": "DLDLL"
       },
       "away": {
         "code": "HUL",
@@ -1531,8 +1231,8 @@
         "shortName": "Hull",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/306.png",
         "score": "0",
-        "record": "6-7-5",
-        "form": "LDLWW"
+        "record": "7-7-5",
+        "form": "WLDLW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -1572,8 +1272,8 @@
         "shortName": "Arsenal",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/359.png",
         "score": "0",
-        "record": "12-5-1",
-        "form": "WDWWL"
+        "record": "13-5-1",
+        "form": "DWDWW"
       },
       "away": {
         "code": "NEW",
@@ -1622,8 +1322,8 @@
         "shortName": "Brighton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/331.png",
         "score": "0",
-        "record": "10-4-4",
-        "form": "DWWDW"
+        "record": "11-4-4",
+        "form": "WDWWD"
       },
       "away": {
         "code": "MNC",
@@ -1672,8 +1372,8 @@
         "shortName": "Nottm Forest",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/393.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLWDD"
+        "record": "5-7-7",
+        "form": "WDLWD"
       },
       "away": {
         "code": "BOU",
@@ -1722,8 +1422,8 @@
         "shortName": "Sunderland",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/366.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "LWDLD"
+        "record": "4-5-10",
+        "form": "LLWDL"
       },
       "away": {
         "code": "COV",
@@ -1731,8 +1431,8 @@
         "shortName": "Coventry",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/388.png",
         "score": "0",
-        "record": "5-1-12",
-        "form": "LLDLL"
+        "record": "5-1-13",
+        "form": "LLLDL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -1781,8 +1481,8 @@
         "shortName": "Brentford",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/337.png",
         "score": "0",
-        "record": "7-8-3",
-        "form": "WDLWD"
+        "record": "7-9-3",
+        "form": "DWDLW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -1822,8 +1522,8 @@
         "shortName": "C Palace",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/384.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDDWW"
+        "record": "3-5-11",
+        "form": "DLDDW"
       },
       "away": {
         "code": "TOT",
@@ -1872,8 +1572,8 @@
         "shortName": "Man Utd",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/360.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "WWLLD"
+        "record": "4-5-10",
+        "form": "LWWLL"
       },
       "away": {
         "code": "LIV",
@@ -1881,8 +1581,8 @@
         "shortName": "Liverpool",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/364.png",
         "score": "0",
-        "record": "9-6-3",
-        "form": "WDWWD"
+        "record": "10-6-3",
+        "form": "WWDWW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -1972,8 +1672,8 @@
         "shortName": "Liverpool",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/364.png",
         "score": "0",
-        "record": "9-6-3",
-        "form": "WDWWD"
+        "record": "10-6-3",
+        "form": "WWDWW"
       },
       "away": {
         "code": "EVE",
@@ -2031,8 +1731,8 @@
         "shortName": "Brighton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/331.png",
         "score": "0",
-        "record": "10-4-4",
-        "form": "DWWDW"
+        "record": "11-4-4",
+        "form": "WDWWD"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -2081,8 +1781,8 @@
         "shortName": "Ipswich",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/373.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDLLL"
+        "record": "3-4-12",
+        "form": "DLDLL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -2131,8 +1831,8 @@
         "shortName": "Nottm Forest",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/393.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLWDD"
+        "record": "5-7-7",
+        "form": "WDLWD"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -2181,8 +1881,8 @@
         "shortName": "Sunderland",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/366.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "LWDLD"
+        "record": "4-5-10",
+        "form": "LLWDL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -2222,8 +1922,8 @@
         "shortName": "Hull",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/306.png",
         "score": "0",
-        "record": "6-7-5",
-        "form": "LDLWW"
+        "record": "7-7-5",
+        "form": "WLDLW"
       },
       "away": {
         "code": "CRY",
@@ -2231,8 +1931,8 @@
         "shortName": "C Palace",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/384.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDDWW"
+        "record": "3-5-11",
+        "form": "DLDDW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -2272,8 +1972,8 @@
         "shortName": "Coventry",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/388.png",
         "score": "0",
-        "record": "5-1-12",
-        "form": "LLDLL"
+        "record": "5-1-13",
+        "form": "LLLDL"
       },
       "away": {
         "code": "LEE",
@@ -2331,8 +2031,8 @@
         "shortName": "Fulham",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/370.png",
         "score": "0",
-        "record": "2-7-9",
-        "form": "LLLLD"
+        "record": "2-7-10",
+        "form": "LLLLL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -2381,8 +2081,8 @@
         "shortName": "Arsenal",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/359.png",
         "score": "0",
-        "record": "12-5-1",
-        "form": "WDWWL"
+        "record": "13-5-1",
+        "form": "DWDWW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -2422,8 +2122,8 @@
         "shortName": "Brentford",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/337.png",
         "score": "0",
-        "record": "7-8-3",
-        "form": "WDLWD"
+        "record": "7-9-3",
+        "form": "DWDLW"
       },
       "away": {
         "code": "MAN",
@@ -2431,8 +2131,8 @@
         "shortName": "Man Utd",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/360.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "WWLLD"
+        "record": "4-5-10",
+        "form": "LWWLL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -2522,8 +2222,8 @@
         "shortName": "Ipswich",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/373.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDLLL"
+        "record": "3-4-12",
+        "form": "DLDLL"
       },
       "away": {
         "code": "TOT",
@@ -2572,8 +2272,8 @@
         "shortName": "Sunderland",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/366.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "LWDLD"
+        "record": "4-5-10",
+        "form": "LLWDL"
       },
       "away": {
         "code": "AVL",
@@ -2622,8 +2322,8 @@
         "shortName": "Brighton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/331.png",
         "score": "0",
-        "record": "10-4-4",
-        "form": "DWWDW"
+        "record": "11-4-4",
+        "form": "WDWWD"
       },
       "away": {
         "code": "HUL",
@@ -2631,8 +2331,8 @@
         "shortName": "Hull",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/306.png",
         "score": "0",
-        "record": "6-7-5",
-        "form": "LDLWW"
+        "record": "7-7-5",
+        "form": "WLDLW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -2672,8 +2372,8 @@
         "shortName": "Nottm Forest",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/393.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLWDD"
+        "record": "5-7-7",
+        "form": "WDLWD"
       },
       "away": {
         "code": "BRE",
@@ -2681,8 +2381,8 @@
         "shortName": "Brentford",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/337.png",
         "score": "0",
-        "record": "7-8-3",
-        "form": "WDLWD"
+        "record": "7-9-3",
+        "form": "DWDLW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -2722,8 +2422,8 @@
         "shortName": "C Palace",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/384.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDDWW"
+        "record": "3-5-11",
+        "form": "DLDDW"
       },
       "away": {
         "code": "COV",
@@ -2731,8 +2431,8 @@
         "shortName": "Coventry",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/388.png",
         "score": "0",
-        "record": "5-1-12",
-        "form": "LLDLL"
+        "record": "5-1-13",
+        "form": "LLLDL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -2772,8 +2472,8 @@
         "shortName": "Man Utd",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/360.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "WWLLD"
+        "record": "4-5-10",
+        "form": "LWWLL"
       },
       "away": {
         "code": "CHE",
@@ -2822,8 +2522,8 @@
         "shortName": "Fulham",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/370.png",
         "score": "0",
-        "record": "2-7-9",
-        "form": "LLLLD"
+        "record": "2-7-10",
+        "form": "LLLLL"
       },
       "away": {
         "code": "MNC",
@@ -2922,8 +2622,8 @@
         "shortName": "Arsenal",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/359.png",
         "score": "0",
-        "record": "12-5-1",
-        "form": "WDWWL"
+        "record": "13-5-1",
+        "form": "DWDWW"
       },
       "away": {
         "code": "LIV",
@@ -2931,8 +2631,8 @@
         "shortName": "Liverpool",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/364.png",
         "score": "0",
-        "record": "9-6-3",
-        "form": "WDWWD"
+        "record": "10-6-3",
+        "form": "WWDWW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -2972,8 +2672,8 @@
         "shortName": "C Palace",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/384.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDDWW"
+        "record": "3-5-11",
+        "form": "DLDDW"
       },
       "away": {
         "code": "BRE",
@@ -2981,8 +2681,8 @@
         "shortName": "Brentford",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/337.png",
         "score": "0",
-        "record": "7-8-3",
-        "form": "WDLWD"
+        "record": "7-9-3",
+        "form": "DWDLW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -3022,8 +2722,8 @@
         "shortName": "Hull",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/306.png",
         "score": "0",
-        "record": "6-7-5",
-        "form": "LDLWW"
+        "record": "7-7-5",
+        "form": "WLDLW"
       },
       "away": {
         "code": "SUN",
@@ -3031,8 +2731,8 @@
         "shortName": "Sunderland",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/366.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "LWDLD"
+        "record": "4-5-10",
+        "form": "LLWDL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -3122,8 +2822,8 @@
         "shortName": "Man Utd",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/360.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "WWLLD"
+        "record": "4-5-10",
+        "form": "LWWLL"
       },
       "away": {
         "code": "BHA",
@@ -3131,8 +2831,8 @@
         "shortName": "Brighton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/331.png",
         "score": "0",
-        "record": "10-4-4",
-        "form": "DWWDW"
+        "record": "11-4-4",
+        "form": "WDWWD"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -3272,8 +2972,8 @@
         "shortName": "Fulham",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/370.png",
         "score": "0",
-        "record": "2-7-9",
-        "form": "LLLLD"
+        "record": "2-7-10",
+        "form": "LLLLL"
       },
       "away": {
         "code": "NFO",
@@ -3281,8 +2981,8 @@
         "shortName": "Nottm Forest",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/393.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLWDD"
+        "record": "5-7-7",
+        "form": "WDLWD"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -3322,8 +3022,8 @@
         "shortName": "Coventry",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/388.png",
         "score": "0",
-        "record": "5-1-12",
-        "form": "LLDLL"
+        "record": "5-1-13",
+        "form": "LLLDL"
       },
       "away": {
         "code": "LIV",
@@ -3331,8 +3031,8 @@
         "shortName": "Liverpool",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/364.png",
         "score": "0",
-        "record": "9-6-3",
-        "form": "WDWWD"
+        "record": "10-6-3",
+        "form": "WWDWW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -3422,8 +3122,8 @@
         "shortName": "Ipswich",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/373.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDLLL"
+        "record": "3-4-12",
+        "form": "DLDLL"
       },
       "away": {
         "code": "ARS",
@@ -3431,8 +3131,8 @@
         "shortName": "Arsenal",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/359.png",
         "score": "0",
-        "record": "12-5-1",
-        "form": "WDWWL"
+        "record": "13-5-1",
+        "form": "DWDWW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -3472,8 +3172,8 @@
         "shortName": "Arsenal",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/359.png",
         "score": "0",
-        "record": "12-5-1",
-        "form": "WDWWL"
+        "record": "13-5-1",
+        "form": "DWDWW"
       },
       "away": {
         "code": "FUL",
@@ -3481,8 +3181,8 @@
         "shortName": "Fulham",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/370.png",
         "score": "0",
-        "record": "2-7-9",
-        "form": "LLLLD"
+        "record": "2-7-10",
+        "form": "LLLLL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -3522,8 +3222,8 @@
         "shortName": "Sunderland",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/366.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "LWDLD"
+        "record": "4-5-10",
+        "form": "LLWDL"
       },
       "away": {
         "code": "EVE",
@@ -3581,8 +3281,8 @@
         "shortName": "Ipswich",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/373.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDLLL"
+        "record": "3-4-12",
+        "form": "DLDLL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -3672,8 +3372,8 @@
         "shortName": "Brentford",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/337.png",
         "score": "0",
-        "record": "7-8-3",
-        "form": "WDLWD"
+        "record": "7-9-3",
+        "form": "DWDLW"
       },
       "away": {
         "code": "COV",
@@ -3681,8 +3381,8 @@
         "shortName": "Coventry",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/388.png",
         "score": "0",
-        "record": "5-1-12",
-        "form": "LLDLL"
+        "record": "5-1-13",
+        "form": "LLLDL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -3731,8 +3431,8 @@
         "shortName": "C Palace",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/384.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDDWW"
+        "record": "3-5-11",
+        "form": "DLDDW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -3822,8 +3522,8 @@
         "shortName": "Liverpool",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/364.png",
         "score": "0",
-        "record": "9-6-3",
-        "form": "WDWWD"
+        "record": "10-6-3",
+        "form": "WWDWW"
       },
       "away": {
         "code": "HUL",
@@ -3831,8 +3531,8 @@
         "shortName": "Hull",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/306.png",
         "score": "0",
-        "record": "6-7-5",
-        "form": "LDLWW"
+        "record": "7-7-5",
+        "form": "WLDLW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -3872,8 +3572,8 @@
         "shortName": "Nottm Forest",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/393.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLWDD"
+        "record": "5-7-7",
+        "form": "WDLWD"
       },
       "away": {
         "code": "MAN",
@@ -3881,8 +3581,8 @@
         "shortName": "Man Utd",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/360.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "WWLLD"
+        "record": "4-5-10",
+        "form": "LWWLL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -3922,8 +3622,8 @@
         "shortName": "Brighton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/331.png",
         "score": "0",
-        "record": "10-4-4",
-        "form": "DWWDW"
+        "record": "11-4-4",
+        "form": "WDWWD"
       },
       "away": {
         "code": "TOT",
@@ -3972,8 +3672,8 @@
         "shortName": "Fulham",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/370.png",
         "score": "0",
-        "record": "2-7-9",
-        "form": "LLLLD"
+        "record": "2-7-10",
+        "form": "LLLLL"
       },
       "away": {
         "code": "LEE",
@@ -4022,8 +3722,8 @@
         "shortName": "Hull",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/306.png",
         "score": "0",
-        "record": "6-7-5",
-        "form": "LDLWW"
+        "record": "7-7-5",
+        "form": "WLDLW"
       },
       "away": {
         "code": "MNC",
@@ -4081,8 +3781,8 @@
         "shortName": "Nottm Forest",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/393.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLWDD"
+        "record": "5-7-7",
+        "form": "WDLWD"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -4122,8 +3822,8 @@
         "shortName": "C Palace",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/384.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDDWW"
+        "record": "3-5-11",
+        "form": "DLDDW"
       },
       "away": {
         "code": "SUN",
@@ -4131,8 +3831,8 @@
         "shortName": "Sunderland",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/366.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "LWDLD"
+        "record": "4-5-10",
+        "form": "LLWDL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -4181,8 +3881,8 @@
         "shortName": "Brentford",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/337.png",
         "score": "0",
-        "record": "7-8-3",
-        "form": "WDLWD"
+        "record": "7-9-3",
+        "form": "DWDLW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -4222,8 +3922,8 @@
         "shortName": "Ipswich",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/373.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDLLL"
+        "record": "3-4-12",
+        "form": "DLDLL"
       },
       "away": {
         "code": "BHA",
@@ -4231,8 +3931,8 @@
         "shortName": "Brighton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/331.png",
         "score": "0",
-        "record": "10-4-4",
-        "form": "DWWDW"
+        "record": "11-4-4",
+        "form": "WDWWD"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -4272,8 +3972,8 @@
         "shortName": "Coventry",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/388.png",
         "score": "0",
-        "record": "5-1-12",
-        "form": "LLDLL"
+        "record": "5-1-13",
+        "form": "LLLDL"
       },
       "away": {
         "code": "BOU",
@@ -4331,8 +4031,8 @@
         "shortName": "Liverpool",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/364.png",
         "score": "0",
-        "record": "9-6-3",
-        "form": "WDWWD"
+        "record": "10-6-3",
+        "form": "WWDWW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -4422,8 +4122,8 @@
         "shortName": "Man Utd",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/360.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "WWLLD"
+        "record": "4-5-10",
+        "form": "LWWLL"
       },
       "away": {
         "code": "ARS",
@@ -4431,8 +4131,8 @@
         "shortName": "Arsenal",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/359.png",
         "score": "0",
-        "record": "12-5-1",
-        "form": "WDWWL"
+        "record": "13-5-1",
+        "form": "DWDWW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -4481,8 +4181,8 @@
         "shortName": "Hull",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/306.png",
         "score": "0",
-        "record": "6-7-5",
-        "form": "LDLWW"
+        "record": "7-7-5",
+        "form": "WLDLW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -4522,8 +4222,8 @@
         "shortName": "Brighton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/331.png",
         "score": "0",
-        "record": "10-4-4",
-        "form": "DWWDW"
+        "record": "11-4-4",
+        "form": "WDWWD"
       },
       "away": {
         "code": "FUL",
@@ -4531,8 +4231,8 @@
         "shortName": "Fulham",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/370.png",
         "score": "0",
-        "record": "2-7-9",
-        "form": "LLLLD"
+        "record": "2-7-10",
+        "form": "LLLLL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -4572,8 +4272,8 @@
         "shortName": "Arsenal",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/359.png",
         "score": "0",
-        "record": "12-5-1",
-        "form": "WDWWL"
+        "record": "13-5-1",
+        "form": "DWDWW"
       },
       "away": {
         "code": "CRY",
@@ -4581,8 +4281,8 @@
         "shortName": "C Palace",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/384.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDDWW"
+        "record": "3-5-11",
+        "form": "DLDDW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -4622,8 +4322,8 @@
         "shortName": "Sunderland",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/366.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "LWDLD"
+        "record": "4-5-10",
+        "form": "LLWDL"
       },
       "away": {
         "code": "MAN",
@@ -4631,8 +4331,8 @@
         "shortName": "Man Utd",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/360.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "WWLLD"
+        "record": "4-5-10",
+        "form": "LWWLL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -4672,8 +4372,8 @@
         "shortName": "Nottm Forest",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/393.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLWDD"
+        "record": "5-7-7",
+        "form": "WDLWD"
       },
       "away": {
         "code": "NEW",
@@ -4772,8 +4472,8 @@
         "shortName": "Liverpool",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/364.png",
         "score": "0",
-        "record": "9-6-3",
-        "form": "WDWWD"
+        "record": "10-6-3",
+        "form": "WWDWW"
       },
       "away": {
         "code": "AVL",
@@ -4831,8 +4531,8 @@
         "shortName": "Coventry",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/388.png",
         "score": "0",
-        "record": "5-1-12",
-        "form": "LLDLL"
+        "record": "5-1-13",
+        "form": "LLLDL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -4872,8 +4572,8 @@
         "shortName": "Brentford",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/337.png",
         "score": "0",
-        "record": "7-8-3",
-        "form": "WDLWD"
+        "record": "7-9-3",
+        "form": "DWDLW"
       },
       "away": {
         "code": "IPS",
@@ -4881,8 +4581,8 @@
         "shortName": "Ipswich",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/373.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDLLL"
+        "record": "3-4-12",
+        "form": "DLDLL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -4972,8 +4672,8 @@
         "shortName": "Liverpool",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/364.png",
         "score": "0",
-        "record": "9-6-3",
-        "form": "WDWWD"
+        "record": "10-6-3",
+        "form": "WWDWW"
       },
       "away": {
         "code": "IPS",
@@ -4981,8 +4681,8 @@
         "shortName": "Ipswich",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/373.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDLLL"
+        "record": "3-4-12",
+        "form": "DLDLL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -5022,8 +4722,8 @@
         "shortName": "C Palace",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/384.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDDWW"
+        "record": "3-5-11",
+        "form": "DLDDW"
       },
       "away": {
         "code": "FUL",
@@ -5031,8 +4731,8 @@
         "shortName": "Fulham",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/370.png",
         "score": "0",
-        "record": "2-7-9",
-        "form": "LLLLD"
+        "record": "2-7-10",
+        "form": "LLLLL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -5072,8 +4772,8 @@
         "shortName": "Coventry",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/388.png",
         "score": "0",
-        "record": "5-1-12",
-        "form": "LLDLL"
+        "record": "5-1-13",
+        "form": "LLLDL"
       },
       "away": {
         "code": "MNC",
@@ -5131,8 +4831,8 @@
         "shortName": "Arsenal",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/359.png",
         "score": "0",
-        "record": "12-5-1",
-        "form": "WDWWL"
+        "record": "13-5-1",
+        "form": "DWDWW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -5181,8 +4881,8 @@
         "shortName": "Nottm Forest",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/393.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLWDD"
+        "record": "5-7-7",
+        "form": "WDLWD"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -5222,8 +4922,8 @@
         "shortName": "Sunderland",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/366.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "LWDLD"
+        "record": "4-5-10",
+        "form": "LLWDL"
       },
       "away": {
         "code": "BRE",
@@ -5231,8 +4931,8 @@
         "shortName": "Brentford",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/337.png",
         "score": "0",
-        "record": "7-8-3",
-        "form": "WDLWD"
+        "record": "7-9-3",
+        "form": "DWDLW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -5272,8 +4972,8 @@
         "shortName": "Man Utd",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/360.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "WWLLD"
+        "record": "4-5-10",
+        "form": "LWWLL"
       },
       "away": {
         "code": "EVE",
@@ -5331,8 +5031,8 @@
         "shortName": "Brighton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/331.png",
         "score": "0",
-        "record": "10-4-4",
-        "form": "DWWDW"
+        "record": "11-4-4",
+        "form": "WDWWD"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -5381,8 +5081,8 @@
         "shortName": "Hull",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/306.png",
         "score": "0",
-        "record": "6-7-5",
-        "form": "LDLWW"
+        "record": "7-7-5",
+        "form": "WLDLW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -5472,8 +5172,8 @@
         "shortName": "Nottm Forest",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/393.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLWDD"
+        "record": "5-7-7",
+        "form": "WDLWD"
       },
       "away": {
         "code": "AVL",
@@ -5581,8 +5281,8 @@
         "shortName": "Man Utd",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/360.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "WWLLD"
+        "record": "4-5-10",
+        "form": "LWWLL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -5622,8 +5322,8 @@
         "shortName": "Ipswich",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/373.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDLLL"
+        "record": "3-4-12",
+        "form": "DLDLL"
       },
       "away": {
         "code": "CRY",
@@ -5631,8 +5331,8 @@
         "shortName": "C Palace",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/384.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDDWW"
+        "record": "3-5-11",
+        "form": "DLDDW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -5672,8 +5372,8 @@
         "shortName": "Hull",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/306.png",
         "score": "0",
-        "record": "6-7-5",
-        "form": "LDLWW"
+        "record": "7-7-5",
+        "form": "WLDLW"
       },
       "away": {
         "code": "CHE",
@@ -5722,8 +5422,8 @@
         "shortName": "Fulham",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/370.png",
         "score": "0",
-        "record": "2-7-9",
-        "form": "LLLLD"
+        "record": "2-7-10",
+        "form": "LLLLL"
       },
       "away": {
         "code": "LIV",
@@ -5731,8 +5431,8 @@
         "shortName": "Liverpool",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/364.png",
         "score": "0",
-        "record": "9-6-3",
-        "form": "WDWWD"
+        "record": "10-6-3",
+        "form": "WWDWW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -5822,8 +5522,8 @@
         "shortName": "Brighton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/331.png",
         "score": "0",
-        "record": "10-4-4",
-        "form": "DWWDW"
+        "record": "11-4-4",
+        "form": "WDWWD"
       },
       "away": {
         "code": "COV",
@@ -5831,8 +5531,8 @@
         "shortName": "Coventry",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/388.png",
         "score": "0",
-        "record": "5-1-12",
-        "form": "LLDLL"
+        "record": "5-1-13",
+        "form": "LLLDL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -5872,8 +5572,8 @@
         "shortName": "Brentford",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/337.png",
         "score": "0",
-        "record": "7-8-3",
-        "form": "WDLWD"
+        "record": "7-9-3",
+        "form": "DWDLW"
       },
       "away": {
         "code": "BOU",
@@ -5922,8 +5622,8 @@
         "shortName": "Arsenal",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/359.png",
         "score": "0",
-        "record": "12-5-1",
-        "form": "WDWWL"
+        "record": "13-5-1",
+        "form": "DWDWW"
       },
       "away": {
         "code": "SUN",
@@ -5931,8 +5631,8 @@
         "shortName": "Sunderland",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/366.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "LWDLD"
+        "record": "4-5-10",
+        "form": "LLWDL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -5972,8 +5672,8 @@
         "shortName": "Sunderland",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/366.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "LWDLD"
+        "record": "4-5-10",
+        "form": "LLWDL"
       },
       "away": {
         "code": "IPS",
@@ -5981,8 +5681,8 @@
         "shortName": "Ipswich",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/373.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDLLL"
+        "record": "3-4-12",
+        "form": "DLDLL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -6031,8 +5731,8 @@
         "shortName": "Nottm Forest",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/393.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLWDD"
+        "record": "5-7-7",
+        "form": "WDLWD"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -6081,8 +5781,8 @@
         "shortName": "Brentford",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/337.png",
         "score": "0",
-        "record": "7-8-3",
-        "form": "WDLWD"
+        "record": "7-9-3",
+        "form": "DWDLW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -6122,8 +5822,8 @@
         "shortName": "Man Utd",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/360.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "WWLLD"
+        "record": "4-5-10",
+        "form": "LWWLL"
       },
       "away": {
         "code": "HUL",
@@ -6131,8 +5831,8 @@
         "shortName": "Hull",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/306.png",
         "score": "0",
-        "record": "6-7-5",
-        "form": "LDLWW"
+        "record": "7-7-5",
+        "form": "WLDLW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -6172,8 +5872,8 @@
         "shortName": "Liverpool",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/364.png",
         "score": "0",
-        "record": "9-6-3",
-        "form": "WDWWD"
+        "record": "10-6-3",
+        "form": "WWDWW"
       },
       "away": {
         "code": "NEW",
@@ -6222,8 +5922,8 @@
         "shortName": "C Palace",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/384.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDDWW"
+        "record": "3-5-11",
+        "form": "DLDDW"
       },
       "away": {
         "code": "EVE",
@@ -6272,8 +5972,8 @@
         "shortName": "Coventry",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/388.png",
         "score": "0",
-        "record": "5-1-12",
-        "form": "LLDLL"
+        "record": "5-1-13",
+        "form": "LLLDL"
       },
       "away": {
         "code": "ARS",
@@ -6281,8 +5981,8 @@
         "shortName": "Arsenal",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/359.png",
         "score": "0",
-        "record": "12-5-1",
-        "form": "WDWWL"
+        "record": "13-5-1",
+        "form": "DWDWW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -6331,8 +6031,8 @@
         "shortName": "Fulham",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/370.png",
         "score": "0",
-        "record": "2-7-9",
-        "form": "LLLLD"
+        "record": "2-7-10",
+        "form": "LLLLL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -6381,8 +6081,8 @@
         "shortName": "Brighton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/331.png",
         "score": "0",
-        "record": "10-4-4",
-        "form": "DWWDW"
+        "record": "11-4-4",
+        "form": "WDWWD"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -6472,8 +6172,8 @@
         "shortName": "Nottm Forest",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/393.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLWDD"
+        "record": "5-7-7",
+        "form": "WDLWD"
       },
       "away": {
         "code": "LIV",
@@ -6481,8 +6181,8 @@
         "shortName": "Liverpool",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/364.png",
         "score": "0",
-        "record": "9-6-3",
-        "form": "WDWWD"
+        "record": "10-6-3",
+        "form": "WWDWW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -6572,8 +6272,8 @@
         "shortName": "Hull",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/306.png",
         "score": "0",
-        "record": "6-7-5",
-        "form": "LDLWW"
+        "record": "7-7-5",
+        "form": "WLDLW"
       },
       "away": {
         "code": "COV",
@@ -6581,8 +6281,8 @@
         "shortName": "Coventry",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/388.png",
         "score": "0",
-        "record": "5-1-12",
-        "form": "LLDLL"
+        "record": "5-1-13",
+        "form": "LLLDL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -6672,8 +6372,8 @@
         "shortName": "Brighton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/331.png",
         "score": "0",
-        "record": "10-4-4",
-        "form": "DWWDW"
+        "record": "11-4-4",
+        "form": "WDWWD"
       },
       "away": {
         "code": "CHE",
@@ -6722,8 +6422,8 @@
         "shortName": "Arsenal",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/359.png",
         "score": "0",
-        "record": "12-5-1",
-        "form": "WDWWL"
+        "record": "13-5-1",
+        "form": "DWDWW"
       },
       "away": {
         "code": "AVL",
@@ -6781,8 +6481,8 @@
         "shortName": "C Palace",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/384.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDDWW"
+        "record": "3-5-11",
+        "form": "DLDDW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -6822,8 +6522,8 @@
         "shortName": "Ipswich",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/373.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDLLL"
+        "record": "3-4-12",
+        "form": "DLDLL"
       },
       "away": {
         "code": "MAN",
@@ -6831,8 +6531,8 @@
         "shortName": "Man Utd",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/360.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "WWLLD"
+        "record": "4-5-10",
+        "form": "LWWLL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -6872,8 +6572,8 @@
         "shortName": "Fulham",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/370.png",
         "score": "0",
-        "record": "2-7-9",
-        "form": "LLLLD"
+        "record": "2-7-10",
+        "form": "LLLLL"
       },
       "away": {
         "code": "SUN",
@@ -6881,8 +6581,8 @@
         "shortName": "Sunderland",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/366.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "LWDLD"
+        "record": "4-5-10",
+        "form": "LLWDL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -6922,8 +6622,8 @@
         "shortName": "Brentford",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/337.png",
         "score": "0",
-        "record": "7-8-3",
-        "form": "WDLWD"
+        "record": "7-9-3",
+        "form": "DWDLW"
       },
       "away": {
         "code": "LEE",
@@ -6981,8 +6681,8 @@
         "shortName": "Hull",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/306.png",
         "score": "0",
-        "record": "6-7-5",
-        "form": "LDLWW"
+        "record": "7-7-5",
+        "form": "WLDLW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -7022,8 +6722,8 @@
         "shortName": "Brentford",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/337.png",
         "score": "0",
-        "record": "7-8-3",
-        "form": "WDLWD"
+        "record": "7-9-3",
+        "form": "DWDLW"
       },
       "away": {
         "code": "FUL",
@@ -7031,8 +6731,8 @@
         "shortName": "Fulham",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/370.png",
         "score": "0",
-        "record": "2-7-9",
-        "form": "LLLLD"
+        "record": "2-7-10",
+        "form": "LLLLL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -7081,8 +6781,8 @@
         "shortName": "Coventry",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/388.png",
         "score": "0",
-        "record": "5-1-12",
-        "form": "LLDLL"
+        "record": "5-1-13",
+        "form": "LLLDL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -7131,8 +6831,8 @@
         "shortName": "Arsenal",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/359.png",
         "score": "0",
-        "record": "12-5-1",
-        "form": "WDWWL"
+        "record": "13-5-1",
+        "form": "DWDWW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -7172,8 +6872,8 @@
         "shortName": "Nottm Forest",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/393.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLWDD"
+        "record": "5-7-7",
+        "form": "WDLWD"
       },
       "away": {
         "code": "SUN",
@@ -7181,8 +6881,8 @@
         "shortName": "Sunderland",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/366.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "LWDLD"
+        "record": "4-5-10",
+        "form": "LLWDL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -7231,8 +6931,8 @@
         "shortName": "Ipswich",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/373.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDLLL"
+        "record": "3-4-12",
+        "form": "DLDLL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -7272,8 +6972,8 @@
         "shortName": "Man Utd",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/360.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "WWLLD"
+        "record": "4-5-10",
+        "form": "LWWLL"
       },
       "away": {
         "code": "CRY",
@@ -7281,8 +6981,8 @@
         "shortName": "C Palace",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/384.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDDWW"
+        "record": "3-5-11",
+        "form": "DLDDW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -7331,8 +7031,8 @@
         "shortName": "Liverpool",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/364.png",
         "score": "0",
-        "record": "9-6-3",
-        "form": "WDWWD"
+        "record": "10-6-3",
+        "form": "WWDWW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -7381,8 +7081,8 @@
         "shortName": "Brighton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/331.png",
         "score": "0",
-        "record": "10-4-4",
-        "form": "DWWDW"
+        "record": "11-4-4",
+        "form": "WDWWD"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -7472,8 +7172,8 @@
         "shortName": "Sunderland",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/366.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "LWDLD"
+        "record": "4-5-10",
+        "form": "LLWDL"
       },
       "away": {
         "code": "NEW",
@@ -7522,8 +7222,8 @@
         "shortName": "Liverpool",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/364.png",
         "score": "0",
-        "record": "9-6-3",
-        "form": "WDWWD"
+        "record": "10-6-3",
+        "form": "WWDWW"
       },
       "away": {
         "code": "CHE",
@@ -7572,8 +7272,8 @@
         "shortName": "Coventry",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/388.png",
         "score": "0",
-        "record": "5-1-12",
-        "form": "LLDLL"
+        "record": "5-1-13",
+        "form": "LLLDL"
       },
       "away": {
         "code": "MAN",
@@ -7581,8 +7281,8 @@
         "shortName": "Man Utd",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/360.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "WWLLD"
+        "record": "4-5-10",
+        "form": "LWWLL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -7622,8 +7322,8 @@
         "shortName": "Arsenal",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/359.png",
         "score": "0",
-        "record": "12-5-1",
-        "form": "WDWWL"
+        "record": "13-5-1",
+        "form": "DWDWW"
       },
       "away": {
         "code": "TOT",
@@ -7681,8 +7381,8 @@
         "shortName": "Brentford",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/337.png",
         "score": "0",
-        "record": "7-8-3",
-        "form": "WDLWD"
+        "record": "7-9-3",
+        "form": "DWDLW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -7722,8 +7422,8 @@
         "shortName": "Ipswich",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/373.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDLLL"
+        "record": "3-4-12",
+        "form": "DLDLL"
       },
       "away": {
         "code": "LEE",
@@ -7772,8 +7472,8 @@
         "shortName": "Hull",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/306.png",
         "score": "0",
-        "record": "6-7-5",
-        "form": "LDLWW"
+        "record": "7-7-5",
+        "form": "WLDLW"
       },
       "away": {
         "code": "BOU",
@@ -7822,8 +7522,8 @@
         "shortName": "Fulham",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/370.png",
         "score": "0",
-        "record": "2-7-9",
-        "form": "LLLLD"
+        "record": "2-7-10",
+        "form": "LLLLL"
       },
       "away": {
         "code": "EVE",
@@ -7872,8 +7572,8 @@
         "shortName": "C Palace",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/384.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDDWW"
+        "record": "3-5-11",
+        "form": "DLDDW"
       },
       "away": {
         "code": "AVL",
@@ -7922,8 +7622,8 @@
         "shortName": "Brighton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/331.png",
         "score": "0",
-        "record": "10-4-4",
-        "form": "DWWDW"
+        "record": "11-4-4",
+        "form": "WDWWD"
       },
       "away": {
         "code": "NFO",
@@ -7931,8 +7631,8 @@
         "shortName": "Nottm Forest",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/393.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLWDD"
+        "record": "5-7-7",
+        "form": "WDLWD"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -8022,8 +7722,8 @@
         "shortName": "Nottm Forest",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/393.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLWDD"
+        "record": "5-7-7",
+        "form": "WDLWD"
       },
       "away": {
         "code": "CRY",
@@ -8031,8 +7731,8 @@
         "shortName": "C Palace",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/384.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDDWW"
+        "record": "3-5-11",
+        "form": "DLDDW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -8081,8 +7781,8 @@
         "shortName": "Liverpool",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/364.png",
         "score": "0",
-        "record": "9-6-3",
-        "form": "WDWWD"
+        "record": "10-6-3",
+        "form": "WWDWW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -8122,8 +7822,8 @@
         "shortName": "Fulham",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/370.png",
         "score": "0",
-        "record": "2-7-9",
-        "form": "LLLLD"
+        "record": "2-7-10",
+        "form": "LLLLL"
       },
       "away": {
         "code": "IPS",
@@ -8131,8 +7831,8 @@
         "shortName": "Ipswich",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/373.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDLLL"
+        "record": "3-4-12",
+        "form": "DLDLL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -8181,8 +7881,8 @@
         "shortName": "Hull",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/306.png",
         "score": "0",
-        "record": "6-7-5",
-        "form": "LDLWW"
+        "record": "7-7-5",
+        "form": "WLDLW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -8222,8 +7922,8 @@
         "shortName": "Brighton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/331.png",
         "score": "0",
-        "record": "10-4-4",
-        "form": "DWWDW"
+        "record": "11-4-4",
+        "form": "WDWWD"
       },
       "away": {
         "code": "SUN",
@@ -8231,8 +7931,8 @@
         "shortName": "Sunderland",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/366.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "LWDLD"
+        "record": "4-5-10",
+        "form": "LLWDL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -8281,8 +7981,8 @@
         "shortName": "Man Utd",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/360.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "WWLLD"
+        "record": "4-5-10",
+        "form": "LWWLL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -8331,8 +8031,8 @@
         "shortName": "Coventry",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/388.png",
         "score": "0",
-        "record": "5-1-12",
-        "form": "LLDLL"
+        "record": "5-1-13",
+        "form": "LLLDL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -8381,8 +8081,8 @@
         "shortName": "Arsenal",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/359.png",
         "score": "0",
-        "record": "12-5-1",
-        "form": "WDWWL"
+        "record": "13-5-1",
+        "form": "DWDWW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -8422,8 +8122,8 @@
         "shortName": "Brentford",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/337.png",
         "score": "0",
-        "record": "7-8-3",
-        "form": "WDLWD"
+        "record": "7-9-3",
+        "form": "DWDLW"
       },
       "away": {
         "code": "AVL",
@@ -8472,8 +8172,8 @@
         "shortName": "Liverpool",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/364.png",
         "score": "0",
-        "record": "9-6-3",
-        "form": "WDWWD"
+        "record": "10-6-3",
+        "form": "WWDWW"
       },
       "away": {
         "code": "BRE",
@@ -8481,8 +8181,8 @@
         "shortName": "Brentford",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/337.png",
         "score": "0",
-        "record": "7-8-3",
-        "form": "WDLWD"
+        "record": "7-9-3",
+        "form": "DWDLW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -8522,8 +8222,8 @@
         "shortName": "C Palace",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/384.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDDWW"
+        "record": "3-5-11",
+        "form": "DLDDW"
       },
       "away": {
         "code": "BHA",
@@ -8531,8 +8231,8 @@
         "shortName": "Brighton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/331.png",
         "score": "0",
-        "record": "10-4-4",
-        "form": "DWWDW"
+        "record": "11-4-4",
+        "form": "WDWWD"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -8622,8 +8322,8 @@
         "shortName": "Sunderland",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/366.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "LWDLD"
+        "record": "4-5-10",
+        "form": "LLWDL"
       },
       "away": {
         "code": "BOU",
@@ -8672,8 +8372,8 @@
         "shortName": "Man Utd",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/360.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "WWLLD"
+        "record": "4-5-10",
+        "form": "LWWLL"
       },
       "away": {
         "code": "LEE",
@@ -8722,8 +8422,8 @@
         "shortName": "Ipswich",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/373.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDLLL"
+        "record": "3-4-12",
+        "form": "DLDLL"
       },
       "away": {
         "code": "MNC",
@@ -8772,8 +8472,8 @@
         "shortName": "Hull",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/306.png",
         "score": "0",
-        "record": "6-7-5",
-        "form": "LDLWW"
+        "record": "7-7-5",
+        "form": "WLDLW"
       },
       "away": {
         "code": "FUL",
@@ -8781,8 +8481,8 @@
         "shortName": "Fulham",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/370.png",
         "score": "0",
-        "record": "2-7-9",
-        "form": "LLLLD"
+        "record": "2-7-10",
+        "form": "LLLLL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -8822,8 +8522,8 @@
         "shortName": "Coventry",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/388.png",
         "score": "0",
-        "record": "5-1-12",
-        "form": "LLDLL"
+        "record": "5-1-13",
+        "form": "LLLDL"
       },
       "away": {
         "code": "TOT",
@@ -8922,8 +8622,8 @@
         "shortName": "Arsenal",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/359.png",
         "score": "0",
-        "record": "12-5-1",
-        "form": "WDWWL"
+        "record": "13-5-1",
+        "form": "DWDWW"
       },
       "away": {
         "code": "NFO",
@@ -8931,8 +8631,8 @@
         "shortName": "Nottm Forest",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/393.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLWDD"
+        "record": "5-7-7",
+        "form": "WDLWD"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -8972,8 +8672,8 @@
         "shortName": "Nottm Forest",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/393.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLWDD"
+        "record": "5-7-7",
+        "form": "WDLWD"
       },
       "away": {
         "code": "IPS",
@@ -8981,8 +8681,8 @@
         "shortName": "Ipswich",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/373.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDLLL"
+        "record": "3-4-12",
+        "form": "DLDLL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -9022,8 +8722,8 @@
         "shortName": "Brighton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/331.png",
         "score": "0",
-        "record": "10-4-4",
-        "form": "DWWDW"
+        "record": "11-4-4",
+        "form": "WDWWD"
       },
       "away": {
         "code": "LIV",
@@ -9031,8 +8731,8 @@
         "shortName": "Liverpool",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/364.png",
         "score": "0",
-        "record": "9-6-3",
-        "form": "WDWWD"
+        "record": "10-6-3",
+        "form": "WWDWW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -9081,8 +8781,8 @@
         "shortName": "Man Utd",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/360.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "WWLLD"
+        "record": "4-5-10",
+        "form": "LWWLL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -9131,8 +8831,8 @@
         "shortName": "C Palace",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/384.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDDWW"
+        "record": "3-5-11",
+        "form": "DLDDW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -9231,8 +8931,8 @@
         "shortName": "Sunderland",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/366.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "LWDLD"
+        "record": "4-5-10",
+        "form": "LLWDL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -9272,8 +8972,8 @@
         "shortName": "Fulham",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/370.png",
         "score": "0",
-        "record": "2-7-9",
-        "form": "LLLLD"
+        "record": "2-7-10",
+        "form": "LLLLL"
       },
       "away": {
         "code": "COV",
@@ -9281,8 +8981,8 @@
         "shortName": "Coventry",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/388.png",
         "score": "0",
-        "record": "5-1-12",
-        "form": "LLDLL"
+        "record": "5-1-13",
+        "form": "LLLDL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -9331,8 +9031,8 @@
         "shortName": "Arsenal",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/359.png",
         "score": "0",
-        "record": "12-5-1",
-        "form": "WDWWL"
+        "record": "13-5-1",
+        "form": "DWDWW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -9372,8 +9072,8 @@
         "shortName": "Brentford",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/337.png",
         "score": "0",
-        "record": "7-8-3",
-        "form": "WDLWD"
+        "record": "7-9-3",
+        "form": "DWDLW"
       },
       "away": {
         "code": "HUL",
@@ -9381,8 +9081,8 @@
         "shortName": "Hull",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/306.png",
         "score": "0",
-        "record": "6-7-5",
-        "form": "LDLWW"
+        "record": "7-7-5",
+        "form": "WLDLW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -9472,8 +9172,8 @@
         "shortName": "Sunderland",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/366.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "LWDLD"
+        "record": "4-5-10",
+        "form": "LLWDL"
       },
       "away": {
         "code": "MNC",
@@ -9522,8 +9222,8 @@
         "shortName": "Coventry",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/388.png",
         "score": "0",
-        "record": "5-1-12",
-        "form": "LLDLL"
+        "record": "5-1-13",
+        "form": "LLLDL"
       },
       "away": {
         "code": "NFO",
@@ -9531,8 +9231,8 @@
         "shortName": "Nottm Forest",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/393.png",
         "score": "0",
-        "record": "4-7-7",
-        "form": "DLWDD"
+        "record": "5-7-7",
+        "form": "WDLWD"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -9572,8 +9272,8 @@
         "shortName": "Arsenal",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/359.png",
         "score": "0",
-        "record": "12-5-1",
-        "form": "WDWWL"
+        "record": "13-5-1",
+        "form": "DWDWW"
       },
       "away": {
         "code": "BHA",
@@ -9581,8 +9281,8 @@
         "shortName": "Brighton",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/331.png",
         "score": "0",
-        "record": "10-4-4",
-        "form": "DWWDW"
+        "record": "11-4-4",
+        "form": "WDWWD"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -9622,8 +9322,8 @@
         "shortName": "Man Utd",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/360.png",
         "score": "0",
-        "record": "4-5-9",
-        "form": "WWLLD"
+        "record": "4-5-10",
+        "form": "LWWLL"
       },
       "away": {
         "code": "FUL",
@@ -9631,8 +9331,8 @@
         "shortName": "Fulham",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/370.png",
         "score": "0",
-        "record": "2-7-9",
-        "form": "LLLLD"
+        "record": "2-7-10",
+        "form": "LLLLL"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -9672,8 +9372,8 @@
         "shortName": "Liverpool",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/364.png",
         "score": "0",
-        "record": "9-6-3",
-        "form": "WDWWD"
+        "record": "10-6-3",
+        "form": "WWDWW"
       },
       "away": {
         "code": "BOU",
@@ -9722,8 +9422,8 @@
         "shortName": "Ipswich",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/373.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDLLL"
+        "record": "3-4-12",
+        "form": "DLDLL"
       },
       "away": {
         "code": "EVE",
@@ -9772,8 +9472,8 @@
         "shortName": "Hull",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/306.png",
         "score": "0",
-        "record": "6-7-5",
-        "form": "LDLWW"
+        "record": "7-7-5",
+        "form": "WLDLW"
       },
       "away": {
         "code": "NEW",
@@ -9822,8 +9522,8 @@
         "shortName": "C Palace",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/384.png",
         "score": "0",
-        "record": "3-4-11",
-        "form": "LDDWW"
+        "record": "3-5-11",
+        "form": "DLDDW"
       },
       "away": {
         "code": "LEE",
@@ -9881,8 +9581,8 @@
         "shortName": "Brentford",
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/337.png",
         "score": "0",
-        "record": "7-8-3",
-        "form": "WDLWD"
+        "record": "7-9-3",
+        "form": "DWDLW"
       },
       "status": "PRE",
       "statusText": "Scheduled",
@@ -9963,6 +9663,306 @@
   ],
   "recentResults": [
     {
+      "eventId": "401879178",
+      "league": "eng.1",
+      "league_key": "epl",
+      "league_name": "Premier League",
+      "league_logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/23.png",
+      "home": {
+        "code": "SUN",
+        "name": "Sunderland",
+        "shortName": "Sunderland",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/366.png",
+        "score": "0",
+        "record": "4-5-10",
+        "form": "LLWDL"
+      },
+      "away": {
+        "code": "HUL",
+        "name": "Hull City",
+        "shortName": "Hull",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/306.png",
+        "score": "1",
+        "record": "7-7-5",
+        "form": "WLDLW"
+      },
+      "status": "FINAL",
+      "statusText": "FT",
+      "matchClock": "90'+5'",
+      "kickoffWib": "2 Jan 22:00 WIB",
+      "kickoffTimeWib": "22:00 WIB",
+      "kickoffTimeShortWib": "22:00",
+      "kickoffDateWib": "2027-01-02",
+      "kickoffDateShortWib": "02/01/27",
+      "kickoffDayWib": "Sabtu",
+      "kickoffIso": "2027-01-02T15:00Z",
+      "kickoffEpoch": 1798902000,
+      "venue": "Stadium of Light",
+      "round": "2026-27-english-premier-league",
+      "detailFile": "football_games/401879178.json",
+      "hasOdds": true,
+      "hasLineup": true,
+      "knockoutStage": "2026-27-english-premier-league",
+      "leg": null,
+      "aggHome": null,
+      "aggAway": null,
+      "penHome": null,
+      "penAway": null,
+      "winnerCode": "HUL",
+      "note": "English Premier League",
+      "displayScore": "0 : 1"
+    },
+    {
+      "eventId": "401879179",
+      "league": "eng.1",
+      "league_key": "epl",
+      "league_name": "Premier League",
+      "league_logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/23.png",
+      "home": {
+        "code": "NFO",
+        "name": "Nottingham Forest",
+        "shortName": "Nottm Forest",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/393.png",
+        "score": "1",
+        "record": "5-7-7",
+        "form": "WDLWD"
+      },
+      "away": {
+        "code": "FUL",
+        "name": "Fulham",
+        "shortName": "Fulham",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/370.png",
+        "score": "0",
+        "record": "2-7-10",
+        "form": "LLLLL"
+      },
+      "status": "FINAL",
+      "statusText": "FT",
+      "matchClock": "90'+7'",
+      "kickoffWib": "2 Jan 22:00 WIB",
+      "kickoffTimeWib": "22:00 WIB",
+      "kickoffTimeShortWib": "22:00",
+      "kickoffDateWib": "2027-01-02",
+      "kickoffDateShortWib": "02/01/27",
+      "kickoffDayWib": "Sabtu",
+      "kickoffIso": "2027-01-02T15:00Z",
+      "kickoffEpoch": 1798902000,
+      "venue": "The City Ground",
+      "round": "2026-27-english-premier-league",
+      "detailFile": "football_games/401879179.json",
+      "hasOdds": true,
+      "hasLineup": true,
+      "knockoutStage": "2026-27-english-premier-league",
+      "leg": null,
+      "aggHome": null,
+      "aggAway": null,
+      "penHome": null,
+      "penAway": null,
+      "winnerCode": "NFO",
+      "note": "English Premier League",
+      "displayScore": "1 : 0"
+    },
+    {
+      "eventId": "401879181",
+      "league": "eng.1",
+      "league_key": "epl",
+      "league_name": "Premier League",
+      "league_logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/23.png",
+      "home": {
+        "code": "LIV",
+        "name": "Liverpool",
+        "shortName": "Liverpool",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/364.png",
+        "score": "2",
+        "record": "10-6-3",
+        "form": "WWDWW"
+      },
+      "away": {
+        "code": "COV",
+        "name": "Coventry City",
+        "shortName": "Coventry",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/388.png",
+        "score": "1",
+        "record": "5-1-13",
+        "form": "LLLDL"
+      },
+      "status": "FINAL",
+      "statusText": "FT",
+      "matchClock": "90'+5'",
+      "kickoffWib": "2 Jan 22:00 WIB",
+      "kickoffTimeWib": "22:00 WIB",
+      "kickoffTimeShortWib": "22:00",
+      "kickoffDateWib": "2027-01-02",
+      "kickoffDateShortWib": "02/01/27",
+      "kickoffDayWib": "Sabtu",
+      "kickoffIso": "2027-01-02T15:00Z",
+      "kickoffEpoch": 1798902000,
+      "venue": "Anfield",
+      "round": "2026-27-english-premier-league",
+      "detailFile": "football_games/401879181.json",
+      "hasOdds": true,
+      "hasLineup": true,
+      "knockoutStage": "2026-27-english-premier-league",
+      "leg": null,
+      "aggHome": null,
+      "aggAway": null,
+      "penHome": null,
+      "penAway": null,
+      "winnerCode": "LIV",
+      "note": "English Premier League",
+      "displayScore": "2 : 1"
+    },
+    {
+      "eventId": "401879184",
+      "league": "eng.1",
+      "league_key": "epl",
+      "league_name": "Premier League",
+      "league_logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/23.png",
+      "home": {
+        "code": "BRE",
+        "name": "Brentford",
+        "shortName": "Brentford",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/337.png",
+        "score": "4",
+        "record": "7-9-3",
+        "form": "DWDLW"
+      },
+      "away": {
+        "code": "CRY",
+        "name": "Crystal Palace",
+        "shortName": "C Palace",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/384.png",
+        "score": "4",
+        "record": "3-5-11",
+        "form": "DLDDW"
+      },
+      "status": "FINAL",
+      "statusText": "FT",
+      "matchClock": "90'+10'",
+      "kickoffWib": "2 Jan 22:00 WIB",
+      "kickoffTimeWib": "22:00 WIB",
+      "kickoffTimeShortWib": "22:00",
+      "kickoffDateWib": "2027-01-02",
+      "kickoffDateShortWib": "02/01/27",
+      "kickoffDayWib": "Sabtu",
+      "kickoffIso": "2027-01-02T15:00Z",
+      "kickoffEpoch": 1798902000,
+      "venue": "Gtech Community Stadium",
+      "round": "2026-27-english-premier-league",
+      "detailFile": "football_games/401879184.json",
+      "hasOdds": true,
+      "hasLineup": true,
+      "knockoutStage": "2026-27-english-premier-league",
+      "leg": null,
+      "aggHome": null,
+      "aggAway": null,
+      "penHome": null,
+      "penAway": null,
+      "winnerCode": null,
+      "note": "English Premier League",
+      "displayScore": "4 : 4"
+    },
+    {
+      "eventId": "401879185",
+      "league": "eng.1",
+      "league_key": "epl",
+      "league_name": "Premier League",
+      "league_logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/23.png",
+      "home": {
+        "code": "ARS",
+        "name": "Arsenal",
+        "shortName": "Arsenal",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/359.png",
+        "score": "2",
+        "record": "13-5-1",
+        "form": "DWDWW"
+      },
+      "away": {
+        "code": "IPS",
+        "name": "Ipswich Town",
+        "shortName": "Ipswich",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/373.png",
+        "score": "0",
+        "record": "3-4-12",
+        "form": "DLDLL"
+      },
+      "status": "FINAL",
+      "statusText": "FT",
+      "matchClock": "90'+6'",
+      "kickoffWib": "2 Jan 22:00 WIB",
+      "kickoffTimeWib": "22:00 WIB",
+      "kickoffTimeShortWib": "22:00",
+      "kickoffDateWib": "2027-01-02",
+      "kickoffDateShortWib": "02/01/27",
+      "kickoffDayWib": "Sabtu",
+      "kickoffIso": "2027-01-02T15:00Z",
+      "kickoffEpoch": 1798902000,
+      "venue": "Emirates Stadium",
+      "round": "2026-27-english-premier-league",
+      "detailFile": "football_games/401879185.json",
+      "hasOdds": true,
+      "hasLineup": true,
+      "knockoutStage": "2026-27-english-premier-league",
+      "leg": null,
+      "aggHome": null,
+      "aggAway": null,
+      "penHome": null,
+      "penAway": null,
+      "winnerCode": "ARS",
+      "note": "English Premier League",
+      "displayScore": "2 : 0"
+    },
+    {
+      "eventId": "401878728",
+      "league": "eng.1",
+      "league_key": "epl",
+      "league_name": "Premier League",
+      "league_logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/23.png",
+      "home": {
+        "code": "BHA",
+        "name": "Brighton & Hove Albion",
+        "shortName": "Brighton",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/331.png",
+        "score": "4",
+        "record": "11-4-4",
+        "form": "WDWWD"
+      },
+      "away": {
+        "code": "MAN",
+        "name": "Manchester United",
+        "shortName": "Man Utd",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/360.png",
+        "score": "2",
+        "record": "4-5-10",
+        "form": "LWWLL"
+      },
+      "status": "FINAL",
+      "statusText": "FT",
+      "matchClock": "90'+7'",
+      "kickoffWib": "2 Jan 19:30 WIB",
+      "kickoffTimeWib": "19:30 WIB",
+      "kickoffTimeShortWib": "19:30",
+      "kickoffDateWib": "2027-01-02",
+      "kickoffDateShortWib": "02/01/27",
+      "kickoffDayWib": "Sabtu",
+      "kickoffIso": "2027-01-02T12:30Z",
+      "kickoffEpoch": 1798893000,
+      "venue": "American Express Stadium",
+      "round": "2026-27-english-premier-league",
+      "detailFile": "football_games/401878728.json",
+      "hasOdds": true,
+      "hasLineup": true,
+      "knockoutStage": "2026-27-english-premier-league",
+      "leg": null,
+      "aggHome": null,
+      "aggAway": null,
+      "penHome": null,
+      "penAway": null,
+      "winnerCode": "BHA",
+      "note": "English Premier League",
+      "displayScore": "4 : 2"
+    },
+    {
       "eventId": "401879182",
       "league": "eng.1",
       "league_key": "epl",
@@ -10025,7 +10025,7 @@
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/373.png",
         "score": "0",
         "record": "3-4-11",
-        "form": "LDLLL"
+        "form": "DLDLL"
       },
       "away": {
         "code": "CHE",
@@ -10084,7 +10084,7 @@
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/364.png",
         "score": "5",
         "record": "9-6-3",
-        "form": "WDWWD"
+        "form": "WWDWW"
       },
       "status": "FINAL",
       "statusText": "FT",
@@ -10100,8 +10100,8 @@
       "venue": "Villa Park",
       "round": "2026-27-english-premier-league",
       "detailFile": "football_games/401879194.json",
-      "hasOdds": true,
-      "hasLineup": true,
+      "hasOdds": false,
+      "hasLineup": false,
       "knockoutStage": "2026-27-english-premier-league",
       "leg": null,
       "aggHome": null,
@@ -10125,7 +10125,7 @@
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/388.png",
         "score": "1",
         "record": "5-1-12",
-        "form": "LLDLL"
+        "form": "LLLDL"
       },
       "away": {
         "code": "BRE",
@@ -10134,7 +10134,7 @@
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/337.png",
         "score": "3",
         "record": "7-8-3",
-        "form": "WDLWD"
+        "form": "DWDLW"
       },
       "status": "FINAL",
       "statusText": "FT",
@@ -10150,8 +10150,8 @@
       "venue": "Coventry Building Society Arena",
       "round": "2026-27-english-premier-league",
       "detailFile": "football_games/401878730.json",
-      "hasOdds": true,
-      "hasLineup": true,
+      "hasOdds": false,
+      "hasLineup": false,
       "knockoutStage": "2026-27-english-premier-league",
       "leg": null,
       "aggHome": null,
@@ -10184,7 +10184,7 @@
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/393.png",
         "score": "2",
         "record": "4-7-7",
-        "form": "DLWDD"
+        "form": "WDLWD"
       },
       "status": "FINAL",
       "statusText": "FT",
@@ -10200,8 +10200,8 @@
       "venue": "St. James' Park",
       "round": "2026-27-english-premier-league",
       "detailFile": "football_games/401879187.json",
-      "hasOdds": true,
-      "hasLineup": true,
+      "hasOdds": false,
+      "hasLineup": false,
       "knockoutStage": "2026-27-english-premier-league",
       "leg": null,
       "aggHome": null,
@@ -10225,7 +10225,7 @@
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/360.png",
         "score": "2",
         "record": "4-5-9",
-        "form": "WWLLD"
+        "form": "LWWLL"
       },
       "away": {
         "code": "SUN",
@@ -10234,7 +10234,7 @@
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/366.png",
         "score": "0",
         "record": "4-5-9",
-        "form": "LWDLD"
+        "form": "LLWDL"
       },
       "status": "FINAL",
       "statusText": "FT",
@@ -10250,8 +10250,8 @@
       "venue": "Old Trafford",
       "round": "2026-27-english-premier-league",
       "detailFile": "football_games/401879188.json",
-      "hasOdds": true,
-      "hasLineup": true,
+      "hasOdds": false,
+      "hasLineup": false,
       "knockoutStage": "2026-27-english-premier-league",
       "leg": null,
       "aggHome": null,
@@ -10275,7 +10275,7 @@
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/370.png",
         "score": "1",
         "record": "2-7-9",
-        "form": "LLLLD"
+        "form": "LLLLL"
       },
       "away": {
         "code": "ARS",
@@ -10284,7 +10284,7 @@
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/359.png",
         "score": "2",
         "record": "12-5-1",
-        "form": "WDWWL"
+        "form": "DWDWW"
       },
       "status": "FINAL",
       "statusText": "FT",
@@ -10300,8 +10300,8 @@
       "venue": "Craven Cottage",
       "round": "2026-27-english-premier-league",
       "detailFile": "football_games/401879191.json",
-      "hasOdds": true,
-      "hasLineup": true,
+      "hasOdds": false,
+      "hasLineup": false,
       "knockoutStage": "2026-27-english-premier-league",
       "leg": null,
       "aggHome": null,
@@ -10325,7 +10325,7 @@
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/384.png",
         "score": "0",
         "record": "3-4-11",
-        "form": "LDDWW"
+        "form": "DLDDW"
       },
       "away": {
         "code": "BOU",
@@ -10350,8 +10350,8 @@
       "venue": "Selhurst Park",
       "round": "2026-27-english-premier-league",
       "detailFile": "football_games/401879193.json",
-      "hasOdds": true,
-      "hasLineup": true,
+      "hasOdds": false,
+      "hasLineup": false,
       "knockoutStage": "2026-27-english-premier-league",
       "leg": null,
       "aggHome": null,
@@ -10434,7 +10434,7 @@
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/331.png",
         "score": "1",
         "record": "10-4-4",
-        "form": "DWWDW"
+        "form": "WDWWD"
       },
       "status": "FINAL",
       "statusText": "FT",
@@ -10475,7 +10475,7 @@
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/306.png",
         "score": "0",
         "record": "6-7-5",
-        "form": "LDLWW"
+        "form": "WLDLW"
       },
       "away": {
         "code": "LEE",
@@ -10525,7 +10525,7 @@
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/384.png",
         "score": "1",
         "record": "3-4-10",
-        "form": "LDDWW"
+        "form": "DLDDW"
       },
       "away": {
         "code": "ARS",
@@ -10534,7 +10534,7 @@
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/359.png",
         "score": "1",
         "record": "11-5-1",
-        "form": "WDWWL"
+        "form": "DWDWW"
       },
       "status": "FINAL",
       "statusText": "FT",
@@ -10575,7 +10575,7 @@
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/360.png",
         "score": "2",
         "record": "3-5-9",
-        "form": "WWLLD"
+        "form": "LWWLL"
       },
       "away": {
         "code": "NFO",
@@ -10584,7 +10584,7 @@
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/393.png",
         "score": "0",
         "record": "4-6-7",
-        "form": "DLWDD"
+        "form": "WDLWD"
       },
       "status": "FINAL",
       "statusText": "FT",
@@ -10625,7 +10625,7 @@
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/388.png",
         "score": "1",
         "record": "5-1-11",
-        "form": "LLDLL"
+        "form": "LLLDL"
       },
       "away": {
         "code": "CHE",
@@ -10725,7 +10725,7 @@
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/306.png",
         "score": "1",
         "record": "6-7-4",
-        "form": "LDLWW"
+        "form": "WLDLW"
       },
       "away": {
         "code": "LIV",
@@ -10734,7 +10734,7 @@
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/364.png",
         "score": "1",
         "record": "8-6-3",
-        "form": "WDWWD"
+        "form": "WWDWW"
       },
       "status": "FINAL",
       "statusText": "FT",
@@ -10825,7 +10825,7 @@
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/370.png",
         "score": "0",
         "record": "2-7-8",
-        "form": "LLLLD"
+        "form": "LLLLL"
       },
       "away": {
         "code": "BHA",
@@ -10834,7 +10834,7 @@
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/331.png",
         "score": "4",
         "record": "10-3-4",
-        "form": "DWWDW"
+        "form": "WDWWD"
       },
       "status": "FINAL",
       "statusText": "FT",
@@ -10875,7 +10875,7 @@
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/373.png",
         "score": "0",
         "record": "3-4-10",
-        "form": "LDLLL"
+        "form": "DLDLL"
       },
       "away": {
         "code": "BRE",
@@ -10884,7 +10884,7 @@
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/337.png",
         "score": "0",
         "record": "6-8-3",
-        "form": "WDLWD"
+        "form": "DWDLW"
       },
       "status": "FINAL",
       "statusText": "FT",
@@ -10934,7 +10934,7 @@
         "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/366.png",
         "score": "2",
         "record": "4-5-8",
-        "form": "LWDLD"
+        "form": "LLWDL"
       },
       "status": "FINAL",
       "statusText": "FT",

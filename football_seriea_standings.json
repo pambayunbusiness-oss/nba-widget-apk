@@ -4,7 +4,7 @@
   "league_name": "Serie A",
   "league_logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/12.png",
   "league_logo_dark_url": "https://a.espncdn.com/i/leaguelogos/soccer/500-dark/12.png",
-  "updatedAt": "2027-01-02 17:49 WIB",
+  "updatedAt": "2027-01-03 00:23 WIB",
   "season": "2026-27",
   "groups": [
     {
@@ -19,13 +19,13 @@
             "shortName": "Lazio",
             "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/112.png"
           },
-          "played": 16,
+          "played": 17,
           "wins": 13,
           "draws": 3,
-          "losses": 0,
-          "goalsFor": 40,
-          "goalsAgainst": 15,
-          "goalDiff": "+25",
+          "losses": 1,
+          "goalsFor": 42,
+          "goalsAgainst": 20,
+          "goalDiff": "+22",
           "points": 42,
           "note": "Champions League",
           "noteColor": "#81D6AC"
@@ -194,6 +194,26 @@
           "rank": 10,
           "rankChange": 0,
           "team": {
+            "code": "TOR",
+            "name": "Torino",
+            "shortName": "Torino",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/239.png"
+          },
+          "played": 17,
+          "wins": 6,
+          "draws": 4,
+          "losses": 7,
+          "goalsFor": 24,
+          "goalsAgainst": 26,
+          "goalDiff": "-2",
+          "points": 22,
+          "note": null,
+          "noteColor": null
+        },
+        {
+          "rank": 11,
+          "rankChange": 0,
+          "team": {
             "code": "NAP",
             "name": "Napoli",
             "shortName": "Napoli",
@@ -211,27 +231,27 @@
           "noteColor": null
         },
         {
-          "rank": 11,
+          "rank": 12,
           "rankChange": 0,
           "team": {
-            "code": "TOR",
-            "name": "Torino",
-            "shortName": "Torino",
-            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/239.png"
+            "code": "CAG",
+            "name": "Cagliari",
+            "shortName": "Cagliari",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/2925.png"
           },
-          "played": 16,
-          "wins": 5,
-          "draws": 4,
-          "losses": 7,
-          "goalsFor": 22,
-          "goalsAgainst": 25,
-          "goalDiff": "-3",
-          "points": 19,
+          "played": 17,
+          "wins": 6,
+          "draws": 2,
+          "losses": 9,
+          "goalsFor": 13,
+          "goalsAgainst": 23,
+          "goalDiff": "-10",
+          "points": 20,
           "note": null,
           "noteColor": null
         },
         {
-          "rank": 12,
+          "rank": 13,
           "rankChange": 0,
           "team": {
             "code": "MON",
@@ -251,26 +271,6 @@
           "noteColor": null
         },
         {
-          "rank": 13,
-          "rankChange": 0,
-          "team": {
-            "code": "CAG",
-            "name": "Cagliari",
-            "shortName": "Cagliari",
-            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/2925.png"
-          },
-          "played": 16,
-          "wins": 5,
-          "draws": 2,
-          "losses": 9,
-          "goalsFor": 11,
-          "goalsAgainst": 22,
-          "goalDiff": "-11",
-          "points": 17,
-          "note": null,
-          "noteColor": null
-        },
-        {
           "rank": 14,
           "rankChange": 0,
           "team": {
@@ -279,13 +279,13 @@
             "shortName": "Genoa",
             "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/3263.png"
           },
-          "played": 16,
+          "played": 17,
           "wins": 5,
           "draws": 2,
-          "losses": 9,
-          "goalsFor": 15,
-          "goalsAgainst": 27,
-          "goalDiff": "-12",
+          "losses": 10,
+          "goalsFor": 16,
+          "goalsAgainst": 29,
+          "goalDiff": "-13",
           "points": 17,
           "note": null,
           "noteColor": null
@@ -314,6 +314,26 @@
           "rank": 16,
           "rankChange": 0,
           "team": {
+            "code": "FIO",
+            "name": "Fiorentina",
+            "shortName": "Fiorentina",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/109.png"
+          },
+          "played": 17,
+          "wins": 4,
+          "draws": 3,
+          "losses": 10,
+          "goalsFor": 26,
+          "goalsAgainst": 36,
+          "goalDiff": "-10",
+          "points": 15,
+          "note": null,
+          "noteColor": null
+        },
+        {
+          "rank": 17,
+          "rankChange": 0,
+          "team": {
             "code": "LEC",
             "name": "Lecce",
             "shortName": "Lecce",
@@ -327,26 +347,6 @@
           "goalsAgainst": 33,
           "goalDiff": "-18",
           "points": 13,
-          "note": null,
-          "noteColor": null
-        },
-        {
-          "rank": 17,
-          "rankChange": 0,
-          "team": {
-            "code": "FIO",
-            "name": "Fiorentina",
-            "shortName": "Fiorentina",
-            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/109.png"
-          },
-          "played": 16,
-          "wins": 3,
-          "draws": 3,
-          "losses": 10,
-          "goalsFor": 21,
-          "goalsAgainst": 34,
-          "goalDiff": "-13",
-          "points": 12,
           "note": null,
           "noteColor": null
         },
@@ -374,26 +374,6 @@
           "rank": 19,
           "rankChange": 0,
           "team": {
-            "code": "VEN",
-            "name": "Venezia",
-            "shortName": "Venezia",
-            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/17530.png"
-          },
-          "played": 16,
-          "wins": 3,
-          "draws": 2,
-          "losses": 11,
-          "goalsFor": 11,
-          "goalsAgainst": 28,
-          "goalDiff": "-17",
-          "points": 11,
-          "note": "Relegated",
-          "noteColor": "#FF7F84"
-        },
-        {
-          "rank": 20,
-          "rankChange": 0,
-          "team": {
             "code": "PAR",
             "name": "Parma",
             "shortName": "Parma",
@@ -403,6 +383,26 @@
           "wins": 3,
           "draws": 2,
           "losses": 11,
+          "goalsFor": 12,
+          "goalsAgainst": 30,
+          "goalDiff": "-18",
+          "points": 11,
+          "note": "Relegated",
+          "noteColor": "#FF7F84"
+        },
+        {
+          "rank": 20,
+          "rankChange": 0,
+          "team": {
+            "code": "VEN",
+            "name": "Venezia",
+            "shortName": "Venezia",
+            "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/17530.png"
+          },
+          "played": 17,
+          "wins": 3,
+          "draws": 2,
+          "losses": 12,
           "goalsFor": 12,
           "goalsAgainst": 30,
           "goalDiff": "-18",
